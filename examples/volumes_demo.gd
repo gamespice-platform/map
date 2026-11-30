@@ -4,8 +4,8 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 186
-const SECTIONS := 19
+const CHECKS := 194
+const SECTIONS := 20
 
 
 func _ready() -> void:
@@ -17,6 +17,7 @@ func _run() -> void:
 	print("gs-map volumes")
 	_test_hurt_cycle()
 	_test_hurt_model_and_kind()
+	_test_hurt_team_filter()
 	_test_triggers()
 	_test_push_teleport_gravity()
 	_test_teleport_engine()
@@ -123,6 +124,42 @@ func _test_hurt_model_and_kind() -> void:
 	var v2 := GSMapVolumes.build(GSMapEntities.from_manifest({"volumes": [_vol(0, "hurt", "trigger_hurt", Vector3.ZERO, Vector3(2, 2, 2))]}), missing)
 	v2.step([_body(1, Vector3(1, 0, 1))])
 	_check(int(missing.missing_callables.get("damage", 0)) == 1, "no damage_fn: a counted no-op, nothing crashes")
+	_done()
+
+
+func _test_hurt_team_filter() -> void:
+	_section("trigger_hurt behind filter_activator_tfteam: the team it names is hurt, the other team and a body with no team are not")
+	var w := _world([
+		_rec(0, "trigger_hurt", "h_red", [["damage", "20"], ["damagetype", "1"]]),
+		_rec(1, "trigger_hurt", "h_not_red", [["damage", "20"], ["damagetype", "1"]]),
+		_rec(2, "trigger_hurt", "h_all", [["damage", "20"], ["damagetype", "1"]]),
+		_rec(3, "filter_activator_tfteam", "f_red", [["teamnum", "2"], ["negated", "Allow entities that match criteria"]]),
+		_rec(4, "filter_activator_tfteam", "f_not_red", [["teamnum", "2"], ["negated", "Disallow entities that match criteria"]]),
+	], [
+		_vol(0, "hurt", "trigger_hurt", Vector3(0, 0, 0), Vector3(4, 3, 4), {"targetname": "h_red", "filter": "f_red"}),
+		_vol(1, "hurt", "trigger_hurt", Vector3(10, 0, 0), Vector3(14, 3, 4), {"targetname": "h_not_red", "filter": "f_not_red"}),
+		_vol(2, "hurt", "trigger_hurt", Vector3(20, 0, 0), Vector3(24, 3, 4), {"targetname": "h_all"}),
+	])
+	var io: GSMapIO = w[0]
+	var vols: GSMapVolumes = w[1]
+	var who := {}
+	io.damage_fn = func(body: Variant, _amount: float, _kind: String, attacker: Variant) -> void:
+		who[(attacker as GSMapEntity).targetname + ":" + str(body)] = true
+	var bodies := [
+		_body(1, Vector3(2, 0, 2)).merged({"team": 3}), _body(2, Vector3(2, 0, 2)).merged({"team": 2}), _body(3, Vector3(2, 0, 2)),
+		_body(4, Vector3(12, 0, 2)).merged({"team": 3}), _body(5, Vector3(12, 0, 2)).merged({"team": 2}), _body(6, Vector3(12, 0, 2)),
+		_body(7, Vector3(22, 0, 2)).merged({"team": 2}), _body(8, Vector3(22, 0, 2)),
+	]
+	_run_ticks(io, vols, 5, func(_t: int) -> Array: return bodies)
+	var hurt := who.keys()
+	hurt.sort()
+	_check(who.has("h_red:b2"), "the red body is hurt by the volume whose filter admits red: %s" % [hurt])
+	_check(not who.has("h_red:b1"), "the blue body standing in it, its own spawn, is not hurt")
+	_check(not who.has("h_red:b3"), "a body with no team (free for all) is never hurt by a team filtered volume")
+	_check(who.has("h_not_red:b4") and not who.has("h_not_red:b5"), "Negated text 'Disallow...' flips the filter: blue hurt, red not")
+	_check(not who.has("h_not_red:b6"), "and the team-less body is still spared by the negated team filter")
+	_check(who.has("h_all:b7") and who.has("h_all:b8"), "an unfiltered volume still hurts everyone, team or not")
+	io.damage_fn = Callable()
 	_done()
 
 
@@ -295,6 +332,8 @@ func _test_parented_volumes() -> void:
 	_run_ticks(io, vols, 25, func(_t: int) -> Array: return [])
 	_check((probe.call(Vector3(11, 0, 0)) as Array).has(3.5), "SetParent on an open door: the volume moves back with it as it closes")
 	_check(not (probe.call(Vector3(21, 0, 0)) as Array).has(3.5), "and is no longer where it was drawn")
+	_done()
+
 
 func _test_teleport_engine() -> void:
 	_section("teleports as the engine runs them: names ignore case, re-aiming, landmark angles, kept yaw")

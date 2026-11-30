@@ -118,7 +118,7 @@ func _init() -> void:
 		_classes[cls] = GSMapNpcStub
 	for cls in ["phys_ballsocket", "phys_hinge", "phys_constraint", "phys_lengthconstraint", "phys_slideconstraint"]:
 		_classes[cls] = GSMapConstraint
-	for cls in ["filter_activator_name", "filter_activator_class", "filter_activator_team", "filter_damage_type", "filter_multi"]:
+	for cls in ["filter_activator_name", "filter_activator_class", "filter_activator_team", "filter_activator_tfteam", "filter_damage_type", "filter_multi"]:
 		_classes[cls] = GSMapFilter
 	for cls in ["func_door", "func_door_rotating", "func_movelinear", "func_rotating", "func_tracktrain",
 			"func_train", "func_tanktrain", "func_plat", "func_button", "func_rot_button", "prop_door_rotating"]:

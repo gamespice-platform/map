@@ -45,9 +45,9 @@ world bounds, and no more than 1% of its BSP hulls absent.
 
 | Status | Classes | Of which gameplay |
 | --- | --- | --- |
-| implemented | 244 | 80 |
+| implemented | 245 | 81 |
 | approximated | 88 | 29 |
-| ignored | 90 | 20 |
+| ignored | 89 | 19 |
 | unknown | 118 | 12 |
 
 Gameplay classes not implemented, by maps using them:
@@ -57,7 +57,6 @@ Gameplay classes not implemented, by maps using them:
 | `path_track` | approximated | 389 |
 | `point_viewcontrol` | ignored | 243 |
 | `func_respawnroom` | unknown | 232 |
-| `filter_activator_tfteam` | ignored | 229 |
 | `func_respawnroomvisualizer` | unknown | 215 |
 | `func_regenerate` | approximated | 207 |
 | `trigger_capture_area` | approximated | 183 |

@@ -134,11 +134,22 @@ func _admits(io: GSMapIO, info: Dictionary) -> bool:
 	var flags := volume.spawnflags & 15
 	if flags != 0 and (flags & int(KIND_FLAG.get(str(info.get("kind", "player")), 1))) == 0:
 		return false
+	if volume.kind == "hurt" and not info.has("team") and _team_filtered(io):
+		return false
 	return _filter_passes(io, info)
 
 
+## True when this volume's filter answers by team: a body with no team (free for all) is then never hurt by it,
+## so nobody is killed in a spawn that only one team may hurt.
+func _team_filtered(io: GSMapIO) -> bool:
+	if volume.filter.is_empty():
+		return false
+	var found := io.find(volume.filter)
+	return not found.is_empty() and found[0] is GSMapFilter and (found[0] as GSMapFilter).team_based(io)
+
+
 ## A filter entity named by [code]filtername[/code]: filter_activator_name, filter_activator_class and
-## filter_activator_team (the body's "team", Source's 2 and 3) are understood (and [code]negated[/code]); another class admits everyone and is counted.
+## filter_activator_team and filter_activator_tfteam (the body's "team", Source's 2 and 3) are understood (and [code]negated[/code]); another class admits everyone and is counted.
 func _filter_passes(io: GSMapIO, info: Dictionary) -> bool:
 	if volume.filter.is_empty():
 		return true
