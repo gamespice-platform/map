@@ -22,5 +22,6 @@ extends RefCounted
 # 33: GSMapStore.events.art_problem, META_ART_PROBLEM, ACTION_CLEAR: art that cannot fit the browser storage is refused before download (needs gs-cloud 34 make_room) and shown to the player.
 # 34: GSMapBspMesh.build_props_async reads the library models (imported scenes and glTF parses) on loader threads across frames; it no longer blocks on them.
 # 35: GSMapDocCache (a process-wide cache of what a game made of each unchanged map document file: a catalogue listing, a refusal).
-const LEVEL := 35
+# 36: GSMapShapeChunks (a static body's many shapes split across part bodies of per_body_default, 256: freeing one body of n shapes is O(n^2) in Godot); GSMapWorld's world-model static hulls use it.
+const LEVEL := 36
 const OLDEST := 1

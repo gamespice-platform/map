@@ -469,14 +469,25 @@ func _collide(ctx: Dictionary, model: int, kind: String, moving: bool, layers: D
 	# its shots skip gets bullets through it, and gs_material lets a penetration table price the ones that stop.
 	if kind == "fence" or kind == "glass":
 		body.set_meta(&"gs_material", kind)
+	# The world model's static hulls (thousands on a big map) go on bodies of GSMapShapeChunks.per_body_default, so
+	# freeing the map is not quadratic in its hull count. A brush entity's body stays whole: the io flips its layers.
+	var chunks: GSMapShapeChunks = null
+	if body is StaticBody3D and model == GSMapBspMesh.WORLD:
+		chunks = GSMapShapeChunks.new(body as StaticBody3D)
 	for h: Dictionary in shapes:
 		var cs := CollisionShape3D.new()
 		cs.shape = h["shape"]
-		body.add_child(cs)
+		if chunks != null:
+			chunks.add(cs)
+		else:
+			body.add_child(cs)
 	for s in concave:
 		var cs2 := CollisionShape3D.new()
 		cs2.shape = s
-		body.add_child(cs2)
+		if chunks != null:
+			chunks.add(cs2)
+		else:
+			body.add_child(cs2)
 	parent.add_child(body)
 	if phys != null:
 		_make_physbox(phys, body as RigidBody3D, parent)
