@@ -32,7 +32,7 @@ func _run() -> void:
 	GSMapLocalMaps.zip_cache = cache_was
 	GSMapLocalMaps.zip_max_files = GSMapLocalMaps.ZIP_MAX_FILES
 	_wipe(BASE)
-	_finish(18 + 4 + 16 + 6 + 14 + 7, 6)
+	_finish(18 + 4 + 16 + 6 + 14 + 11, 6)
 
 
 func _make_fixtures() -> void:
@@ -259,6 +259,9 @@ func _test_docs() -> void:
 
 ## GSMapDocCache: a value made from a document file comes back while the file is unchanged, under its own salt only,
 ## and not once the file is rewritten, the cache is off or cleared.
+var _parse_calls := 0
+
+
 func _test_doc_cache() -> void:
 	_section("document cache: a listing kept per unchanged file (GSMapDocCache)")
 	GSMapDocCache.clear()
@@ -279,6 +282,26 @@ func _test_doc_cache() -> void:
 	_check(GSMapDocCache.lookup(path, "demo") != null and GSMapDocCache.count() == 1, "on again, the fresh entry is there")
 	GSMapDocCache.clear()
 	_check(GSMapDocCache.lookup(path, "demo") == null and GSMapDocCache.count() == 0 and GSMapDocCache.hits == 0, "clear forgets everything")
+	_parse_calls = 0
+	var parse := func(text: String, _file: String) -> GSResult:
+		_parse_calls += 1
+		var parsed: Variant = JSON.parse_string(text)
+		if parsed is Dictionary and (parsed as Dictionary).has("id"):
+			return GSResult.success(parsed)
+		return GSResult.fail("demo.bad_doc", "no id")
+	var make := func(doc: Dictionary) -> Dictionary:
+		return {"id": doc["id"], "nested": {"n": 1}}
+	var first: Variant = GSMapDocCache.load_doc(path, "a.json", "demo", parse, "gs_map.demo", "a demo doc was refused", make)
+	_check(first is Dictionary and str((first as Dictionary).get("id")) == "demo_a" and (first as Dictionary).has("nested"), "load_doc parses and makes: %s" % str(first))
+	((first as Dictionary)["nested"] as Dictionary)["n"] = 2
+	var second: Variant = GSMapDocCache.load_doc(path, "a.json", "demo", parse, "gs_map.demo", "a demo doc was refused", make)
+	_check(_parse_calls == 1 and int(((second as Dictionary)["nested"] as Dictionary)["n"]) == 1, "load_doc parses once and hands out deep copies")
+	var bad := OUTSIDE.path_join("cache/bad.json")
+	_write_bytes(bad, '{"kind":"demo_map"}'.to_utf8_buffer())
+	var refused: Variant = GSMapDocCache.load_doc(bad, "bad.json", "demo", parse, "gs_map.demo", "a demo doc was refused")
+	_check(refused is String and str(refused) == "no id", "load_doc gives a refusal as its message: %s" % str(refused))
+	_check(GSMapDocCache.load_doc(bad, "bad.json", "demo", parse, "gs_map.demo") is String and _parse_calls == 2, "a refusal is cached too")
+	GSMapDocCache.clear()
 	_done()
 
 

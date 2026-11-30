@@ -23,5 +23,6 @@ extends RefCounted
 # 34: GSMapBspMesh.build_props_async reads the library models (imported scenes and glTF parses) on loader threads across frames; it no longer blocks on them.
 # 35: GSMapDocCache (a process-wide cache of what a game made of each unchanged map document file: a catalogue listing, a refusal).
 # 36: GSMapShapeChunks (a static body's many shapes split across part bodies of per_body_default, 256: freeing one body of n shapes is O(n^2) in Godot); GSMapWorld's world-model static hulls use it.
-const LEVEL := 36
+# 37: GSMapDocCache.load_doc (the shared catalogue loader: read, parse, make, cache, warn on a refusal, copy out).
+const LEVEL := 37
 const OLDEST := 1

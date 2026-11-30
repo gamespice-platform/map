@@ -59,6 +59,37 @@ static func store(path: String, salt: String, value: Variant, file_stamp: String
 	_entries[salt + "|" + path] = [now, value]
 
 
+## The shared catalogue loader: what a game made of the map document at [param path] (a copy), or why it was refused
+## (a String). The file is read and handed to [param parse] ([code](text: String, file: String) -> GSResult[/code], the
+## game's doc parse_json) once per unchanged file under [param salt] (the doc kind plus its limits or format); an
+## accepted document's value goes through [param make] when one is given (a listing instead of the whole document).
+## A refusal warns on [param channel] with [param refused] as the message and the file, why and detail.
+## [param deep] false returns a shallow copy (for a value whose nested parts the caller never changes).
+static func load_doc(path: String, file: String, salt: String, parse: Callable, channel: String,
+		refused: String = "a map was refused", make: Callable = Callable(), deep: bool = true) -> Variant:
+	var file_stamp := stamp(path)
+	var out: Variant = lookup(path, salt, file_stamp)
+	if out == null:
+		var text := FileAccess.get_file_as_string(path)
+		if text.is_empty():
+			out = "empty or unreadable"
+		else:
+			var parsed: GSResult = parse.call(text, file)
+			if parsed.ok:
+				out = make.call(parsed.value) if make.is_valid() else parsed.value
+			else:
+				out = parsed.error.message
+				# WARN: a server runs without a map somebody installed, and the mapper needs the sentence. Not ERROR:
+				# every other map still plays.
+				GSLog.warn(channel, refused, {
+					"file": file, "why": parsed.error.message, "detail": parsed.error.detail,
+				})
+		store(path, salt, out, file_stamp)
+	if out is Dictionary:
+		return (out as Dictionary).duplicate(deep)
+	return out
+
+
 ## Forgets every entry and zeroes the counters.
 static func clear() -> void:
 	_entries.clear()
