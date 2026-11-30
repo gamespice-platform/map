@@ -37,6 +37,8 @@ signal deferred_drawn
 ## What a deferred draw needs: the caller's material_for, or the surfaces to make one.
 var _deferred_mat_for := Callable()
 var _deferred_surfaces: GSMapSurfaces = null
+## A deferred draw is under way ([member draw_pending] stays true until its meshes are in).
+var _drawing := false
 
 var _slice: GSFrameSlice = null
 var ladder_fn := Callable()
@@ -127,9 +129,9 @@ func step(bodies: Array = []) -> void:
 
 ## Adds the meshes a [code]defer_draw[/code] build left out, in one frame: the world then matches a build that drew.
 func draw_deferred() -> void:
-	if not draw_pending:
+	if not draw_pending or _drawing:
 		return
-	draw_pending = false
+	_drawing = true
 	var mat_for := _deferred_mat_for
 	if not mat_for.is_valid():
 		mat_for = _deferred_surfaces.world_material_for(mesh, mesh.source_path.get_base_dir())
@@ -144,9 +146,9 @@ func draw_deferred() -> void:
 ## [constant GSLoadProgress.MAP] steps on a slice with no stage. Static, so a world freed meanwhile only ends it:
 ## false then, true once the meshes are in.
 static func draw_deferred_async(world: GSMapWorld, slice: GSFrameSlice) -> bool:
-	if not is_instance_valid(world) or not world.draw_pending:
+	if not is_instance_valid(world) or not world.draw_pending or world._drawing:
 		return is_instance_valid(world)
-	world.draw_pending = false
+	world._drawing = true
 	var m := world.mesh
 	var mat_for := world._deferred_mat_for
 	var surfaces := world._deferred_surfaces
@@ -197,6 +199,8 @@ func _draw_model(parent: Node3D, model: int, built: Array[Dictionary]) -> void:
 ## What the entities set on meshes before there were any (a toggle brush's alpha), set again.
 func _finish_deferred_draw() -> void:
 	_deferred_surfaces = null
+	_drawing = false
+	draw_pending = false
 	for e: GSMapEntity in io.entities:
 		if e is GSMapToggleBrush and e.node != null:
 			var t := e as GSMapToggleBrush
