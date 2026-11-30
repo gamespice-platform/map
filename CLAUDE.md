@@ -4,7 +4,7 @@ Maps as content rather than as builds: one game, many maps, switched under live 
 
 Read the family [CLAUDE.md](../../CLAUDE.md) first; this file is only what is specific to maps. The reasoning is in [docs/](docs/README.md).
 
-**Only GameSpice Core is a dependency, at API level 19 or later (`GSYaml`, `GSRotationSpec`, `GSCommandNames`, `GSAddonConfig.file_layers`, `tier_dirs`, `apply_overrides`, `GSCfgLegacy`).** GameSpice Cloud, GameSpice Timer, GameSpice Server and GameSpice Net are all optional and none is named anywhere in the source: GameSpice Cloud is found in `GSRegistry`, zones come back as text, commands are installed duck-typed, and messages go out through a `send_fn`. [content](docs/content.md#reaching-gs-cloud-without-naming-it)
+**Only GameSpice Core is a dependency, at API level 57 or later (`requires.floor.json`; 57 for `GSLoadProgress` and `GSFrameSlice.step`, which the sliced builds report "Building the map N of M" through via `GSMapLoadSteps` when the caller's slice names no stage; 19 for `GSYaml`, `GSRotationSpec`, `GSCommandNames`, `GSAddonConfig.file_layers`, `tier_dirs`, `apply_overrides`, `GSCfgLegacy`).** GameSpice Cloud, GameSpice Timer, GameSpice Server and GameSpice Net are all optional and none is named anywhere in the source: GameSpice Cloud is found in `GSRegistry`, zones come back as text, commands are installed duck-typed, and messages go out through a `send_fn`. [content](docs/content.md#reaching-gs-cloud-without-naming-it)
 
 ## Read before
 

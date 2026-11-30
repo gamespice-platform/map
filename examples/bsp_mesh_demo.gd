@@ -2,8 +2,8 @@ extends "bsp_mesh_parts/tests_toggle.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 232
-const SECTIONS := 22
+const CHECKS := 236
+const SECTIONS := 23
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -320,6 +320,36 @@ func _test_collide(world: GSMapBspMesh) -> void:
 	_done()
 
 
+## A sliced build given a slice with no stage shows "Building the map N of M" (GSLoadProgress.MAP) with no caller code, ends it
+## when done and leaves the slice unnamed; a slice the caller named keeps its own stage.
+func _test_map_progress(world: GSMapBspMesh, plain: Callable) -> void:
+	_section("a sliced map build reports GSLoadProgress.MAP")
+	GSLoadProgress.reset()
+	var seen := [0, 0]  # most MAP total seen while building, frames sampled; [1] < 0 stops the sampler
+	var sampler := func() -> void:
+		while seen[1] >= 0:
+			await get_tree().process_frame
+			if seen[1] < 0:
+				break
+			seen[1] += 1
+			if GSLoadProgress.stage() == GSLoadProgress.MAP:
+				seen[0] = maxi(seen[0], GSLoadProgress.total(GSLoadProgress.MAP))
+	sampler.call()
+	var slice := GSFrameSlice.new(0)
+	var root: Node3D = await world.build_node_async(plain, true, false, slice)
+	seen[1] = -1
+	_check(seen[0] > 0, "the bar showed the map build's steps: most %d" % seen[0])
+	_check(GSLoadProgress.total(GSLoadProgress.MAP) == 0 and not GSLoadProgress.active(), "the map stage ended with the build")
+	_check(slice.stage == &"", "the slice is left unnamed for its next use")
+	root.free()
+	var named := GSFrameSlice.new(0, &"fc_level")
+	root = await world.build_node_async(plain, true, false, named)
+	_check(named.stage == &"fc_level" and GSLoadProgress.total(GSLoadProgress.MAP) == 0, "a slice the caller named keeps its stage")
+	GSLoadProgress.finish(&"fc_level")
+	root.free()
+	_done()
+
+
 func _test_async_build(world: GSMapBspMesh) -> void:
 	_section("the sliced build yields and matches the one-frame build")
 	var plain := func(_rec: Dictionary) -> Material: return StandardMaterial3D.new()
@@ -342,6 +372,7 @@ func _test_async_build(world: GSMapBspMesh) -> void:
 	_check(not slice.due() or slice.budget_ms == 0, "the slice reports itself due only past its budget")
 	sync_root.free()
 	async_root.free()
+	await _test_map_progress(world, plain)
 	GSMapBspMesh.clear_cache()
 	var read: GSResult = await GSMapBspMesh.load_prefix_async(FIXTURE)
 	var plain_read := GSMapBspMesh.load_prefix(FIXTURE)

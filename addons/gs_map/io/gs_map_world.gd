@@ -73,7 +73,15 @@ static func build(source: Variant, hooks: Dictionary = {}, options: Dictionary =
 
 
 ## [method build] that pauses on [param slice] while the meshes and collision are built, for a map change behind a loading cover. The world is the same; only the frames it takes differ.
+## Reports [constant GSLoadProgress.MAP] steps on a slice with no stage (see [GSMapLoadSteps]).
 static func build_async(source: Variant, hooks: Dictionary, options: Dictionary, slice: GSFrameSlice) -> GSResult:
+	var claimed := GSMapLoadSteps.claim(slice)
+	var res: GSResult = await _build_async(source, hooks, options, slice)
+	GSMapLoadSteps.release(slice, claimed)
+	return res
+
+
+static func _build_async(source: Variant, hooks: Dictionary, options: Dictionary, slice: GSFrameSlice) -> GSResult:
 	var m: GSMapBspMesh
 	if source is GSMapBspMesh:
 		m = source
@@ -431,9 +439,13 @@ func _build_collision(ents: GSMapEntities, layers: Dictionary) -> void:
 
 func _build_collision_async(ents: GSMapEntities, layers: Dictionary) -> void:
 	var ctx := _collision_context()
-	for u: Array in _collision_units(ents, ctx):
+	var units := _collision_units(ents, ctx)
+	var n := units.size()
+	for i in n:
+		var u: Array = units[i]
 		_collide(ctx, u[0], u[1], u[2], layers)
 		if _slice.due():
+			_slice.step(i + 1, n)
 			await _slice.pause()
 
 

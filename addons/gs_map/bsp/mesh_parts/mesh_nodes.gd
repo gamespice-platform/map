@@ -18,7 +18,15 @@ func build_node(material_for: Callable = Callable(), draw: bool = true, movers_o
 
 
 ## [method build_node] that pauses on [param slice] between batches of surfaces and between models.
+## A [param slice] with no stage reports [constant GSLoadProgress.MAP] steps (see [GSMapLoadSteps]).
 func build_node_async(material_for: Callable, draw: bool, movers_only: bool, slice: GSFrameSlice) -> Node3D:
+	var claimed := GSMapLoadSteps.claim(slice)
+	var root: Node3D = await _build_node_async(material_for, draw, movers_only, slice)
+	GSMapLoadSteps.release(slice, claimed)
+	return root
+
+
+func _build_node_async(material_for: Callable, draw: bool, movers_only: bool, slice: GSFrameSlice) -> Node3D:
 	var root := Node3D.new()
 	root.name = "BspMesh"
 	for model in models():
@@ -52,9 +60,11 @@ func _add_model_meshes(parent: Node3D, model: int, built: Array[Dictionary]) -> 
 
 
 func _add_model_meshes_async(parent: Node3D, model: int, built: Array[Dictionary], slice: GSFrameSlice) -> void:
-	for g: Dictionary in built:
-		_add_one_mesh(parent, model, g)
+	var n := built.size()
+	for i in n:
+		_add_one_mesh(parent, model, built[i])
 		if slice.due():
+			slice.step(i + 1, n)
 			await slice.pause()
 
 

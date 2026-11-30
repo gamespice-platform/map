@@ -44,7 +44,15 @@ static func attach(parent: Node3D, world: GSMapBspMesh, options: Dictionary = {}
 ## [method attach] that pauses on [param slice] throughout: the texture decode, each surface's material, the mesh batches and each finishing step (probes, props, lighting, culling) yield a frame once the budget is spent, so a loading cover keeps animating and no one frame holds the build.
 ## Null when [param parent] was freed during the build (the map was swapped away); the built meshes are freed with it.
 ## [code]options["mark"][/code], a [code]func(label: String)[/code], is told as each step ends ("drawn: materials", "drawn: meshes", "drawn: hang" ...) and of any one material dearer than [constant GSMapSurfaces.SLOW_MATERIAL_USEC], so a game's frame trace can name the step a long frame was spent in.
+## A [param slice] with no stage reports [constant GSLoadProgress.MAP] steps (see [GSMapLoadSteps]).
 static func attach_async(parent: Node3D, world: GSMapBspMesh, options: Dictionary, slice: GSFrameSlice) -> GSMapDrawnWorld:
+	var claimed := GSMapLoadSteps.claim(slice)
+	var drawn: GSMapDrawnWorld = await _attach_async(parent, world, options, slice)
+	GSMapLoadSteps.release(slice, claimed)
+	return drawn
+
+
+static func _attach_async(parent: Node3D, world: GSMapBspMesh, options: Dictionary, slice: GSFrameSlice) -> GSMapDrawnWorld:
 	var mark: Callable = options.get("mark", Callable())
 	var surfaces := _surfaces_for(world, options)
 	surfaces.on_step = mark
@@ -61,6 +69,7 @@ static func attach_async(parent: Node3D, world: GSMapBspMesh, options: Dictionar
 	var names := ["hang", "probes", "props", "shadows", "lit", "culling"]
 	var at := 0
 	for step: Callable in _finish_steps(parent, world, options, surfaces, node, drawn, slice):
+		slice.step(at, names.size())
 		if slice.due():
 			await slice.pause()
 		if not is_instance_valid(parent):

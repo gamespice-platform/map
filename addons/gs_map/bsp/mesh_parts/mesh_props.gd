@@ -31,14 +31,21 @@ func build_props(scene_for: Callable = Callable(), collide_fn: Callable = Callab
 
 
 ## [method build_props] that awaits [method GSFrameSlice.pause] between props, so a cover keeps drawing.
+## A [param slice] with no stage reports [constant GSLoadProgress.MAP] steps (see [GSMapLoadSteps]).
 func build_props_async(slice: GSFrameSlice, scene_for: Callable = Callable(), collide_fn: Callable = Callable()) -> Node3D:
+	var claimed := GSMapLoadSteps.claim(slice)
 	var build: Dictionary = await _props_begin_async(slice, scene_for, collide_fn)
 	await _read_models_async(build, slice)
-	for rec: Dictionary in manifest.get("props", []):
+	var props: Array = manifest.get("props", [])
+	var n := props.size()
+	for i in n:
 		if slice.due():
+			slice.step(i, n)
 			await slice.pause()
-		_prop_one(build, rec)
-	return _props_end(build)
+		_prop_one(build, props[i])
+	var root := _props_end(build)
+	GSMapLoadSteps.release(slice, claimed)
+	return root
 
 
 ## The imported models the props will place, read on loader threads while frames go on and put where [method _place_prop] looks

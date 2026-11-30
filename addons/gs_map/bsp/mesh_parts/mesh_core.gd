@@ -417,7 +417,9 @@ func build_meshes_async(model: int, material_for: Callable, slice: GSFrameSlice)
 	var out: Array[Dictionary] = []
 	var state := {"mesh": null, "key": ""}
 	var step := GSMapParallelBuild.batch_size(load_threads)
-	for from in range(0, planned["plan"].size(), step):
+	var n: int = planned["plan"].size()
+	for from in range(0, n, step):
+		slice.step(from, n)
 		if slice.due():
 			await slice.pause()
 		var merged := _mesh_merge(planned, from, step)
@@ -447,10 +449,16 @@ func _mesh_plan(model: int, material_for: Callable) -> Dictionary:
 func _mesh_plan_async(model: int, material_for: Callable, slice: GSFrameSlice) -> Dictionary:
 	var groups := _chunk_groups(model)
 	var plan: Array = []
+	var total := 0
+	for key: String in groups:
+		total += (groups[key] as Array).size()
+	var done := 0
 	for key: String in groups:
 		var by_material := {}
 		for rec: Dictionary in groups[key]:
+			done += 1
 			if slice.due():
+				slice.step(done, total)
 				await slice.pause()
 			_plan_rec(by_material, rec, material_for)
 		for entry: Dictionary in by_material.values():
