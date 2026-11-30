@@ -28,10 +28,11 @@ func _run() -> void:
 	_test_window()
 	_test_limits()
 	_test_docs()
+	_test_doc_cache()
 	GSMapLocalMaps.zip_cache = cache_was
 	GSMapLocalMaps.zip_max_files = GSMapLocalMaps.ZIP_MAX_FILES
 	_wipe(BASE)
-	_finish(18 + 4 + 16 + 6 + 14, 5)
+	_finish(18 + 4 + 16 + 6 + 14 + 7, 6)
 
 
 func _make_fixtures() -> void:
@@ -253,6 +254,31 @@ func _test_docs() -> void:
 	var h := intake.handle(PackedStringArray([_abs("onedoc.zip"), _abs("notes.txt")]))
 	_check((h["added"] as Array).size() == 1 and (h["errors"] as PackedStringArray).size() == 1, "through the intake, a zip is added and a text file refused: %s" % str(h))
 	intake.free()
+	_done()
+
+
+## GSMapDocCache: a value made from a document file comes back while the file is unchanged, under its own salt only,
+## and not once the file is rewritten, the cache is off or cleared.
+func _test_doc_cache() -> void:
+	_section("document cache: a listing kept per unchanged file (GSMapDocCache)")
+	GSMapDocCache.clear()
+	var path := OUTSIDE.path_join("cache/a.json")
+	_write_bytes(path, '{"kind":"demo_map","id":"demo_a"}'.to_utf8_buffer())
+	_check(GSMapDocCache.lookup(path, "demo") == null and GSMapDocCache.misses == 1, "an unread file misses")
+	var stamp := GSMapDocCache.stamp(path)
+	GSMapDocCache.store(path, "demo", {"id": "demo_a"}, stamp)
+	var got: Variant = GSMapDocCache.lookup(path, "demo")
+	_check(got is Dictionary and str((got as Dictionary).get("id")) == "demo_a" and GSMapDocCache.hits == 1, "the unchanged file hits: %s" % str(got))
+	_check(GSMapDocCache.lookup(path, "other") == null, "another salt (kind, limits) misses")
+	_write_bytes(path, '{"kind":"demo_map","id":"demo_a","name":"Longer now"}'.to_utf8_buffer())
+	_check(GSMapDocCache.lookup(path, "demo") == null, "a rewritten file misses")
+	GSMapDocCache.store(path, "demo", {"id": "demo_a2"})
+	GSMapDocCache.enabled = false
+	_check(GSMapDocCache.lookup(path, "demo") == null, "enabled false always misses")
+	GSMapDocCache.enabled = true
+	_check(GSMapDocCache.lookup(path, "demo") != null and GSMapDocCache.count() == 1, "on again, the fresh entry is there")
+	GSMapDocCache.clear()
+	_check(GSMapDocCache.lookup(path, "demo") == null and GSMapDocCache.count() == 0 and GSMapDocCache.hits == 0, "clear forgets everything")
 	_done()
 
 
