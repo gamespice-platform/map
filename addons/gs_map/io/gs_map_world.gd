@@ -75,13 +75,6 @@ static func build(source: Variant, hooks: Dictionary = {}, options: Dictionary =
 ## [method build] that pauses on [param slice] while the meshes and collision are built, for a map change behind a loading cover. The world is the same; only the frames it takes differ.
 ## Reports [constant GSLoadProgress.MAP] steps on a slice with no stage (see [GSMapLoadSteps]).
 static func build_async(source: Variant, hooks: Dictionary, options: Dictionary, slice: GSFrameSlice) -> GSResult:
-	var claimed := GSMapLoadSteps.claim(slice)
-	var res: GSResult = await _build_async(source, hooks, options, slice)
-	GSMapLoadSteps.release(slice, claimed)
-	return res
-
-
-static func _build_async(source: Variant, hooks: Dictionary, options: Dictionary, slice: GSFrameSlice) -> GSResult:
 	var m: GSMapBspMesh
 	if source is GSMapBspMesh:
 		m = source
@@ -99,7 +92,9 @@ static func _build_async(source: Variant, hooks: Dictionary, options: Dictionary
 	w.movers_only = bool(options.get("movers_only", false))
 	w.name = "World_" + w.map_id.validate_node_name()
 	w._slice = slice
+	var claimed := GSMapLoadSteps.claim(slice)
 	var res: GSResult = await w._assemble_async(doc_res.value, hooks, options)
+	GSMapLoadSteps.release(slice, claimed)
 	if not res.ok:
 		w.free()
 		return res.wrap("building a map world")
@@ -440,12 +435,12 @@ func _build_collision(ents: GSMapEntities, layers: Dictionary) -> void:
 func _build_collision_async(ents: GSMapEntities, layers: Dictionary) -> void:
 	var ctx := _collision_context()
 	var units := _collision_units(ents, ctx)
-	var n := units.size()
-	for i in n:
-		var u: Array = units[i]
+	var done := 0
+	for u: Array in units:
 		_collide(ctx, u[0], u[1], u[2], layers)
+		done += 1
 		if _slice.due():
-			_slice.step(i + 1, n)
+			_slice.step(done, units.size())
 			await _slice.pause()
 
 
