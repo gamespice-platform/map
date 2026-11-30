@@ -381,7 +381,7 @@ func _test_async() -> void:
 	var base := GSMapParallelBuild.textures(paths, 2)
 	var before := _frames
 	var got: Dictionary = await GSMapParallelBuild.textures_async(paths, 2, 0, false, 0)
-	_check(_frames - before >= 3, "the main loop ran %d frames during the prefetch" % (_frames - before))
+	_check(_frames - before >= paths.size(), "a zero slice yields after every image, not every batch (%d frames for %d files)" % [_frames - before, paths.size()])
 	var same := got.size() == base.size()
 	for p: String in base:
 		same = same and got.has(p) and (base[p] as Texture2D).get_image().get_data() == (got[p] as Texture2D).get_image().get_data()

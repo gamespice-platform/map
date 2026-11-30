@@ -65,26 +65,45 @@ static func textures(paths: PackedStringArray, workers: int, max_size: int = 0, 
 	return out
 
 
-## [method textures] that yields a frame whenever [param slice_ms] has passed since the last one, so the main loop (GameSpice Cloud's fetch callbacks, the loading cover) runs between batches. A coroutine: `await` it.
+## [method textures] that yields a frame whenever [param slice_ms] has passed since the last one, so the main loop (GameSpice Cloud's fetch callbacks, the loading cover) runs between images. A coroutine: `await` it.
+##
+## The decode of a batch runs as a pool task the main thread polls (yielding a frame whenever the slice is used up), and the VRAM compress (main thread only, see [method GSMapImagePrep.compress_image]) checks the slice after every image: one batch of big sets compressed in a row was a multi-second frame.
 static func textures_async(paths: PackedStringArray, workers: int, max_size: int = 0, half_masks: bool = false, slice_ms: int = 8, half_normals: bool = false) -> Dictionary:
 	var out := {}
 	var step := batch_size(workers)
 	var tree := Engine.get_main_loop() as SceneTree
+	var pooled := tree != null and GSParallel.resolve_workers(workers) > 0
 	var slice_from := Time.get_ticks_msec()
 	for from in range(0, paths.size(), step):
 		var n := mini(step, paths.size() - from)
-		var images := GSParallel.run(func(i: int) -> Variant:
+		var decode := func(i: int) -> Variant:
 			var img := Image.load_from_file(paths[from + i])
 			if img != null:
 				GSMapImagePrep.shrink_image(img, paths[from + i], max_size, half_masks, half_normals)
-			return img, n, &"map.textures", workers)
+			return img
+		var images: Array = []
+		if pooled:
+			images.resize(n)    # every slot exists before the fork: workers write elements, never the size
+			var group := WorkerThreadPool.add_group_task(func(i: int) -> void: images[i] = decode.call(i),
+				n, mini(GSParallel.resolve_workers(workers), n), true, "map.textures")
+			while not WorkerThreadPool.is_group_task_completed(group):
+				if Time.get_ticks_msec() - slice_from >= slice_ms:
+					await tree.process_frame
+					slice_from = Time.get_ticks_msec()
+				else:
+					OS.delay_usec(250)    # slice time left: wait here rather than give the frame away
+			WorkerThreadPool.wait_for_group_task_completion(group)
+		else:
+			images = GSParallel.run(decode, n, &"map.textures", workers)
 		for i in n:
-			if images[i] != null:
-				GSMapImagePrep.compress_image(images[i])
-				out[paths[from + i]] = ImageTexture.create_from_image(images[i])
-		if tree != null and Time.get_ticks_msec() - slice_from >= slice_ms:
-			await tree.process_frame
-			slice_from = Time.get_ticks_msec()
+			if images[i] == null:
+				continue
+			GSMapImagePrep.compress_image(images[i])
+			out[paths[from + i]] = ImageTexture.create_from_image(images[i])
+			images[i] = null    # drop the decoded copy now, not at the end of the batch
+			if tree != null and Time.get_ticks_msec() - slice_from >= slice_ms:
+				await tree.process_frame
+				slice_from = Time.get_ticks_msec()
 	return out
 
 
