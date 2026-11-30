@@ -28,5 +28,6 @@ extends RefCounted
 # 39: GSMapSlicedBuild (world, drawn, slices, slice_ms, --map_slice_ms): a game's build sliced behind its closed load gate, one frame otherwise.
 # 40: GSMapWorld option defer_draw, draw_pending, draw_deferred, draw_deferred_async, deferred_drawn; GSMapSlicedBuild.defers, world_draw; GSMapBspMesh.attach_model_meshes: only a world's meshes sliced, its logic and collision built at once.
 # 41: GSMapFilter handles filter_activator_tfteam (TeamNum, Negated as a number or its choice text); a hurt volume behind a team filter never hurts a body with no team.
-const LEVEL := 41
+# 42: GSMapBoxWorld, the box map every box-map game builds (boxes batched by material, tint and cell, props, terrain, contact shade, lamps, sky and sun), with game hooks; sun_shadow_distance() reads the map, then gs-lighting's GSLightProfile cvar (API 10), then 60 m.
+const LEVEL := 42
 const OLDEST := 1
