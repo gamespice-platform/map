@@ -2,8 +2,8 @@ extends Node
 
 ## [GSMapParallelBuild]: the threaded load stages give byte-identical output to the inline ones.
 
-const CHECKS := 55
-const SECTIONS := 6
+const CHECKS := 60
+const SECTIONS := 7
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const COPIES := 40
 ## A section that has not finished by then is a hang: a blocked main thread cannot time itself out, so a thread watches.
@@ -32,6 +32,7 @@ func _ready() -> void:
 	_test_textures()
 	_test_bake()
 	await _test_async()
+	await _test_props_async()
 	_watching = false
 	_watchdog.wait_to_finish()
 	print("")
@@ -392,6 +393,67 @@ func _test_async() -> void:
 	for p in paths:
 		DirAccess.remove_absolute(p)
 	_completed += 1
+
+
+## The sliced library read ([method GSMapBspMesh.build_props_async]) places what the blocking one does, and lets frames run.
+func _test_props_async() -> void:
+	_enter("props async")
+	var dir := "user://map_props_async"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var rows: Array = []
+	var props: Array = []
+	for i in 6:
+		var scene := Node3D.new()
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.0 + i, 2.0, 0.5 + 0.25 * i)
+		mi.mesh = box
+		scene.add_child(mi)
+		mi.owner = scene
+		var state := GLTFState.new()
+		var doc := GLTFDocument.new()
+		if doc.append_from_scene(scene, state) != OK or doc.write_to_filesystem(state, "%s/m%d.glb" % [dir, i]) != OK:
+			_check(false, "test model %d written" % i)
+		scene.free()
+		rows.append({"stand_in": "lib/m%d" % i, "store_file": "m%d.glb" % i})
+		for k in 3:
+			props.append({"stand_in": "lib/m%d" % i, "at": [i * 4.0, 0.0, k * 3.0], "yaw": 30.0 * k})
+	var make := func() -> GSMapBspMesh:
+		var w := GSMapBspMesh.new()
+		w.source_path = dir + "/m.json"
+		w.model_library = dir
+		w.load_threads = 2
+		w.manifest = {"licence": {"model_stand_ins": rows}, "props": props}
+		return w
+	var a: GSMapBspMesh = make.call()
+	var sync_root := a.build_props()
+	var b: GSMapBspMesh = make.call()
+	var before := _frames
+	var async_root: Node3D = await b.build_props_async(GSFrameSlice.new(0))
+	_check(_frames > before, "the main loop ran %d frames during the sliced read" % (_frames - before))
+	_check(sync_root.get_child_count() == props.size() and async_root.get_child_count() == props.size(), "every prop is placed both ways (%d, %d of %d)" % [sync_root.get_child_count(), async_root.get_child_count(), props.size()])
+	_check(a.missing_models == 0 and b.missing_models == 0, "no library model is missing either way")
+	var same := sync_root.get_child_count() == async_root.get_child_count()
+	for i in mini(sync_root.get_child_count(), async_root.get_child_count()):
+		var x := sync_root.get_child(i) as Node3D
+		var y := async_root.get_child(i) as Node3D
+		same = same and x.transform.is_equal_approx(y.transform) and _aabb_of(x).is_equal_approx(_aabb_of(y))
+	_check(same, "the sliced read places the same models at the same transforms as the blocking one")
+	var c: GSMapBspMesh = make.call()
+	c.load_threads = 0
+	var inline_root: Node3D = await c.build_props_async(GSFrameSlice.new(0))
+	_check(inline_root.get_child_count() == props.size(), "without workers the sliced build still places every prop")
+	for r: Node in [sync_root, async_root, inline_root]:
+		r.free()
+	_remove_tree(dir)
+	_completed += 1
+
+
+func _aabb_of(n: Node3D) -> AABB:
+	var out := AABB()
+	for g in n.find_children("*", "MeshInstance3D", true, false):
+		out = out.merge((g as MeshInstance3D).get_aabb())
+	return out
 
 
 func _remove_tree(dir: String) -> void:

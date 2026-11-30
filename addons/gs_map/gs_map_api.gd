@@ -20,5 +20,6 @@ extends RefCounted
 
 # 32: GSMapBoxBatch.build `coarse` (a second pass folds boxes alone in their cell into a coarser cell; default off).
 # 33: GSMapStore.events.art_problem, META_ART_PROBLEM, ACTION_CLEAR: art that cannot fit the browser storage is refused before download (needs gs-cloud 34 make_room) and shown to the player.
-const LEVEL := 33
+# 34: GSMapBspMesh.build_props_async reads the library models (imported scenes and glTF parses) on loader threads across frames; it no longer blocks on them.
+const LEVEL := 34
 const OLDEST := 1

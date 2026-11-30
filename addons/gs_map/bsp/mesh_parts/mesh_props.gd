@@ -32,7 +32,7 @@ func build_props(scene_for: Callable = Callable(), collide_fn: Callable = Callab
 
 ## [method build_props] that awaits [method GSFrameSlice.pause] between props, so a cover keeps drawing.
 func build_props_async(slice: GSFrameSlice, scene_for: Callable = Callable(), collide_fn: Callable = Callable()) -> Node3D:
-	var build := _props_begin(scene_for, collide_fn)
+	var build: Dictionary = await _props_begin_async(slice, scene_for, collide_fn)
 	await _read_models_async(build, slice)
 	for rec: Dictionary in manifest.get("props", []):
 		if slice.due():
@@ -101,19 +101,41 @@ static var _warm_props: Array[Resource] = []
 
 
 func _props_begin(scene_for: Callable, collide_fn: Callable) -> Dictionary:
-	apply_config()
-	var root := Node3D.new()
-	root.name = "Props"
+	var root := _props_reset()
 	var cache := {}
+	_preload_library_models(_library_ids(), scene_for, cache)
+	return _props_build(root, cache, scene_for, collide_fn)
+
+
+## [method _props_begin] that reads the library models with [method _preload_library_models_async], so the frames go on.
+func _props_begin_async(slice: GSFrameSlice, scene_for: Callable, collide_fn: Callable) -> Dictionary:
+	var root := _props_reset()
+	var cache := {}
+	await _preload_library_models_async(_library_ids(), scene_for, cache, slice)
+	return _props_build(root, cache, scene_for, collide_fn)
+
+
+func _props_reset() -> Node3D:
+	apply_config()
 	missing_models = 0
 	missing_proxied = 0
 	_unseen.clear()
+	var root := Node3D.new()
+	root.name = "Props"
+	return root
+
+
+func _props_build(root: Node3D, cache: Dictionary, scene_for: Callable, collide_fn: Callable) -> Dictionary:
+	return {"root": root, "cache": cache, "longest_of": {}, "scene_for": scene_for, "collide_fn": collide_fn}
+
+
+## The distinct library stand-in ids the manifest's props place.
+func _library_ids() -> Array:
 	var lib_ids := {}
 	for rec: Dictionary in manifest.get("props", []):
 		if not rec.has("box") and str(rec.get("stand_in", "")).begins_with("lib/"):
 			lib_ids[str(rec["stand_in"])] = true
-	_preload_library_models(lib_ids.keys(), scene_for, cache)
-	return {"root": root, "cache": cache, "longest_of": {}, "scene_for": scene_for, "collide_fn": collide_fn}
+	return lib_ids.keys()
 
 
 func _prop_one(build: Dictionary, rec: Dictionary) -> void:
@@ -469,8 +491,73 @@ var _imported_scenes := {}
 func _preload_library_models(ids: Array, scene_for: Callable, cache: Dictionary) -> void:
 	if GSParallel.resolve_workers(load_threads) <= 1 or not GSParallel.available():
 		return
-	var todo: Array = []
 	var imported := {}
+	var todo := _preload_plan(ids, scene_for, cache, imported)
+	var started := Time.get_ticks_msec()
+	for path: String in imported:  # request order, so the result does not depend on which worker finished first
+		_imported_scenes[path] = ResourceLoader.load_threaded_get(path)
+	var step := GSMapParallelBuild.batch_size(load_threads)
+	for from in range(0, todo.size(), step):
+		var n := mini(step, todo.size() - from)
+		var states := GSParallel.run(func(i: int) -> Variant:
+			var st := GLTFState.new()
+			return st if GLTFDocument.new().append_from_file(todo[from + i][1], st) == OK else null, n, &"map.gltf", load_threads)
+		for i in n:
+			_keep_library_model(cache, todo[from + i][0], states[i])
+	cache["__ms"] = int(cache.get("__ms", 0)) + Time.get_ticks_msec() - started
+
+
+## [method _preload_library_models] without blocking the main thread: the imported scenes and the glTF parses are polled across
+## frames with [method GSFrameSlice.pause], and each model is built inside the slice. The same models land in [param cache] in the
+## same order. [code]__ms[/code] counts main-thread time only (the 3.4 s of the synchronous read on Zombie Zone's maps was a
+## frozen cover). Same gate as the synchronous one: no workers or the web reads each model in the props loop instead.
+func _preload_library_models_async(ids: Array, scene_for: Callable, cache: Dictionary, slice: GSFrameSlice) -> void:
+	if GSParallel.resolve_workers(load_threads) <= 1 or not GSParallel.available():
+		return
+	var spent := 0
+	var t0 := Time.get_ticks_msec()
+	var imported := {}
+	var todo := _preload_plan(ids, scene_for, cache, imported)
+	var parsed: Array = []
+	parsed.resize(todo.size())
+	var group := -1
+	if not todo.is_empty():
+		group = WorkerThreadPool.add_group_task(func(i: int) -> void:
+			var st := GLTFState.new()
+			parsed[i] = st if GLTFDocument.new().append_from_file(todo[i][1], st) == OK else null,
+			todo.size(), GSParallel.resolve_workers(load_threads), false, "gs_map.gltf")
+	spent += Time.get_ticks_msec() - t0
+	for path: String in imported:  # request order, as the synchronous read
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await slice.pause()
+		t0 = Time.get_ticks_msec()
+		_imported_scenes[path] = ResourceLoader.load_threaded_get(path)
+		spent += Time.get_ticks_msec() - t0
+		if slice.due():
+			await slice.pause()
+	if group >= 0:
+		while not WorkerThreadPool.is_group_task_completed(group):
+			await slice.pause()
+		WorkerThreadPool.wait_for_group_task_completion(group)
+	for i in todo.size():
+		if slice.due():
+			await slice.pause()
+		t0 = Time.get_ticks_msec()
+		_keep_library_model(cache, todo[i][0], parsed[i])
+		spent += Time.get_ticks_msec() - t0
+	cache["__ms"] = int(cache.get("__ms", 0)) + spent
+
+
+func _keep_library_model(cache: Dictionary, id: String, state: Variant) -> void:
+	cache[id] = _library_model(id, state) if state != null else null
+	if cache[id] != null:
+		cache.get_or_add(OWNED_KEY, []).append(cache[id])
+
+
+## Fills [param cache] with the models found without a read, requests the imported library scenes threaded into
+## [param imported], and returns the plain glTF files left to parse as [id, path] pairs.
+func _preload_plan(ids: Array, scene_for: Callable, cache: Dictionary, imported: Dictionary) -> Array:
+	var todo: Array = []
 	for id: String in ids:
 		if cache.has(id):
 			continue
@@ -483,21 +570,7 @@ func _preload_library_models(ids: Array, scene_for: Callable, cache: Dictionary)
 				ResourceLoader.load_threaded_request(path)
 			if path != "" and not imported.has(path) and not ResourceLoader.exists(path) and FileAccess.file_exists(path) and gltf_defect(path) == "" and not uses_spec_gloss(path):
 				todo.append([id, path])
-	var started := Time.get_ticks_msec()
-	for path: String in imported:  # request order, so the result does not depend on which worker finished first
-		_imported_scenes[path] = ResourceLoader.load_threaded_get(path)
-	var step := GSMapParallelBuild.batch_size(load_threads)
-	for from in range(0, todo.size(), step):
-		var n := mini(step, todo.size() - from)
-		var states := GSParallel.run(func(i: int) -> Variant:
-			var st := GLTFState.new()
-			return st if GLTFDocument.new().append_from_file(todo[from + i][1], st) == OK else null, n, &"map.gltf", load_threads)
-		for i in n:
-			var id: String = todo[from + i][0]
-			cache[id] = _library_model(id, states[i]) if states[i] != null else null
-			if cache[id] != null:
-				cache.get_or_add(OWNED_KEY, []).append(cache[id])
-	cache["__ms"] = int(cache.get("__ms", 0)) + Time.get_ticks_msec() - started
+	return todo
 
 
 ## Triangles a library model's mesh must have before [method add_mesh_lods] simplifies it (the engine then picks a coarser level by
