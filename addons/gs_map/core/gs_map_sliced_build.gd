@@ -9,6 +9,9 @@ extends RefCounted
 ## frame exactly as before. Callers always [code]await[/code] them.
 ##
 ##     var built: GSResult = await GSMapSlicedBuild.world(self, prefix, hooks, options)
+##
+## A build that must stay synchronous (a stage chain a server shares) instead passes [code]defer_draw[/code] when
+## [method defers] says so and then calls [method world_draw]: only the meshes are sliced.
 
 const CHANNEL := "gs.map.sliced"
 ## The user argument ([code]--map_slice_ms=N[/code]) that sets [member slice_ms] at the first build; 0 is the fallback.
@@ -71,6 +74,30 @@ static func drawn(parent: Node3D, world: GSMapBspMesh, options: Dictionary, budg
 	_release(gate, reason)
 	return made
 
+
+
+## Whether a [GSMapWorld] built under [param at] should take option [code]defer_draw[/code] and draw through
+## [method world_draw]: when its build would be sliced. The logic, collision and order stay one synchronous build;
+## only the meshes come later, so a build chain a server shares never changes.
+static func defers(at: Node, budget_ms: int = -1) -> bool:
+	return slices(at, budget_ms)
+
+
+## Draws what a [code]defer_draw[/code] build of [param world] left out: sliced under the closed gate covering it (held
+## until done) with "Building the map" progress, else in one frame. The world must be in the tree. False when it was
+## freed first; [signal GSMapWorld.deferred_drawn] fires once the meshes are in.
+static func world_draw(world: GSMapWorld, budget_ms: int = -1) -> bool:
+	if world == null or not is_instance_valid(world):
+		return false
+	var ms := budget(budget_ms)
+	var gate := gate_for(world) if ms > 0 and world.draw_pending else null
+	if gate == null:
+		world.draw_deferred()
+		return true
+	var reason := _hold(gate)
+	var done: bool = await GSMapWorld.draw_deferred_async(world, GSFrameSlice.new(ms))
+	_release(gate, reason)
+	return done
 
 static func _hold(gate: GSLoadGate) -> StringName:
 	_serial += 1

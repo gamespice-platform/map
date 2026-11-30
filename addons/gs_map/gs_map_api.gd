@@ -26,5 +26,6 @@ extends RefCounted
 # 37: GSMapDocCache.load_doc (the shared catalogue loader: read, parse, make, cache, warn on a refusal, copy out).
 # 38: GSMapLoadSteps; the sliced builds (GSMapWorld.build_async, GSMapDrawnWorld.attach_async, build_node_async, build_props_async) report GSLoadProgress.MAP steps on a slice with no stage (needs gs-core 57).
 # 39: GSMapSlicedBuild (world, drawn, slices, slice_ms, --map_slice_ms): a game's build sliced behind its closed load gate, one frame otherwise.
-const LEVEL := 39
+# 40: GSMapWorld option defer_draw, draw_pending, draw_deferred, draw_deferred_async, deferred_drawn; GSMapSlicedBuild.defers, world_draw; GSMapBspMesh.attach_model_meshes: only a world's meshes sliced, its logic and collision built at once.
+const LEVEL := 40
 const OLDEST := 1

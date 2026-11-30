@@ -27,6 +27,16 @@ var sounds: Node3D
 var map_id := ""
 ## The world model is the caller's: not drawn, no collision, so only brush entities are built.
 var movers_only := false
+## True after a build with option [code]defer_draw[/code] until [method draw_deferred] or [method draw_deferred_async]
+## adds the meshes: the logic, collision, volumes and model nodes are all there, only the [MeshInstance3D]s are not.
+var draw_pending := false
+
+## The deferred draw is done: the meshes hang under their model nodes (a culler can attach now).
+signal deferred_drawn
+
+## What a deferred draw needs: the caller's material_for, or the surfaces to make one.
+var _deferred_mat_for := Callable()
+var _deferred_surfaces: GSMapSurfaces = null
 
 var _slice: GSFrameSlice = null
 var ladder_fn := Callable()
@@ -113,6 +123,85 @@ func step(bodies: Array = []) -> void:
 	if _boxes_dirty:
 		_boxes_dirty = false
 		_push_boxes()
+
+
+## Adds the meshes a [code]defer_draw[/code] build left out, in one frame: the world then matches a build that drew.
+func draw_deferred() -> void:
+	if not draw_pending:
+		return
+	draw_pending = false
+	var mat_for := _deferred_mat_for
+	if not mat_for.is_valid():
+		mat_for = _deferred_surfaces.world_material_for(mesh, mesh.source_path.get_base_dir())
+	for c: Node in visual.get_children():
+		var model := _drawn_model(c)
+		if model >= 0:
+			_draw_model(c as Node3D, model, mesh.build_meshes(model, mat_for))
+	_finish_deferred_draw()
+
+
+## [method draw_deferred] pausing on [param slice] between materials, batches of surfaces and models; reports
+## [constant GSLoadProgress.MAP] steps on a slice with no stage. Static, so a world freed meanwhile only ends it:
+## false then, true once the meshes are in.
+static func draw_deferred_async(world: GSMapWorld, slice: GSFrameSlice) -> bool:
+	if not is_instance_valid(world) or not world.draw_pending:
+		return is_instance_valid(world)
+	world.draw_pending = false
+	var m := world.mesh
+	var mat_for := world._deferred_mat_for
+	var surfaces := world._deferred_surfaces
+	var claimed := GSMapLoadSteps.claim(slice)
+	if not mat_for.is_valid():
+		mat_for = await surfaces.world_material_for_async(m, m.source_path.get_base_dir(), slice.budget_ms)
+	var done := is_instance_valid(world)
+	var parents: Array[Node]
+	if done:
+		parents = world.visual.get_children()
+	for i: int in parents.size():
+		var held: Variant = parents[i]  # a Variant: a typed var cannot hold a node freed meanwhile
+		if not done or not is_instance_valid(held):
+			continue
+		var model := world._drawn_model(held as Node)
+		if model < 0:
+			continue
+		var built: Array[Dictionary] = await m.build_meshes_async(model, mat_for, slice)
+		done = is_instance_valid(world)
+		if not done or not is_instance_valid(held):
+			continue
+		world._draw_model(held as Node3D, model, built)
+		if slice.due():
+			await slice.pause()
+			done = is_instance_valid(world)
+	GSMapLoadSteps.release(slice, claimed)
+	if done:
+		world._finish_deferred_draw()
+	return done
+
+
+## The model number a child of [member visual] draws, or -1 (glass, or the world model under movers_only).
+func _drawn_model(c: Node) -> int:
+	if not c.has_meta(&"model") or c is GSMapGlass:
+		return -1
+	var model := int(c.get_meta(&"model"))
+	return -1 if movers_only and model == GSMapBspMesh.WORLD else model
+
+
+func _draw_model(parent: Node3D, model: int, built: Array[Dictionary]) -> void:
+	mesh.attach_model_meshes(parent, model, built)
+	if parent.has_meta(&"physbox_body"):
+		var rb: Variant = parent.get_meta(&"physbox_body")
+		if rb is RigidBody3D and is_instance_valid(rb):
+			_ride_body(parent, rb as RigidBody3D)
+
+
+## What the entities set on meshes before there were any (a toggle brush's alpha), set again.
+func _finish_deferred_draw() -> void:
+	_deferred_surfaces = null
+	for e: GSMapEntity in io.entities:
+		if e is GSMapToggleBrush and e.node != null:
+			var t := e as GSMapToggleBrush
+			t._view_changed("alpha", t.alpha)
+	deferred_drawn.emit()
 
 
 ## Lights the actors from the author's bake: the ambient at the camera drives [param environment] ([GSMapLitWorld]), and [param lamps] (the lights the bake already holds) are freed. Returns null for a world without a lightmap. Call once the game's environment exists.
@@ -273,11 +362,19 @@ func _assemble_head(doc: Dictionary, hooks: Dictionary, options: Dictionary) -> 
 	var ents := GSMapEntities.from_manifest(mesh.manifest)
 	var draw := bool(options.get("draw", DisplayServer.get_name() != "headless"))
 	var mat_for: Callable = hooks.get("material_for", Callable()) if hooks.get("material_for") is Callable else Callable()
+	var surfaces: GSMapSurfaces = null
 	if draw and not mat_for.is_valid():
-		var surfaces: GSMapSurfaces = options.get("surfaces") if options.get("surfaces") is GSMapSurfaces else GSMapSurfaces.new()
+		surfaces = options.get("surfaces") if options.get("surfaces") is GSMapSurfaces else GSMapSurfaces.new()
 		if not options.get("surfaces") is GSMapSurfaces:
 			GSMapTextureTier.apply_current(surfaces)
 		surfaces.use_lightmap = bool(options.get("lightmap", true))
+	# A deferred draw builds the model nodes bare; the materials and meshes come with draw_deferred(_async).
+	if draw and bool(options.get("defer_draw", false)):
+		_deferred_mat_for = mat_for
+		_deferred_surfaces = surfaces
+		draw_pending = true
+		return GSResult.success({"ents": ents, "draw": false, "mat_for": Callable()})
+	if surfaces != null:
 		mat_for = surfaces.world_material_for(mesh, mesh.source_path.get_base_dir())
 	return GSResult.success({"ents": ents, "draw": draw, "mat_for": mat_for})
 
@@ -511,10 +608,15 @@ func _make_physbox(phys: GSMapPhysbox, rb: RigidBody3D, model_node: Node3D) -> v
 				box = box.expand(pts[i]) if i > 0 else AABB(pts[i], Vector3.ZERO)
 			volume += box.get_volume() * 0.6
 	rb.mass = clampf(volume * 150.0, 1.0, 2000.0)
+	model_node.set_meta(&"physbox_body", rb)
+	_ride_body(model_node, rb)
+	phys.bind_body(rb, io.authoritative)
+
+
+static func _ride_body(model_node: Node3D, rb: RigidBody3D) -> void:
 	for c in model_node.get_children():
 		if c is MeshInstance3D:
 			c.reparent(rb, false)
-	phys.bind_body(rb, io.authoritative)
 
 
 func _on_state(e: GSMapEntity, key: String, _value: Variant, _tick: int) -> void:

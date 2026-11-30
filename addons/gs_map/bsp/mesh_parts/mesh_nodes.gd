@@ -54,6 +54,12 @@ func _model_parent(model: int, root: Node3D) -> Node3D:
 	return parent
 
 
+## Hangs [param built] ([method build_meshes] of [param model]) under the model's node from [method build_node]; for a
+## caller that built the nodes without drawing ([code]draw[/code] false) and draws later.
+func attach_model_meshes(parent: Node3D, model: int, built: Array[Dictionary]) -> void:
+	_add_model_meshes(parent, model, built)
+
+
 func _add_model_meshes(parent: Node3D, model: int, built: Array[Dictionary]) -> void:
 	for g: Dictionary in built:
 		_add_one_mesh(parent, model, g)
