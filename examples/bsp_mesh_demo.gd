@@ -2,12 +2,11 @@ extends "bsp_mesh_parts/tests_toggle.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 236
-const SECTIONS := 23
+const CHECKS := 242
+const SECTIONS := 24
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
-const ErrorCatcher := preload("res://examples/error_catcher.gd")
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -26,6 +25,7 @@ func _run() -> void:
 		await _test_fence()
 		await _test_legacy_split()
 		await _test_async_build(world)
+		await _test_sliced_build(world)
 		_test_chunk_merge(world)
 		_test_world_shadow(world)
 	_test_terrain()
@@ -317,102 +317,6 @@ func _test_collide(world: GSMapBspMesh) -> void:
 	_check(hit.is_empty(), "a raised door lets the ray through: %s" % hit.get("position"))
 	hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(5, 1, -1), Vector3(5, 1, -11)))
 	_check(not hit.is_empty() and absf(hit["position"].z + 496 * U) < 0.01, "the wall stops a ray at its face: %s" % hit.get("position"))
-	_done()
-
-
-## A sliced build given a slice with no stage shows "Building the map N of M" (GSLoadProgress.MAP) with no caller code, ends it
-## when done and leaves the slice unnamed; a slice the caller named keeps its own stage.
-func _test_map_progress(world: GSMapBspMesh, plain: Callable) -> void:
-	_section("a sliced map build reports GSLoadProgress.MAP")
-	GSLoadProgress.reset()
-	var seen := [0, 0]  # most MAP total seen while building, frames sampled; [1] < 0 stops the sampler
-	var sampler := func() -> void:
-		while seen[1] >= 0:
-			await get_tree().process_frame
-			if seen[1] < 0:
-				break
-			seen[1] += 1
-			if GSLoadProgress.stage() == GSLoadProgress.MAP:
-				seen[0] = maxi(seen[0], GSLoadProgress.total(GSLoadProgress.MAP))
-	sampler.call()
-	var slice := GSFrameSlice.new(0)
-	var root: Node3D = await world.build_node_async(plain, true, false, slice)
-	seen[1] = -1
-	_check(seen[0] > 0, "the bar showed the map build's steps: most %d" % seen[0])
-	_check(GSLoadProgress.total(GSLoadProgress.MAP) == 0 and not GSLoadProgress.active(), "the map stage ended with the build")
-	_check(slice.stage == &"", "the slice is left unnamed for its next use")
-	root.free()
-	var named := GSFrameSlice.new(0, &"fc_level")
-	root = await world.build_node_async(plain, true, false, named)
-	_check(named.stage == &"fc_level" and GSLoadProgress.total(GSLoadProgress.MAP) == 0, "a slice the caller named keeps its stage")
-	GSLoadProgress.finish(&"fc_level")
-	root.free()
-	_done()
-
-
-func _test_async_build(world: GSMapBspMesh) -> void:
-	_section("the sliced build yields and matches the one-frame build")
-	var plain := func(_rec: Dictionary) -> Material: return StandardMaterial3D.new()
-	var sync_root := world.build_node(plain)
-	var slice := GSFrameSlice.new()
-	slice.budget_ms = 0
-	var frames := [0]
-	var counter := func() -> void:
-		while frames[0] >= 0:
-			await get_tree().process_frame
-			frames[0] += 1
-	counter.call()
-	var async_root: Node3D = await world.build_node_async(plain, true, false, slice)
-	var seen: int = frames[0]
-	frames[0] = -1
-	_check(seen > 1, "a zero budget spreads the build over frames: %d" % seen)
-	_check(async_root.get_child_count() == sync_root.get_child_count(), "same models: %d vs %d" % [async_root.get_child_count(), sync_root.get_child_count()])
-	var count := func(n: Node) -> int: return n.find_children("*", "MeshInstance3D", true, false).size()
-	_check(count.call(async_root) == count.call(sync_root), "same mesh instances: %d vs %d" % [count.call(async_root), count.call(sync_root)])
-	_check(not slice.due() or slice.budget_ms == 0, "the slice reports itself due only past its budget")
-	sync_root.free()
-	async_root.free()
-	await _test_map_progress(world, plain)
-	GSMapBspMesh.clear_cache()
-	var read: GSResult = await GSMapBspMesh.load_prefix_async(FIXTURE)
-	var plain_read := GSMapBspMesh.load_prefix(FIXTURE)
-	_check(read.ok and plain_read.ok and read.value == plain_read.value, "the worker read is cached like a plain one")
-	GSMapBspMesh.clear_cache()
-	plain_read = GSMapBspMesh.load_prefix(FIXTURE)
-	_check(read.ok and plain_read.ok and (read.value as GSMapBspMesh)._blob == (plain_read.value as GSMapBspMesh)._blob
-			and (read.value as GSMapBspMesh).surfaces == (plain_read.value as GSMapBspMesh).surfaces,
-			"the worker read matches the plain one")
-	var gone := Node3D.new()
-	var out: Array = [false, null]
-	var attach := func() -> void:
-		out[1] = await GSMapDrawnWorld.attach_async(gone, world, {"probes": 0}, slice)
-		out[0] = true
-	var catcher := ErrorCatcher.new()
-	OS.add_logger(catcher)
-	attach.call()
-	await get_tree().process_frame
-	gone.free()
-	while not out[0]:
-		await get_tree().process_frame
-	OS.remove_logger(catcher)
-	_check(out[1] == null, "a parent freed during the sliced build gets nothing attached")
-	_check(catcher.errors.is_empty(), "and raises no engine error: %s" % [catcher.errors])
-	# The whole sliced attach (materials, meshes, finishing steps) draws what the one-frame attach draws.
-	var one_parent := Node3D.new()
-	var one := GSMapDrawnWorld.attach(one_parent, world, {"probes": 0})
-	var sliced_parent := Node3D.new()
-	frames[0] = 0
-	counter.call()
-	var sliced: GSMapDrawnWorld = await GSMapDrawnWorld.attach_async(sliced_parent, world, {"probes": 0}, GSFrameSlice.new(0))
-	seen = frames[0]
-	frames[0] = -1
-	_check(sliced != null and sliced.root != null and sliced.root.get_parent() == sliced_parent, "the sliced attach hangs the world under its parent")
-	_check(seen > 1, "and spreads it over frames: %d" % seen)
-	if sliced != null and sliced.root != null:
-		_check(count.call(sliced.root) == count.call(one.root), "same drawn meshes as the one-frame attach: %d vs %d" % [count.call(sliced.root), count.call(one.root)])
-		_check(sliced.credits == one.credits and sliced.world == one.world, "same pack and credits line")
-	one_parent.free()
-	sliced_parent.free()
 	_done()
 
 

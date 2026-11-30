@@ -25,5 +25,6 @@ extends RefCounted
 # 36: GSMapShapeChunks (a static body's many shapes split across part bodies of per_body_default, 256: freeing one body of n shapes is O(n^2) in Godot); GSMapWorld's world-model static hulls use it.
 # 37: GSMapDocCache.load_doc (the shared catalogue loader: read, parse, make, cache, warn on a refusal, copy out).
 # 38: GSMapLoadSteps; the sliced builds (GSMapWorld.build_async, GSMapDrawnWorld.attach_async, build_node_async, build_props_async) report GSLoadProgress.MAP steps on a slice with no stage (needs gs-core 57).
-const LEVEL := 38
+# 39: GSMapSlicedBuild (world, drawn, slices, slice_ms, --map_slice_ms): a game's build sliced behind its closed load gate, one frame otherwise.
+const LEVEL := 39
 const OLDEST := 1

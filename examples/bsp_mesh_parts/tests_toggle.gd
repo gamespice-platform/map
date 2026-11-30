@@ -1,4 +1,4 @@
-extends "tests_batch.gd"
+extends "tests_async.gd"
 
 const TOGGLE_FIXTURE := "res://examples/bsp_mesh/fixture"
 
