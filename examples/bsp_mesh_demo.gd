@@ -2,8 +2,8 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 255
-const SECTIONS := 25
+const CHECKS := 257
+const SECTIONS := 26
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -35,6 +35,7 @@ func _run() -> void:
 	_test_prop_batch_primitive()
 	_test_prop_shadow()
 	var lit_world := _test_lightmap()
+	_test_ambient_nearest()
 	if world != null and lit_world != null:
 		_test_drawn(world, lit_world)
 	_test_rebuild()
@@ -657,6 +658,54 @@ func _test_lightmap() -> GSMapBspMesh:
 	_check(w.ambient_at(Vector3(1, 2, 3), Vector3.DOWN).is_equal_approx(Color(0.4, 0, 0)), "ambient: the -y face for a down normal")
 	_done()
 	return w
+
+
+func _test_ambient_nearest() -> void:
+	_section("ambient: the grid's nearest sample is the full scan's (seeded, with duplicates for ties)")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 14229
+	var n := 6000
+	var amb := PackedFloat32Array()
+	for i in n:
+		var p := Vector3(rng.randf_range(-80, 80), rng.randf_range(-6, 30), rng.randf_range(-120, 40))
+		if i % 97 == 5:    # an exact duplicate of an earlier sample: the lower index must win
+			var j := rng.randi_range(0, i - 1)
+			p = Vector3(amb[21 * j], amb[21 * j + 1], amb[21 * j + 2])
+		amb.append_array(PackedFloat32Array([p.x, p.y, p.z]))
+		for k in 18:
+			amb.append(rng.randf())
+	var blob := amb.to_byte_array()
+	var doc := {"format": "gs-bsp-mesh", "version": 2, "bin": {"bytes": blob.size()},
+			"lightmap": {"format": "rgbe9995", "scale": 1.0, "pages": [], "ambient": {"offset": 0, "count": n}},
+			"surfaces": [], "hulls": []}
+	var r := GSMapBspMesh.from_data(doc, blob)
+	_check(r.ok, "an ambient-only map loads: %s" % (r.error if not r.ok else ""))
+	if not r.ok:
+		return
+	var w: GSMapBspMesh = r.value
+	var points := PackedVector3Array()
+	for q in 3000:
+		if q % 10 == 0:    # well outside the samples' box
+			points.append(Vector3(rng.randf_range(-300, 300), rng.randf_range(-60, 90), rng.randf_range(-300, 200)))
+		else:
+			points.append(Vector3(rng.randf_range(-90, 90), rng.randf_range(-10, 35), rng.randf_range(-130, 50)))
+	for q in 200:    # exactly on a sample, and on the duplicated ones
+		var j := rng.randi_range(0, n - 1)
+		points.append(Vector3(amb[21 * j], amb[21 * j + 1], amb[21 * j + 2]))
+	var bad := 0
+	for p in points:
+		if w.ambient_nearest(p) != w.ambient_nearest_scan(p):
+			bad += 1
+	_check(bad == 0, "grid == scan at %d points (%d differ)" % [points.size(), bad])
+	var t0 := Time.get_ticks_usec()
+	for q in 200:
+		w.ambient_nearest(points[q])
+	var t1 := Time.get_ticks_usec()
+	for q in 200:
+		w.ambient_nearest_scan(points[q])
+	var t2 := Time.get_ticks_usec()
+	print("ambient nearest over %d samples: grid %.1f us/call, scan %.1f us/call" % [n, (t1 - t0) / 200.0, (t2 - t1) / 200.0])
+	_done()
 
 
 func _test_drawn(world: GSMapBspMesh, lit_world: GSMapBspMesh) -> void:

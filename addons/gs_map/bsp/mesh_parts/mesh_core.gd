@@ -303,34 +303,61 @@ func lightmap_page(index: int) -> Texture2D:
 
 
 ## The author's per-leaf ambient at [param point] (the nearest sample's cube, weighted by [param normal]), linear;
-## black when the map has none. For a prop or a character the lightmap cannot reach. Scans every sample.
+## black when the map has none. For a prop or a character the lightmap cannot reach. The nearest sample comes
+## from a grid built on the first call ([method ambient_nearest]); the answer is the full scan's, ties to the lower index.
 func ambient_at(point: Vector3, normal: Vector3 = Vector3.UP) -> Color:
+	var n := _ambient_count()
+	if n <= 0:
+		return Color.BLACK
+	var best := ambient_nearest(point)
+	var nn := normal.normalized()
+	var c := Vector3.ZERO
+	# faces are +x, -x, +y, -y, +z, -z; only the side the normal points at counts, by the squared component
+	var o := 21 * best + 3
+	var wx: float = nn.x * nn.x
+	var wy: float = nn.y * nn.y
+	var wz: float = nn.z * nn.z
+	var f := o if nn.x >= 0.0 else o + 3
+	c += Vector3(_ambient[f], _ambient[f + 1], _ambient[f + 2]) * wx
+	f = o + 6 if nn.y >= 0.0 else o + 9
+	c += Vector3(_ambient[f], _ambient[f + 1], _ambient[f + 2]) * wy
+	f = o + 12 if nn.z >= 0.0 else o + 15
+	c += Vector3(_ambient[f], _ambient[f + 1], _ambient[f + 2]) * wz
+	return Color(c.x, c.y, c.z)
+
+
+## How many ambient samples the map has (loading them on the first call); 0 when it has none or the record is bad.
+func _ambient_count() -> int:
 	var rec: Variant = (manifest.get("lightmap", {}) as Dictionary).get("ambient")
 	if not rec is Dictionary:
-		return Color.BLACK
+		return 0
 	var n := int(rec["count"])
 	var at := int(rec["offset"])
 	if n <= 0 or at < 0 or at + 84 * n > _blob.size():
-		return Color.BLACK
+		return 0
 	if _ambient.is_empty():
 		_ambient = _blob.slice(at, at + 84 * n).to_float32_array()
-	var best := 0
-	var best_d := INF
-	for i in n:
-		var d := point.distance_squared_to(Vector3(_ambient[21 * i], _ambient[21 * i + 1], _ambient[21 * i + 2]))
-		if d < best_d:
-			best_d = d
-			best = i
-	var nn := normal.normalized()
-	var w := [nn.x * nn.x, nn.x * nn.x, nn.y * nn.y, nn.y * nn.y, nn.z * nn.z, nn.z * nn.z]
-	var c := Vector3.ZERO
-	for face in 6:
-		# faces are +x, -x, +y, -y, +z, -z; only the side the normal points at counts
-		var sign_ok: bool = (face % 2 == 0) == ([nn.x, nn.x, nn.y, nn.y, nn.z, nn.z][face] >= 0.0)
-		if sign_ok:
-			var o := 21 * best + 3 + 3 * face
-			c += Vector3(_ambient[o], _ambient[o + 1], _ambient[o + 2]) * float(w[face])
-	return Color(c.x, c.y, c.z)
+	return n
+
+
+## By path, so a project whose class cache predates the grid still compiles.
+const _AmbientGrid := preload("../gs_map_ambient_grid.gd")
+var _amb_grid: _AmbientGrid = null
+
+
+## The index of the ambient sample nearest [param point] (squared distance, the lower index on a tie), exactly
+## [method ambient_nearest_scan]'s answer, through a [GSMapAmbientGrid] built on the first call; -1 when the map has none.
+func ambient_nearest(point: Vector3) -> int:
+	if _ambient_count() <= 0:
+		return -1
+	if _amb_grid == null:
+		_amb_grid = _AmbientGrid.new(_ambient)
+	return _amb_grid.nearest(point)
+
+
+## The nearest sample by scanning all of them: the specification [method ambient_nearest] must equal.
+func ambient_nearest_scan(point: Vector3) -> int:
+	return _AmbientGrid.nearest_scan(_ambient, _ambient_count(), point)
 
 
 ## The light no lit surface falls below: the mean sky-facing ambient cube of the map (lump 56), or the sun entity's ambient, never under [member visibility_floor] so an outdoor frame is never black.
@@ -341,8 +368,7 @@ func light_floor() -> Color:
 		var n := int(rec["count"])
 		var at := int(rec["offset"])
 		if at >= 0 and at + 84 * n <= _blob.size():
-			if _ambient.is_empty():
-				_ambient = _blob.slice(at, at + 84 * n).to_float32_array()
+			_ambient_count()
 			if not _floor_mean.has(n):    # every material of the map asks, and the scan is 1 ms
 				_floor_mean[n] = GSMapParallelBuild.sky_mean(_ambient, n)
 			c = _floor_mean[n]
