@@ -6,7 +6,7 @@ extends Node3D
 ## gs-lighting or gs-props: without them the sky and toys are left out.
 ## Run: [code]godot --headless --path . res://examples/box_world_demo.tscn[/code]
 
-const CHECKS := 24
+const CHECKS := 25
 
 
 ## A game's extension: glass is see-through, and a doors line in the description.
@@ -56,6 +56,7 @@ class Catalogue extends RefCounted:
 
 class Profile extends RefCounted:
 	var sun_shadow_distance := 45.0
+	var sun_shadow_blur := 0.5
 
 
 var _passed := 0
@@ -105,6 +106,20 @@ func _shapes(map: GSMapBoxWorld) -> Array[CollisionShape3D]:
 	for n in map.get_node("Solid").find_children("*", "CollisionShape3D", true, false):
 		out.append(n as CollisionShape3D)
 	return out
+
+
+## The sun's shadow reach and blur: static, so no gs-lighting is needed.
+func _sun_checks() -> void:
+	# The sun's shadow reach: the map, then the game's cvar (a profile's value), then 60 m.
+	_check(is_equal_approx(GSMapBoxWorld.sun_shadow_distance({"sun_shadow_distance": 90.0}, Profile.new()), 90.0)
+		and is_equal_approx(GSMapBoxWorld.sun_shadow_distance({}, Profile.new()), 45.0)
+		and is_equal_approx(GSMapBoxWorld.sun_shadow_distance({}, null), GSMapBoxWorld.SUN_SHADOW_FALLBACK),
+		"the sun shadow reach is the map's, else the cvar's, else 60 m")
+	# The sun's shadow blur: the profile's (a game's _light_profile), else the box world's 1.5.
+	_check(is_equal_approx(GSMapBoxWorld.sun_shadow_blur(Profile.new()), 0.5)
+		and is_equal_approx(GSMapBoxWorld.sun_shadow_blur(null), GSMapBoxWorld.SUN_SHADOW_BLUR)
+		and is_equal_approx(GSMapBoxWorld.SUN_SHADOW_BLUR, 1.5),
+		"the sun shadow blur is the profile's, else 1.5")
 
 
 func _run() -> void:
@@ -164,11 +179,7 @@ func _run() -> void:
 	_check(client.prop_containing(Vector3(2, 0.5, 2)) == 0 and client.prop_containing(Vector3(0, 5, 0)) == -1, "a point on a crate finds it, one in the air nothing")
 	_check(client.describe_lines()[2] == "doors      0" and client.describe_lines().size() == 5, "the game adds its own description lines")
 
-	# The sun's shadow reach: the map, then the game's cvar (a profile's value), then 60 m.
-	_check(is_equal_approx(GSMapBoxWorld.sun_shadow_distance({"sun_shadow_distance": 90.0}, Profile.new()), 90.0)
-		and is_equal_approx(GSMapBoxWorld.sun_shadow_distance({}, Profile.new()), 45.0)
-		and is_equal_approx(GSMapBoxWorld.sun_shadow_distance({}, null), GSMapBoxWorld.SUN_SHADOW_FALLBACK),
-		"the sun shadow reach is the map's, else the cvar's, else 60 m")
+	_sun_checks()
 
 	client.clear()
 	_check(client.get_child_count() == 0 and client.props.is_empty() and client.cleared == 2, "clear drops everything and tells the game")

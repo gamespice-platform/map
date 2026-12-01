@@ -48,6 +48,11 @@ const TOY_BOX_SCRIPT := "res://addons/gs_props/toys/gs_prop_toy_box.gd"
 ## gs-lighting's [code]GSLightProfile.default_sun_shadow_distance[/code] (a game's cvar) says.
 const SUN_SHADOW_FALLBACK := 60.0
 
+## How soft a box map's sun shadows are: [method box_light_profile] puts it on gs-lighting's
+## [code]GSLightProfile.sun_shadow_blur[/code] (gs-lighting API 11), which the rig applies. A game
+## changes it on the profile its [method _light_profile] returns.
+const SUN_SHADOW_BLUR := 1.5
+
 ## gs-physics' GSPhysicsLayout (`apply_to`, `layer_mask`, `collision_mask`), or null.
 var physics: Object = null
 
@@ -521,7 +526,8 @@ func _build_environment() -> void:
 			if aimed != null:
 				fill.rotation = aimed.rotation
 				aimed.free()
-		_sun.shadow_blur = 1.5
+		# The rig applied the profile's blur (gs-lighting API 11); set again for an older gs-lighting.
+		_sun.shadow_blur = sun_shadow_blur(profile)
 		_sun.directional_shadow_max_distance = reach
 
 	for node in lighting.get_children():
@@ -548,6 +554,14 @@ static func sun_shadow_distance(env_doc: Dictionary, profile: Object = null) -> 
 		if bound > 0.0:
 			return bound
 	return SUN_SHADOW_FALLBACK
+
+
+## How soft the sun's shadow edges are: [param profile]'s `sun_shadow_blur` (gs-lighting API 11,
+## which a game's [method _light_profile] may have changed), else [constant SUN_SHADOW_BLUR].
+static func sun_shadow_blur(profile: Object = null) -> float:
+	if profile != null and &"sun_shadow_blur" in profile:
+		return maxf(float(profile.get(&"sun_shadow_blur")), 0.0)
+	return SUN_SHADOW_BLUR
 
 
 ## The gs-lighting document a map's `environment` describes: brightness 380 times the square of
@@ -601,6 +615,8 @@ static func box_light_profile(ambient_energy: float = 0.5) -> Object:
 		return null
 	p.set(&"sun_shadows", true)
 	p.set(&"sky_below_horizon", true)
+	if &"sun_shadow_blur" in p:
+		p.set(&"sun_shadow_blur", SUN_SHADOW_BLUR)
 	p.set(&"ambient_energy", float(p.get(&"ambient_energy")) * ambient_energy * 4.0)
 	p.set(&"fill_energy", float(p.get(&"fill_energy")) * ambient_energy * 2.8)
 	p.set(&"contrast", 1.04)
