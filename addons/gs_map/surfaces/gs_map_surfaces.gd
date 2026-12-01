@@ -442,26 +442,33 @@ func _stand_in_material(world: RefCounted, rec: Dictionary, fb: Dictionary, cach
 		colour = [0.5, 0.5, 0.5]
 	var kind: StringName = fb.get("kind", &"")
 	var tint := Color.WHITE
-	if not fb.has("file"):
+	var grid: Texture2D = null if fb.has("file") else stand_in_texture
+	if grid != null:
+		var c: Array = colour
+		tint = Color(float(c[0]), float(c[1]), float(c[2]))
+	elif not fb.has("file"):
 		tint = original_tint(kind, colour) if kind != &"" else Color(float(colour[0]), float(colour[1]), float(colour[2]))
 		if kind == &"":
 			var g := maxf(0.299 * tint.r + 0.587 * tint.g + 0.114 * tint.b, STAND_IN_FLOOR)    # neutral grey: a face's own average hue read as flat blue and teal walls
 			tint = Color(g, g, g)
 	var lit: bool = use_lightmap and world.has_lightmap() and rec.has("lightmap_page") and not rec.has("glass")
-	var key := "stand_in|%s|%s|%s|%s" % [fb.get("file", kind), tint.to_html(), rec.get("lightmap_page", -1) if lit else -1, rec.get("emissive", false)]
+	var key := "stand_in|%s|%s|%s|%s" % ["grid" if grid != null else fb.get("file", kind), tint.to_html(), rec.get("lightmap_page", -1) if lit else -1, rec.get("emissive", false)]
 	if cache.has(key):
 		return cache[key]
 	var m: Material
 	if lit:
-		if fb.has("file"):
+		if grid != null:
+			m = _lightmapped(world, rec, "stand_in", tint, "", "", grid)
+		elif fb.has("file"):
 			m = _lightmapped(world, rec, "stand_in", tint, str(fb["file"]))
 		elif kind != &"":
 			m = _lightmapped(world, rec, String(kind), tint, "")
 		else:
 			m = _lightmapped(world, rec, "flat", tint, "", "", _white())
-	elif fb.has("file"):
+	elif grid != null or fb.has("file"):
 		var sm := StandardMaterial3D.new()
-		sm.albedo_texture = _file_texture(str(fb["file"]))
+		sm.albedo_texture = grid if grid != null else _file_texture(str(fb["file"]))
+		sm.albedo_color = tint
 		sm.uv1_triplanar = true
 		sm.uv1_world_triplanar = true
 		sm.uv1_scale = Vector3.ONE * 0.5

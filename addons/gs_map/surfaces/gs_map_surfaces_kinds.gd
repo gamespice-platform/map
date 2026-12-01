@@ -105,6 +105,9 @@ var match_original: bool = true
 ## Draw a surface with the map's own texture where its record names one (`orig`, written by `gs-map-convert` `regen --orig-textures` into an internal `_orig` pack): the file beside the pack, at the mesh's own UVs (source coordinate over source size, so one repeat is the original's). A surface without one, or whose file is missing, keeps its free replacement. INTERNAL packs only: never published.
 var use_original_textures: bool = false
 
+## A texture that stands in for every missing PBR set instead of its photo kind (a game's own prototype grid), tinted to the face's measured colour so the map keeps its palette. A pack's own small albedo still wins; null keeps the photo kinds.
+var stand_in_texture: Texture2D = null
+
 ## What [method world_material_for] draws water faces with (a game's own water shader); null is [method liquid_material] by the face's name.
 var water_material: Material = null
 

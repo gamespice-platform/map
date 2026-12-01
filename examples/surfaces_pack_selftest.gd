@@ -46,6 +46,11 @@ func _run() -> void:
 		_check(m.albedo_texture != null and m.albedo_texture.get_width() == 4, "albedo came from the pack")
 		_check(m.normal_texture != null and m.roughness_texture != null, "normal and roughness came from the pack")
 	_check(not fresh.try_material(&"concrete").ok, "a kind the pack lacks still fails")
+	var grid := GSMapSurfaces.new()
+	grid.stand_in_texture = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGB8))
+	grid.use_lightmap = false
+	var sm := grid._stand_in_material(RefCounted.new(), {"colour": [0.2, 0.4, 0.6]}, {"kind": &"brick"}, {}) as StandardMaterial3D
+	_check(sm != null and sm.albedo_texture == grid.stand_in_texture and sm.albedo_color.is_equal_approx(Color(0.2, 0.4, 0.6)), "stand_in_texture replaces the photo kind, tinted to the face colour")
 
 	GSMapSurfaces.fallback_roots = PackedStringArray()
 	print("RESULT %d passed, %d failed" % [_passed, _failed])
