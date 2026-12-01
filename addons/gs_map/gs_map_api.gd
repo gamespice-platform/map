@@ -30,5 +30,6 @@ extends RefCounted
 # 41: GSMapFilter handles filter_activator_tfteam (TeamNum, Negated as a number or its choice text); a hurt volume behind a team filter never hurts a body with no team.
 # 42: GSMapBoxWorld, the box map every box-map game builds (boxes batched by material, tint and cell, props, terrain, contact shade, lamps, sky and sun), with game hooks; sun_shadow_distance() reads the map, then gs-lighting's GSLightProfile cvar (API 10), then 60 m.
 # 43: GSMapBoxWorld.SUN_SHADOW_BLUR and sun_shadow_blur(profile): the box sun's 1.5 shadow blur moves onto gs-lighting's GSLightProfile.sun_shadow_blur (API 11), set by box_light_profile; a game overrides it on the profile its _light_profile returns. Unchanged by default.
-const LEVEL := 43
+# 44: GSMapPropQuery.from_hit / containing: the prop-from-hit and prop-at-point queries a box map answers, static so a game's own map calls them (GSMapBoxWorld delegates; same answers).
+const LEVEL := 44
 const OLDEST := 1
