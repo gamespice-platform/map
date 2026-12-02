@@ -1,7 +1,7 @@
 class_name GSMapStaticMerge
 extends GSMapPropBatch
 ## Draws a built scene's small static meshes as merged chunks: a surface per material per [member cell], instead of one node per piece (a route of rubble heaps, stones, planks and posts is hundreds of box draws).
-## [method merge] bakes every plain mesh under a root, including meshes on a [StaticBody3D] (the collision shapes stay where they are), of at most [member max_tris] triangles into [ArrayMesh] chunks added to the root. Scripted nodes, groups, skins, moving bodies, hidden nodes and meshes with a visibility range are left alone.
+## [method merge] bakes every plain mesh under a root, including meshes on a [StaticBody3D] (the collision shapes stay where they are), of at most [member max_tris] triangles into [ArrayMesh] chunks added to the root. Nodes that process each frame, groups, skins, moving bodies, hidden nodes and meshes with a visibility range are left alone.
 
 ## Chunks made by the last [method merge], and the meshes folded into them.
 var merged_chunks: int = 0
@@ -54,9 +54,12 @@ func merge(root: Node3D) -> int:
 
 ## The mergeable meshes under [param n] (each [code]{mi, xf}[/code], [code]xf[/code] in the root's space).
 func _gather(n: Node3D, xf: Transform3D, out: Array[Dictionary]) -> void:
-	if not n.visible or n.get_script() != null or n.has_meta(&"gs_map_proxy"):
+	if not n.visible or n.has_meta(&"gs_map_proxy"):
 		return
 	var cls := n.get_class()
+	# A script that never processes (a heap's make class, a gate's data) leaves its meshes static.
+	if n.get_script() != null and (cls == "MeshInstance3D" or n.is_processing() or n.is_physics_processing()):
+		return
 	if cls == "MeshInstance3D":
 		var mi := n as MeshInstance3D
 		if mi.get_child_count() == 0 and mi.skin == null and mi.mesh != null and mi.visibility_range_begin <= 0.0 \
