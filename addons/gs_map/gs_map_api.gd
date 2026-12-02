@@ -32,6 +32,6 @@ extends RefCounted
 # 43: GSMapBoxWorld.SUN_SHADOW_BLUR and sun_shadow_blur(profile): the box sun's 1.5 shadow blur moves onto gs-lighting's GSLightProfile.sun_shadow_blur (API 11), set by box_light_profile; a game overrides it on the profile its _light_profile returns. Unchanged by default.
 # 44: GSMapPropQuery.from_hit / containing: the prop-from-hit and prop-at-point queries a box map answers, static so a game's own map calls them (GSMapBoxWorld delegates; same answers).
 # 45: GSMapLocalMaps.spawns(mesh, mode): the world document's per-spawn `disabled` and `modes` tags choose the start points (gs-spawn's GSSpawnWorldDoc.in_mode, found by path); every spawn tagged out keeps them all with a warning. No mode: only `disabled` applies.
-# 46: GSMapStaticMerge.merge(root): a built scene's small static meshes (also on StaticBody3D, collision untouched) baked into a few chunks per material.
+# 46: GSMapStaticMerge.merge(root): a built scene's small static meshes (also on StaticBody3D, collision untouched) baked into a few chunks per material. Meshes with an object-space material (triplanar without world, a VERTEX shader without MODEL_MATRIX) are left alone (object_space(mi), skipped_object_space).
 const LEVEL := 46
 const OLDEST := 1

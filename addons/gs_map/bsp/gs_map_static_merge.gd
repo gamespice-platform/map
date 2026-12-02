@@ -1,17 +1,23 @@
 class_name GSMapStaticMerge
 extends GSMapPropBatch
 ## Draws a built scene's small static meshes as merged chunks: a surface per material per [member cell], instead of one node per piece (a route of rubble heaps, stones, planks and posts is hundreds of box draws).
-## [method merge] bakes every plain mesh under a root, including meshes on a [StaticBody3D] (the collision shapes stay where they are), of at most [member max_tris] triangles into [ArrayMesh] chunks added to the root. Nodes that process each frame, groups, skins, moving bodies, hidden nodes and meshes with a visibility range are left alone.
+## [method merge] bakes every plain mesh under a root, including meshes on a [StaticBody3D] (the collision shapes stay where they are), of at most [member max_tris] triangles into [ArrayMesh] chunks added to the root. Nodes that process each frame, groups, skins, moving bodies, hidden nodes and meshes with a visibility range are left alone, and so are meshes whose material reads the object's own space ([method object_space]): a chunk moves a mesh's origin, so such a texture would shift.
 
 ## Chunks made by the last [method merge], and the meshes folded into them.
 var merged_chunks: int = 0
 var merged_meshes: int = 0
+## Meshes the last [method merge] left alone because their material works in object space.
+var skipped_object_space: int = 0
+
+var _object_space_of := {}   # material instance id -> bool
 
 
 ## Bakes the plain static meshes under [param root] into chunks; returns the number of chunks made.
 func merge(root: Node3D) -> int:
 	merged_chunks = 0
 	merged_meshes = 0
+	skipped_object_space = 0
+	_object_space_of.clear()
 	if max_tris <= 0:
 		return 0
 	var tris_of := {}
@@ -64,6 +70,9 @@ func _gather(n: Node3D, xf: Transform3D, out: Array[Dictionary]) -> void:
 		var mi := n as MeshInstance3D
 		if mi.get_child_count() == 0 and mi.skin == null and mi.mesh != null and mi.visibility_range_begin <= 0.0 \
 				and mi.visibility_parent.is_empty() and n.get_groups().is_empty():
+			if object_space(mi):
+				skipped_object_space += 1
+				return
 			out.append({"mi": mi, "xf": xf})
 		return
 	if cls != "Node3D" and cls != "StaticBody3D":
@@ -71,3 +80,36 @@ func _gather(n: Node3D, xf: Transform3D, out: Array[Dictionary]) -> void:
 	for c in n.get_children():
 		if c is Node3D:
 			_gather(c as Node3D, xf * (c as Node3D).transform, out)
+
+
+## True when a material of [param mi] depends on the mesh's own origin, so baking it into a chunk (whose origin differs) would move its look: a triplanar uv1/uv2 without the world option, or a shader that reads VERTEX without MODEL_MATRIX (object-space position, displacement).
+func object_space(mi: MeshInstance3D) -> bool:
+	if _object_space_material(mi.material_override) or _object_space_material(mi.material_overlay):
+		return true
+	var mesh := mi.mesh
+	for s in mesh.get_surface_count():
+		var m: Material = mi.get_surface_override_material(s)
+		if m == null:
+			m = mesh.surface_get_material(s)
+		if _object_space_material(m):
+			return true
+	return false
+
+
+func _object_space_material(m: Material) -> bool:
+	if m == null:
+		return false
+	var id := m.get_instance_id()
+	if _object_space_of.has(id):
+		return _object_space_of[id]
+	var yes := false
+	if m is BaseMaterial3D:
+		var b := m as BaseMaterial3D
+		yes = (b.uv1_triplanar and not b.uv1_world_triplanar) or (b.uv2_triplanar and not b.uv2_world_triplanar)
+	elif m is ShaderMaterial:
+		var sh := (m as ShaderMaterial).shader
+		yes = sh != null and sh.code.contains("VERTEX") and not sh.code.contains("MODEL_MATRIX")
+	if not yes and m.next_pass != null:
+		yes = _object_space_material(m.next_pass)
+	_object_space_of[id] = yes
+	return yes

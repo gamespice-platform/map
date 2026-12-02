@@ -346,3 +346,42 @@ func _test_static_merge() -> void:
 	_check(chunk.mesh.surface_get_array_index_len(0) == 3 * 36 and chunk.mesh.surface_get_material(0) == mat, "the boxes' triangles in one surface with their material")
 	root.free()
 	_done()
+	_test_static_merge_object_space()
+
+
+func _test_static_merge_object_space() -> void:
+	_section("static merge: a mesh whose material works in object space (triplanar without world, a VERTEX shader) keeps its node")
+	var root := Node3D.new()
+	root.name = "Route"
+	add_child(root)
+	var tri := StandardMaterial3D.new()
+	tri.uv1_triplanar = true
+	var world_tri := StandardMaterial3D.new()
+	world_tri.uv1_triplanar = true
+	world_tri.uv1_world_triplanar = true
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nvarying vec3 p;\nvoid vertex() { p = VERTEX; }\nvoid fragment() { ALBEDO = p; }"
+	var shm := ShaderMaterial.new()
+	shm.shader = sh
+	var plain := StandardMaterial3D.new()
+	var kept: Array[MeshInstance3D] = []
+	for i in 3:
+		for m: Material in [tri, shm, world_tri, plain]:
+			var mi := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			mi.mesh = box
+			mi.material_override = m
+			mi.position = Vector3(i * 2, 0.5, 0)
+			root.add_child(mi)
+			if m == tri or m == shm:
+				kept.append(mi)
+	var mg := GSMapStaticMerge.new()
+	mg.max_tris = 1000
+	var _n := mg.merge(root)
+	var all_kept := true
+	for mi in kept:
+		all_kept = all_kept and is_instance_valid(mi) and mi.get_parent() == root
+	_check(all_kept and mg.skipped_object_space == 6, "the 6 object-space meshes are left: skipped %d" % mg.skipped_object_space)
+	_check(mg.merged_meshes == 6, "the world-triplanar and plain meshes merge: %d" % mg.merged_meshes)
+	root.free()
+	_done()
