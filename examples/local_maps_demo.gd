@@ -30,9 +30,10 @@ func _run() -> void:
 	GSMapLocalMaps.zip_cache = "user://local_maps_demo/.zip_cache"
 	_test_fixture()
 	_test_zip_and_drop()
+	_test_spawn_modes()
 	GSMapLocalMaps.zip_cache = cache_was
 	var sections := 2
-	var checks := 24 + 16
+	var checks := 24 + 16 + 6
 	if _source != "":
 		sections += 1
 		checks += 11
@@ -243,6 +244,28 @@ func _test_real() -> void:
 		_check(false, "no world to collide")
 		_check(false, "no world for spawns")
 	_done()
+
+
+## The world document's per-spawn [code]modes[/code] and [code]disabled[/code] tags choose the start points, by gs-spawn's rule.
+func _test_spawn_modes() -> void:
+	print("  spawn modes")
+	var mesh := GSMapBspMesh.new()
+	mesh.manifest = {"spawns": [
+		{"at": [1, 0, 0], "yaw": 0.0, "team": "red"},
+		{"at": [2, 0, 0], "yaw": 0.0, "team": "blue", "modes": ["cp"]},
+		{"at": [3, 0, 0], "yaw": 0.0, "team": "any", "modes": ["ffa", "cp"]},
+		{"at": [4, 0, 0], "yaw": 0.0, "team": "any", "disabled": true},
+	]}
+	var xs := func(list: Array[Dictionary]) -> Array:
+		return list.map(func(d: Dictionary) -> int: return int((d["origin"] as Vector3).x))
+	_check(xs.call(GSMapLocalMaps.spawns(mesh)) == [1, 2, 3], "no mode: only the disabled spawn goes")
+	_check(xs.call(GSMapLocalMaps.spawns(mesh, "ffa")) == [1, 3], "ffa: untagged and ffa spawns")
+	_check(xs.call(GSMapLocalMaps.spawns(mesh, "cp")) == [1, 2, 3], "cp: untagged and cp spawns")
+	_check(xs.call(GSMapLocalMaps.spawns(mesh, "tdm")) == [1], "tdm: only the untagged spawn")
+	mesh.manifest = {"spawns": [{"at": [5, 0, 0], "modes": ["cp"]}, {"at": [6, 0, 0], "disabled": true}]}
+	_check(xs.call(GSMapLocalMaps.spawns(mesh, "ffa")) == [5, 6], "tags that would leave none keep every spawn")
+	mesh.manifest = {"spawns": [{"at": [7, 0, 0], "team": "red"}]}
+	_check(xs.call(GSMapLocalMaps.spawns(mesh, "ffa")) == [7], "an untagged map keeps its spawn")
 
 
 func _copy_files(from_dir: String, to_dir: String, names: Array) -> void:

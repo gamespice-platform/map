@@ -31,5 +31,6 @@ extends RefCounted
 # 42: GSMapBoxWorld, the box map every box-map game builds (boxes batched by material, tint and cell, props, terrain, contact shade, lamps, sky and sun), with game hooks; sun_shadow_distance() reads the map, then gs-lighting's GSLightProfile cvar (API 10), then 60 m.
 # 43: GSMapBoxWorld.SUN_SHADOW_BLUR and sun_shadow_blur(profile): the box sun's 1.5 shadow blur moves onto gs-lighting's GSLightProfile.sun_shadow_blur (API 11), set by box_light_profile; a game overrides it on the profile its _light_profile returns. Unchanged by default.
 # 44: GSMapPropQuery.from_hit / containing: the prop-from-hit and prop-at-point queries a box map answers, static so a game's own map calls them (GSMapBoxWorld delegates; same answers).
-const LEVEL := 44
+# 45: GSMapLocalMaps.spawns(mesh, mode): the world document's per-spawn `disabled` and `modes` tags choose the start points (gs-spawn's GSSpawnWorldDoc.in_mode, found by path); every spawn tagged out keeps them all with a warning. No mode: only `disabled` applies.
+const LEVEL := 45
 const OLDEST := 1

@@ -15,6 +15,8 @@ const ORIG_MARK := "_orig"
 
 ## Appended to the title a menu prints.
 const TAG := " (local)"
+## The shared mode rule, loaded by path so a project without gs-spawn's editor side leaves spawns unfiltered.
+const SPAWN_DOC_SCRIPT := "res://addons/gs_spawn/edit/gs_spawn_world_doc.gd"
 
 ## The folder the converter writes inside a map's source folder; looked into when a whole map folder was copied.
 const CONVERT_DIR := "convert"
@@ -262,21 +264,40 @@ static func open(entry: Dictionary) -> GSResult:
 
 ## The start points: [code]{origin, yaw, team, classname, generated}[/code] in metres, from the manifest's
 ## [code]spawns[/code]; when it names none, one on top of the widest solid hull of the world, marked [code]generated[/code].
-static func spawns(mesh: GSMapBspMesh) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
+## A spawn the world document switches off ([code]disabled[/code]) is left out, and with a [param mode] so is one tagged
+## ([code]modes[/code]) for other modes only (API 45), by gs-spawn's [code]GSSpawnWorldDoc.in_mode[/code], found by path so a
+## game without gs-spawn keeps every spawn. When the tags would leave none, every spawn is kept and it warns.
+static func spawns(mesh: GSMapBspMesh, mode: String = "") -> Array[Dictionary]:
+	var rule: Variant = _mode_rule()
+	var all: Array[Dictionary] = []
+	var wanted: Array[Dictionary] = []
 	for s: Variant in mesh.manifest.get("spawns", []):
 		if not s is Dictionary or not (s as Dictionary).get("at") is Array or ((s as Dictionary)["at"] as Array).size() < 3:
 			continue
 		var d: Dictionary = s
 		var at: Array = d["at"]
-		out.append({"origin": Vector3(float(at[0]), float(at[1]), float(at[2])), "yaw": float(d.get("yaw", 0.0)),
-				"team": str(d.get("team", "any")), "classname": str(d.get("classname", "")), "generated": false})
+		var spot := {"origin": Vector3(float(at[0]), float(at[1]), float(at[2])), "yaw": float(d.get("yaw", 0.0)),
+				"team": str(d.get("team", "any")), "classname": str(d.get("classname", "")), "generated": false}
+		all.append(spot)
+		if rule == null or bool(rule.in_mode(d, mode)):
+			wanted.append(spot)
+	var out := wanted
+	if wanted.is_empty() and not all.is_empty():
+		GSLog.warn(CHANNEL, "every spawn is tagged out of this mode; keeping them all", {"map": mesh.source_path, "mode": mode, "spawns": all.size()})
+		out = all
 	if out.is_empty():
 		var floor_point: Variant = _widest_floor(mesh)
 		if floor_point is Vector3:
 			out.append({"origin": floor_point, "yaw": 0.0, "team": "any", "classname": "", "generated": true})
 			GSLog.info(CHANNEL, "no spawns in %s, one generated at %s" % [mesh.source_path, str(floor_point)])
 	return out
+
+
+## gs-spawn's [code]GSSpawnWorldDoc[/code] script when this project has the editor side of it, else null.
+static func _mode_rule() -> Variant:
+	if not ResourceLoader.exists(SPAWN_DOC_SCRIPT):
+		return null
+	return load(SPAWN_DOC_SCRIPT)
 
 
 ## Summary lines for a menu or a log.
