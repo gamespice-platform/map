@@ -22,6 +22,8 @@ uniform bool has_roughness = false;
 uniform bool has_ao = false;
 uniform vec3 floor_light : source_color = vec3(0.0);
 uniform float max_chroma_ratio = 0.0;
+uniform float flat_shade = 0.0;    // a bake with no sun direction (horizontal sun, flat ambient) reads fullbright: darken down-facing and side faces by this much
+
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -81,6 +83,9 @@ void fragment() {
 	vec3 baked = texture(lightmap, UV2).rgb * exposure;
 	if (max_chroma_ratio > 0.0) {
 		baked = limit_chroma(baked);
+	}
+	if (flat_shade > 0.0) {
+		baked *= 1.0 - flat_shade * (1.0 - clamp(0.5 + 0.5 * dot(wnorm, normalize(vec3(0.4, 0.8, 0.3))), 0.0, 1.0));
 	}
 	vec3 light = emissive > 0.0 ? vec3(emissive) : max(baked, floor_light);
 	// A low sun bakes far above 1 (red 3.7 on the Atix street) and the filmic curve clips that to flat yellow: the overshoot

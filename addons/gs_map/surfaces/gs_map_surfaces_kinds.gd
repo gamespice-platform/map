@@ -10,7 +10,7 @@ const BLENDED := preload("blended.gdshader")
 const LIQUID := preload("liquid.gdshader")
 ## Liquid kind to its shader colours: tint, deep tint, sky tint, alpha looking down, glow.
 const LIQUIDS := {
-	&"water": [Color(0.10, 0.34, 0.42), Color(0.03, 0.12, 0.20), Color(0.62, 0.78, 0.92), 0.5, 0.0],
+	&"water": [Color(0.10, 0.34, 0.42), Color(0.03, 0.12, 0.20), Color(0.62, 0.78, 0.92), 0.88, 0.0],
 	&"slime": [Color(0.30, 0.48, 0.08), Color(0.08, 0.18, 0.02), Color(0.70, 0.85, 0.45), 0.8, 0.15],
 	&"lava": [Color(1.0, 0.42, 0.05), Color(0.45, 0.04, 0.0), Color(1.0, 0.75, 0.35), 1.0, 2.5],
 }

@@ -361,6 +361,14 @@ func ambient_nearest_scan(point: Vector3) -> int:
 	return _AmbientGrid.nearest_scan(_ambient, _ambient_count(), point)
 
 
+## How much the shader darkens non-up faces: a map whose sun is horizontal baked flat light, so direction is faked from the normal. 0 for a map with a real sun.
+func flat_shade() -> float:
+	var sun: Dictionary = environment_data().get("sun", {})
+	if sun.has("pitch") and absf(float(sun["pitch"])) < 5.0:
+		return 0.85
+	return 0.0
+
+
 ## The light no lit surface falls below: the mean sky-facing ambient cube of the map (lump 56), or the sun entity's ambient, never under [member visibility_floor] so an outdoor frame is never black.
 func light_floor() -> Color:
 	var c := Vector3.ZERO
@@ -374,9 +382,16 @@ func light_floor() -> Color:
 				_floor_mean[n] = GSMapParallelBuild.sky_mean(_ambient, n)
 			c = _floor_mean[n]
 	var sun: Dictionary = environment_data().get("sun", {})
-	var a: Variant = sun.get("ambient_hdr", sun.get("ambient"))
+	var a: Variant = sun.get("ambient_hdr")
+	if not a is Array:    # the key is present and null in an LDR-only map
+		a = sun.get("ambient")
 	if a is Array and (a as Array).size() >= 3:
-		c = c.max(Vector3(float(a[0]), float(a[1]), float(a[2])))
+		var sun_c := Vector3(float(a[0]), float(a[1]), float(a[2]))
+		# the fourth value is the ambient brightness (200 = the Source default, same scale as the sky ambient in
+		# mesh_env.gd): a white ambient of 20 is dim, not white (bhop_aztec rendered fullbright at floor 1.0)
+		if (a as Array).size() > 3:
+			sun_c *= clampf(float(a[3]) / 200.0, 0.3, 1.0)
+		c = c.max(sun_c)
 	var lum := (c.x + c.y + c.z) / 3.0
 	if visibility_floor > 0.0 and lum < visibility_floor:
 		c = c * (visibility_floor / lum) if lum > 0.0 else Vector3.ONE * visibility_floor

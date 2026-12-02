@@ -530,6 +530,7 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 	var fl: Color = world.light_floor()
 	m.set_shader_parameter("floor_light", Vector3(fl.r, fl.g, fl.b))
 	m.set_shader_parameter("max_chroma_ratio", world.lightmap_max_chroma_ratio)
+	m.set_shader_parameter("flat_shade", world.flat_shade())
 	if rec.get("emissive", false):
 		m.set_shader_parameter("emissive", emissive_energy)
 	return m
