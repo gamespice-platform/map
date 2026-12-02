@@ -314,3 +314,35 @@ func _test_world_shadow(world: GSMapBspMesh) -> void:
 	_check(one_on and not fold.visible, "it stays on while one chunk is, off when neither is")
 	node.free()
 	_done()
+
+
+func _test_static_merge() -> void:
+	_section("static merge: boxes on a static body merge into one chunk, collision stays, scripted and animated bodies are left")
+	var root := Node3D.new()
+	root.name = "Route"
+	add_child(root)
+	var mat := StandardMaterial3D.new()
+	var body := StaticBody3D.new()
+	root.add_child(body)
+	body.add_child(CollisionShape3D.new())
+	for i in 3:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.material = mat
+		mi.mesh = box
+		mi.position = Vector3(i * 2, 0.5, 0)
+		body.add_child(mi)
+	var moving := AnimatableBody3D.new()
+	root.add_child(moving)
+	var kept := MeshInstance3D.new()
+	kept.mesh = BoxMesh.new()
+	moving.add_child(kept)
+	var m := GSMapStaticMerge.new()
+	m.max_tris = 1000
+	var n := m.merge(root)
+	_check(n == 1 and m.merged_meshes == 3, "one chunk from three boxes: %d chunks, %d meshes" % [n, m.merged_meshes])
+	_check(body.get_child_count() == 1 and is_instance_valid(kept) and kept.get_parent() == moving, "the collision shape stays and the moving body's mesh keeps its node")
+	var chunk := root.get_node("Merged") as MeshInstance3D
+	_check(chunk.mesh.surface_get_array_index_len(0) == 3 * 36 and chunk.mesh.surface_get_material(0) == mat, "the boxes' triangles in one surface with their material")
+	root.free()
+	_done()

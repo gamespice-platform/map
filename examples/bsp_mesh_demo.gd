@@ -2,8 +2,8 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 257
-const SECTIONS := 26
+const CHECKS := 260
+const SECTIONS := 27
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -33,6 +33,7 @@ func _run() -> void:
 	_test_prop_batch()
 	_test_prop_batch_animated()
 	_test_prop_batch_primitive()
+	_test_static_merge()
 	_test_prop_shadow()
 	var lit_world := _test_lightmap()
 	_test_ambient_nearest()
