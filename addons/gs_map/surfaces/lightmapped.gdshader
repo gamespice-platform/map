@@ -22,6 +22,7 @@ uniform bool has_roughness = false;
 uniform bool has_ao = false;
 uniform vec3 floor_light : source_color = vec3(0.0);
 uniform float max_chroma_ratio = 0.0;
+uniform bool terrain = false;    // a ground-sized surface: triplanar weights from the faceted normal (displacement normals are smoothed, so a steep step would sample the top projection and smear), and a slow second sample breaks the tiling bands
 uniform float flat_shade = 0.0;    // a bake with no sun direction (horizontal sun, flat ambient) reads fullbright: darken down-facing and side faces by this much
 
 
@@ -66,11 +67,21 @@ vec3 world_normal(vec3 wn, vec3 w) {
 }
 
 void fragment() {
-	vec3 w = pow(abs(wnorm), vec3(sharpness));
+	vec3 gn = wnorm;
+	if (terrain) {
+		gn = normalize(cross(dFdx(wpos), dFdy(wpos)));
+	}
+	vec3 w = pow(abs(gn), vec3(sharpness));
 	w /= w.x + w.y + w.z;
 	vec3 s = (texture(albedo_tex, wpos.zy / metres).rgb * w.x
 			+ texture(albedo_tex, wpos.xz / metres).rgb * w.y
 			+ texture(albedo_tex, wpos.xy / metres).rgb * w.z) * tint;
+	if (terrain) {
+		vec3 s2 = (texture(albedo_tex, wpos.zy / (metres * 4.7)).rgb * w.x
+				+ texture(albedo_tex, wpos.xz / (metres * 4.7)).rgb * w.y
+				+ texture(albedo_tex, wpos.xy / (metres * 4.7)).rgb * w.z) * tint;
+		s = mix(s, s2 * (dot(s, vec3(0.3333)) / max(dot(s2, vec3(0.3333)), 0.02)), 0.5);
+	}
 	if (use_uv) {
 		s = texture(albedo_tex, UV).rgb * tint;
 	}
@@ -84,9 +95,6 @@ void fragment() {
 	if (max_chroma_ratio > 0.0) {
 		baked = limit_chroma(baked);
 	}
-	if (flat_shade > 0.0) {
-		baked *= 1.0 - flat_shade * (1.0 - clamp(0.5 + 0.5 * dot(wnorm, normalize(vec3(0.4, 0.8, 0.3))), 0.0, 1.0));
-	}
 	vec3 light = emissive > 0.0 ? vec3(emissive) : max(baked, floor_light);
 	// A low sun bakes far above 1 (red 3.7 on the Atix street) and the filmic curve clips that to flat yellow: the overshoot
 	// rolls off toward 1.5 and bleaches toward grey, as film does. At or below 1 nothing changes, so ordinary bakes are untouched.
@@ -95,6 +103,9 @@ void fragment() {
 		float bleach = clamp((peak - 1.0) / 3.0, 0.0, 0.6);
 		light *= (1.0 + 0.5 * (1.0 - exp(-(peak - 1.0) / 0.5))) / peak;
 		light = mix(light, vec3(dot(light, vec3(0.3333))), bleach);
+	}
+	if (flat_shade > 0.0) {
+		light *= 1.0 - flat_shade * (1.0 - clamp(0.5 + 0.5 * dot(wnorm, normalize(vec3(0.4, 0.8, 0.3))), 0.0, 1.0));
 	}
 	float ao = 1.0;
 	if (has_ao) {
