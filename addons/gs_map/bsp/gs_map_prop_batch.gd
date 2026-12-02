@@ -275,16 +275,26 @@ static func _chunk(list: Array) -> MeshInstance3D:
 		var mi: MeshInstance3D = p["mi"]
 		var mesh := mi.mesh
 		var xf := Transform3D(Basis.IDENTITY, -centre) * (p["xf"] as Transform3D)
+		# A part may carry baked surfaces (surface -> [arrays, material, format]) in place of the mesh's own.
+		var baked: Dictionary = p.get("baked", {})
 		for s in mesh.get_surface_count():
-			var key := [_material(mi, s), _format(mesh, s)]
+			var key: Array
+			var arrays: Array
+			if baked.has(s):
+				var b: Array = baked[s]
+				arrays = b[0]
+				key = [b[1], b[2]]
+			else:
+				arrays = _arrays(mesh, s)
+				key = [_material(mi, s), _format(mesh, s)]
 			if not groups.has(key):
 				groups[key] = []
-			(groups[key] as Array).append([_arrays(mesh, s), xf])
+			(groups[key] as Array).append([arrays, xf])
 	var out := ArrayMesh.new()
 	for key: Array in groups:
 		if out.get_surface_count() >= 256:
 			break
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _merged(groups[key]))
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _merged(groups[key]), [], {}, (key[1] as int) & GSMapObjectSpace.FORMAT)
 		out.surface_set_material(out.get_surface_count() - 1, key[0])
 	if out.get_surface_count() == 0:
 		return null
@@ -350,7 +360,7 @@ static func _merged(items: Array) -> Array:
 			for i in v.size():
 				tri[i] = base + i
 			index.append_array(_flipped(tri) if mirrored else tri)
-		for slot in [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+		for slot in [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, GSMapObjectSpace.POSITION, GSMapObjectSpace.NORMAL]:
 			if a[slot] != null:
 				if out[slot] == null:
 					out[slot] = (a[slot]).duplicate()

@@ -350,12 +350,17 @@ func _test_static_merge() -> void:
 
 
 func _test_static_merge_object_space() -> void:
-	_section("static merge: a mesh whose material works in object space (triplanar without world, a VERTEX shader) keeps its node")
+	_section("static merge: a plain triplanar material is redrawn from mesh-space vertex data (texture stays put); a VERTEX shader keeps its node")
 	var root := Node3D.new()
 	root.name = "Route"
 	add_child(root)
 	var tri := StandardMaterial3D.new()
 	tri.uv1_triplanar = true
+	tri.albedo_texture = GradientTexture2D.new()
+	tri.uv1_scale = Vector3(0.2, 0.2, 0.2)
+	var fancy := StandardMaterial3D.new()
+	fancy.uv1_triplanar = true
+	fancy.emission_enabled = true
 	var world_tri := StandardMaterial3D.new()
 	world_tri.uv1_triplanar = true
 	world_tri.uv1_world_triplanar = true
@@ -366,14 +371,15 @@ func _test_static_merge_object_space() -> void:
 	var plain := StandardMaterial3D.new()
 	var kept: Array[MeshInstance3D] = []
 	for i in 3:
-		for m: Material in [tri, shm, world_tri, plain]:
+		for m: Material in [tri, shm, fancy, world_tri, plain]:
 			var mi := MeshInstance3D.new()
 			var box := BoxMesh.new()
 			mi.mesh = box
 			mi.material_override = m
 			mi.position = Vector3(i * 2, 0.5, 0)
+			mi.rotation.y = i * 0.5
 			root.add_child(mi)
-			if m == tri or m == shm:
+			if m == shm or m == fancy:
 				kept.append(mi)
 	var mg := GSMapStaticMerge.new()
 	mg.max_tris = 1000
@@ -381,7 +387,28 @@ func _test_static_merge_object_space() -> void:
 	var all_kept := true
 	for mi in kept:
 		all_kept = all_kept and is_instance_valid(mi) and mi.get_parent() == root
-	_check(all_kept and mg.skipped_object_space == 6, "the 6 object-space meshes are left: skipped %d" % mg.skipped_object_space)
-	_check(mg.merged_meshes == 6, "the world-triplanar and plain meshes merge: %d" % mg.merged_meshes)
+	_check(all_kept and mg.skipped_object_space == 6, "the 6 shader and emissive meshes are left: skipped %d" % mg.skipped_object_space)
+	_check(mg.merged_meshes == 9 and mg.rebaked_object_space == 3, "the triplanar, world-triplanar and plain meshes merge: %d, %d redrawn" % [mg.merged_meshes, mg.rebaked_object_space])
+	var redrawn: ShaderMaterial = null
+	var surface := -1
+	var chunk: MeshInstance3D = null
+	for c in root.get_children():
+		if c is MeshInstance3D and c.name.begins_with("Merged"):
+			for s in (c as MeshInstance3D).mesh.get_surface_count():
+				var m := (c as MeshInstance3D).mesh.surface_get_material(s)
+				if m is ShaderMaterial and (m as ShaderMaterial).shader.code.contains("CUSTOM0"):
+					redrawn = m as ShaderMaterial
+					surface = s
+					chunk = c as MeshInstance3D
+	_check(redrawn != null and redrawn.get_shader_parameter(&"uv1_scale") == tri.uv1_scale and redrawn.get_shader_parameter(&"texture_albedo") == tri.albedo_texture, "the merged triplanar surface uses the replacement shader with the material's scale and texture")
+	if chunk != null:
+		var arrays := chunk.mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var local: PackedFloat32Array = arrays[GSMapObjectSpace.POSITION]
+		var ok := local.size() == verts.size() * 3 and verts.size() == 72
+		# A box is 1 m: every mesh-space coordinate is within half a metre, wherever the box stands in the chunk.
+		for f in local:
+			ok = ok and absf(f) <= 0.5001
+		_check(ok, "each vertex carries its mesh-space position (%d floats for %d vertices)" % [local.size(), verts.size()])
 	root.free()
 	_done()

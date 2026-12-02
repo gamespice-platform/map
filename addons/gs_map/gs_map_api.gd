@@ -33,5 +33,6 @@ extends RefCounted
 # 44: GSMapPropQuery.from_hit / containing: the prop-from-hit and prop-at-point queries a box map answers, static so a game's own map calls them (GSMapBoxWorld delegates; same answers).
 # 45: GSMapLocalMaps.spawns(mesh, mode): the world document's per-spawn `disabled` and `modes` tags choose the start points (gs-spawn's GSSpawnWorldDoc.in_mode, found by path); every spawn tagged out keeps them all with a warning. No mode: only `disabled` applies.
 # 46: GSMapStaticMerge.merge(root): a built scene's small static meshes (also on StaticBody3D, collision untouched) baked into a few chunks per material. Meshes with an object-space material (triplanar without world, a VERTEX shader without MODEL_MATRIX) are left alone (object_space(mi), skipped_object_space).
-const LEVEL := 46
+# 47: GSMapObjectSpace: GSMapStaticMerge now also bakes object-space triplanar meshes, redrawn by a ShaderMaterial from per-vertex mesh-space CUSTOM0/CUSTOM1 so the texture stays put (rebaked_object_space).
+const LEVEL := 47
 const OLDEST := 1

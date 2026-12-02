@@ -1,13 +1,15 @@
 class_name GSMapStaticMerge
 extends GSMapPropBatch
 ## Draws a built scene's small static meshes as merged chunks: a surface per material per [member cell], instead of one node per piece (a route of rubble heaps, stones, planks and posts is hundreds of box draws).
-## [method merge] bakes every plain mesh under a root, including meshes on a [StaticBody3D] (the collision shapes stay where they are), of at most [member max_tris] triangles into [ArrayMesh] chunks added to the root. Nodes that process each frame, groups, skins, moving bodies, hidden nodes and meshes with a visibility range are left alone, and so are meshes whose material reads the object's own space ([method object_space]): a chunk moves a mesh's origin, so such a texture would shift.
+## [method merge] bakes every plain mesh under a root, including meshes on a [StaticBody3D] (the collision shapes stay where they are), of at most [member max_tris] triangles into [ArrayMesh] chunks added to the root. Nodes that process each frame, groups, skins, moving bodies, hidden nodes and meshes with a visibility range are left alone, and so are meshes whose material reads the object's own space ([method object_space]) and cannot be redrawn from custom vertex data ([GSMapObjectSpace]): a chunk moves a mesh's origin, so such a texture would shift. A plain triplanar material is redrawn that way, so its texture stays where it was.
 
 ## Chunks made by the last [method merge], and the meshes folded into them.
 var merged_chunks: int = 0
 var merged_meshes: int = 0
-## Meshes the last [method merge] left alone because their material works in object space.
+## Meshes the last [method merge] left alone because their material works in object space and [GSMapObjectSpace] cannot reproduce it.
 var skipped_object_space: int = 0
+## Meshes folded into chunks with an object-space material redrawn from custom vertex data.
+var rebaked_object_space: int = 0
 
 var _object_space_of := {}   # material instance id -> bool
 
@@ -17,6 +19,7 @@ func merge(root: Node3D) -> int:
 	merged_chunks = 0
 	merged_meshes = 0
 	skipped_object_space = 0
+	rebaked_object_space = 0
 	_object_space_of.clear()
 	if max_tris <= 0:
 		return 0
@@ -42,6 +45,9 @@ func merge(root: Node3D) -> int:
 		# One mesh alone gains nothing from a chunk.
 		if list.size() < 2:
 			continue
+		list = list.filter(_bake_object_space)
+		if list.size() < 2:
+			continue
 		var node := _chunk(list)
 		if node == null:
 			continue
@@ -54,7 +60,7 @@ func merge(root: Node3D) -> int:
 		mi.get_parent().remove_child(mi)
 		mi.free()
 	merged_meshes = done.size()
-	GSLog.info(CHANNEL, "static meshes merged", {"root": String(root.name), "meshes": merged_meshes, "chunks": merged_chunks, "cell": cell})
+	GSLog.info(CHANNEL, "static meshes merged", {"root": String(root.name), "meshes": merged_meshes, "chunks": merged_chunks, "cell": cell, "rebaked": rebaked_object_space, "skipped_object_space": skipped_object_space})
 	return merged_chunks
 
 
@@ -71,7 +77,10 @@ func _gather(n: Node3D, xf: Transform3D, out: Array[Dictionary]) -> void:
 		if mi.get_child_count() == 0 and mi.skin == null and mi.mesh != null and mi.visibility_range_begin <= 0.0 \
 				and mi.visibility_parent.is_empty() and n.get_groups().is_empty():
 			if object_space(mi):
-				skipped_object_space += 1
+				if not _rebakeable(mi):
+					skipped_object_space += 1
+					return
+				out.append({"mi": mi, "xf": xf, "object_space": true})
 				return
 			out.append({"mi": mi, "xf": xf})
 		return
@@ -113,3 +122,43 @@ func _object_space_material(m: Material) -> bool:
 		yes = _object_space_material(m.next_pass)
 	_object_space_of[id] = yes
 	return yes
+
+
+## True when every object-space material of [param mi] is one [GSMapObjectSpace] redraws (a mesh override or the mesh's own).
+func _rebakeable(mi: MeshInstance3D) -> bool:
+	if mi.material_overlay != null:
+		return false
+	if mi.material_override != null:
+		return _surface_ok(mi.material_override)
+	var mesh := mi.mesh
+	for s in mesh.get_surface_count():
+		var m: Material = mi.get_surface_override_material(s)
+		if m == null:
+			m = mesh.surface_get_material(s)
+		if not _surface_ok(m):
+			return false
+	return true
+
+
+func _surface_ok(m: Material) -> bool:
+	return not _object_space_material(m) or GSMapObjectSpace.replacement(m) != null
+
+
+## Gives part [param p] baked surfaces carrying the mesh-space position and normal its object-space materials read; false when a surface has no normals (the mesh keeps its node).
+func _bake_object_space(p: Dictionary) -> bool:
+	if not p.has("object_space"):
+		return true
+	var mi: MeshInstance3D = p["mi"]
+	var mesh := mi.mesh
+	var baked := {}
+	for s in mesh.get_surface_count():
+		var m := _material(mi, s)
+		if not _object_space_material(m):
+			continue
+		var arrays := GSMapObjectSpace.bake(_arrays(mesh, s))
+		if arrays.is_empty():
+			return false
+		baked[s] = [arrays, GSMapObjectSpace.replacement(m), _format(mesh, s) | GSMapObjectSpace.FORMAT]
+	p["baked"] = baked
+	rebaked_object_space += 1
+	return true
