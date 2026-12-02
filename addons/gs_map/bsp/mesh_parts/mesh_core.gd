@@ -45,6 +45,7 @@ var _floor_mean: Dictionary = {}
 var _entities: GSMapEntities = null
 ## Built shapes by model (and kinds), shared by every body made from this mesh: a shape is a read-only resource.
 var _hull_cache: Dictionary = {}
+var _liquid_sides := GSMapLiquidSides.new()
 var _concave_cache: Dictionary = {}
 
 
@@ -561,7 +562,7 @@ func _chunk_groups(model: int) -> Dictionary:
 	_merge_low = _low_cell(model)
 	var groups := {}
 	for rec: Dictionary in surfaces:
-		if int(rec["model"]) != model:
+		if int(rec["model"]) != model or _liquid_sides.is_side(rec, surfaces, _blob):
 			continue
 		var key := "%s|%s|%s" % [str(merged_chunk(rec.get("chunk", []))), rec.get("sky3d", false), rec.has("glass")]
 		if rec.has("decal"):
