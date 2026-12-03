@@ -36,8 +36,26 @@ static func build(entities: GSMapEntities, io: GSMapIO, destinations: Dictionary
 ## Runs one step for [param bodies] (see [method GSMapVolumeNode.step]), then the area damage
 ## explosions and fires queued.
 func step(bodies: Array) -> void:
+	var count := bodies.size()
+	_feet.resize(count)
+	_heights.resize(count)
+	var k := 0
+	for info: Dictionary in bodies:
+		_feet[k] = info["position"]
+		_heights[k] = float(info.get("height", 1.8))
+		k += 1
+	# Every body's column (feet to head) in one box: a volume that hangs from nothing, holds nobody and misses this
+	# box would find nobody, so its call is skipped (most volumes of a course are far from where the racers are).
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for i in count:
+		var f := _feet[i]
+		lo = lo.min(f)
+		hi = hi.max(f + Vector3(0.0, _heights[i], 0.0))
 	for n in nodes:
-		n.step(io, bodies)
+		if n.idle_outside(lo, hi):
+			continue
+		n.step(io, bodies, _feet, _heights)
 	_fires(bodies)
 	_blasts(bodies)
 	_soundscapes(bodies)
@@ -72,14 +90,9 @@ func _movers(bodies: Array) -> void:
 				_mover_nodes.append(e)
 	if _mover_nodes.is_empty():
 		return
-	var n := bodies.size()
-	_feet.resize(n)
-	_heights.resize(n)
-	_radii.resize(n)
+	_radii.resize(bodies.size())
 	var i := 0
 	for info: Dictionary in bodies:
-		_feet[i] = info["position"]
-		_heights[i] = float(info.get("height", 1.8))
 		_radii[i] = float(info.get("radius", 0.4))
 		i += 1
 	for m: GSMapMoverNode in _mover_nodes:

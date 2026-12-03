@@ -24,6 +24,9 @@ var _inv := Transform3D.IDENTITY
 var _now_in: Dictionary[Variant, Dictionary] = {}
 ## Whether [method GSMapVolume.culls_columns] holds (-1 until asked: the brushes do not change after load).
 var _culls := -1
+## [method GSMapVolume.column_box] corners, cached with [member _culls].
+var _lo := Vector3.ZERO
+var _hi := Vector3.ZERO
 
 
 func _init(v: GSMapVolume, e: GSMapEntity) -> void:
@@ -42,7 +45,9 @@ func active() -> bool:
 
 
 ## One step: [param bodies] are dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code].
-func step(io: GSMapIO, bodies: Array) -> void:
+## [param feet] and [param heights] are the same bodies as columns, packed once by [GSMapVolumes] for every volume;
+## left empty each body's dictionary is read instead.
+func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := PackedFloat32Array()) -> void:
 	if not active():
 		inside.clear()
 		return
@@ -51,24 +56,28 @@ func step(io: GSMapIO, bodies: Array) -> void:
 	now_in.clear()
 	var turned := not _frame.basis.is_equal_approx(Basis.IDENTITY)
 	if _culls < 0:
-		_culls = 1 if volume.culls_columns() else 0
+		_cache_box()
 	# A body whose column lies outside the volume's box touches none of it: most volumes of a map are far from most
 	# bodies, and the exact test below costs a call per brush plane. A turned volume (hung from a spinner or a door)
 	# boxes the column as its own frame sees it, the same segment [method _touches] then tests.
 	var culls := _culls == 1
-	var box := volume.column_box()
-	var lo := box.position
-	var hi := box.end
+	var n := bodies.size()
+	var packed := feet.size() == n and heights.size() == n
+	var lo := _lo
+	var hi := _hi
+	var origin := _frame.origin
+	var i := -1
 	for info: Dictionary in bodies:
+		i += 1
 		if culls:
-			var feet: Vector3 = info["position"]
-			var h := float(info.get("height", 1.8))
+			var at: Vector3 = feet[i] if packed else info["position"]
+			var h: float = heights[i] if packed else float(info.get("height", 1.8))
 			if not turned:
-				var at := feet - _frame.origin
+				at -= origin
 				if at.x < lo.x or at.x > hi.x or at.z < lo.z or at.z > hi.z or at.y > hi.y or at.y + h < lo.y:
 					continue
 			else:
-				var a := _inv * (feet - Vector3(0.0, GSMapVolume.COLUMN_SLACK, 0.0))
+				var a := _inv * (at - Vector3(0.0, GSMapVolume.COLUMN_SLACK, 0.0))
 				var b := a + _inv.basis * Vector3(0.0, h + GSMapVolume.COLUMN_SLACK, 0.0)
 				if minf(a.x, b.x) > hi.x or maxf(a.x, b.x) < lo.x or minf(a.y, b.y) > hi.y or maxf(a.y, b.y) < lo.y \
 						or minf(a.z, b.z) > hi.z or maxf(a.z, b.z) < lo.z:
@@ -92,6 +101,24 @@ func step(io: GSMapIO, bodies: Array) -> void:
 			continue    # an output the entry fired disabled the volume
 		inside[id] = now_in[id]
 		_stay(io, now_in[id])
+
+
+## True when this step would do nothing for bodies whose columns all lie in [param lo]..[param hi] (feet to head):
+## nobody is inside, the volume hangs from nothing and its parent did not change, and its box misses that span.
+## [GSMapVolumes] then skips the call; the answer is the one [method step] would reach after its cull.
+func idle_outside(lo: Vector3, hi: Vector3) -> bool:
+	if _culls != 1 or not inside.is_empty() or not _chain.is_empty():
+		return false
+	if entity != null and entity.parentname != _parent_of:
+		return false
+	return _hi.x < lo.x or _lo.x > hi.x or _hi.z < lo.z or _lo.z > hi.z or _hi.y < lo.y or _lo.y > hi.y
+
+
+func _cache_box() -> void:
+	_culls = 1 if volume.culls_columns() else 0
+	var box := volume.column_box()
+	_lo = box.position
+	_hi = box.end
 
 
 ## True when every body in [param now_in] is already in [member inside] (then with equal sizes nobody left).

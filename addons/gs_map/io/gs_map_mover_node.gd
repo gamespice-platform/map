@@ -52,11 +52,24 @@ var _corners: Array = []
 var _ring := false
 var _length := 0.0
 var _shown := -1.0e30
+## The last two poses [method pose_delta] worked out, keyed by travel, side and path: the volumes hung from a
+## mover, its push and the game's carry ask for the same pose or the one a tick before, several times a tick.
+## [member _pose_gen] changes when the path or the record does, so a key never outlives what the pose came from.
+var _pose_gen := 0
+var _memo_f0 := NAN
+var _memo_s0 := NAN
+var _memo_g0 := -1
+var _memo_p0 := Transform3D.IDENTITY
+var _memo_f1 := NAN
+var _memo_s1 := NAN
+var _memo_g1 := -1
+var _memo_p1 := Transform3D.IDENTITY
 
 
 ## Gives the entity its record; the starting pose and a train's path are read from it.
 func set_mover(m: GSMapMover) -> void:
 	mover = m
+	_pose_gen += 1
 	_sweep.invalidate()
 	animated = true
 	locked = m.locked
@@ -393,6 +406,7 @@ func _spin(io: RefCounted, rate_rad: float) -> void:
 
 
 func _build_path() -> void:
+	_pose_gen += 1
 	_corners = []
 	_ring = false
 	var cs: Array = []
@@ -560,19 +574,37 @@ func _bound() -> void:
 func pose_delta(tick: int, rate: int) -> Transform3D:
 	if mover == null:
 		return Transform3D.IDENTITY
+	var f := _travel_at(tick, rate)
+	if f == _memo_f0 and _side == _memo_s0 and _pose_gen == _memo_g0:
+		return _memo_p0
+	if f == _memo_f1 and _side == _memo_s1 and _pose_gen == _memo_g1:
+		return _memo_p1
+	var pose := _pose_at(f)
+	_memo_f1 = _memo_f0
+	_memo_s1 = _memo_s0
+	_memo_g1 = _memo_g0
+	_memo_p1 = _memo_p0
+	_memo_f0 = f
+	_memo_s0 = _side
+	_memo_g0 = _pose_gen
+	_memo_p0 = pose
+	return pose
+
+
+## The pose for travel [param f] ([method _travel_at]: a spinner's angle, a train's distance, a door's fraction).
+func _pose_at(f: float) -> Transform3D:
 	match mover.kind:
 		GSMapMover.KIND_SPIN:
-			return _about(mover.origin, Basis(mover.axis.normalized(), angle_at(tick, rate)))
+			return _about(mover.origin, Basis(mover.axis.normalized(), f))
 		GSMapMover.KIND_PATH:
 			var c0: Vector3 = _corners[0] if _corners.size() > 0 else Vector3.ZERO
-			var sp := path_at(tick, rate)
 			if turns_with_path():
-				return Transform3D(Basis.IDENTITY, path_point(sp) - c0) * _about(c0, Basis(Vector3.UP, path_yaw(sp)))
-			return Transform3D(Basis.IDENTITY, path_point(sp) - c0)
+				return Transform3D(Basis.IDENTITY, path_point(f) - c0) * _about(c0, Basis(Vector3.UP, path_yaw(f)))
+			return Transform3D(Basis.IDENTITY, path_point(f) - c0)
 		_:
 			if not mover.is_animatable():
 				return Transform3D.IDENTITY
-			var t := mover.transform_at(fraction_at(tick, rate), _side)
+			var t := mover.transform_at(f, _side)
 			if mover.kind == GSMapMover.KIND_HINGE or mover.kind == GSMapMover.KIND_HINGE_BUTTON:
 				return _about(mover.origin, t.basis)
 			return Transform3D(Basis.IDENTITY, t.origin)
@@ -727,14 +759,14 @@ func tick_view(io: RefCounted) -> void:
 func _view(io: RefCounted) -> void:
 	if node == null or mover == null or not alive:
 		return
-	var f: float
+	var f := _travel_at(io.now, io.rate)
+	if f == _shown:
+		return
 	var pose: Transform3D
 	match mover.kind:
 		GSMapMover.KIND_SPIN:
-			f = angle_at(io.now, io.rate)
 			pose = Transform3D(Basis(mover.axis.normalized(), f) * _base.basis, _base.origin)
 		GSMapMover.KIND_PATH:
-			f = path_at(io.now, io.rate)
 			if turns_with_path():
 				var c0: Vector3 = _corners[0]
 				var rest := Transform3D(_base.basis, _base.origin + c0)
@@ -742,14 +774,12 @@ func _view(io: RefCounted) -> void:
 			else:
 				pose = Transform3D(_base.basis, _base.origin + path_point(f))
 		_:
-			f = fraction_at(io.now, io.rate)
 			if not mover.is_animatable():
 				return
 			var t := mover.transform_at(f, _side)
 			pose = Transform3D(t.basis * _base.basis, _base.origin + t.origin)
-	if f != _shown:
-		_shown = f
-		node.transform = pose
+	_shown = f
+	node.transform = pose
 
 
 func state() -> Dictionary:
