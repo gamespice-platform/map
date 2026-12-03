@@ -100,8 +100,8 @@ static func _vec(v: Variant, fallback := Vector3.ZERO) -> Vector3:
 
 ## Whether the mover has a travel a game can animate with [method transform_at].
 func is_animatable() -> bool:
-	return (kind in [KIND_SLIDE, KIND_BUTTON, KIND_PLAT] and distance > 0.0 and direction != Vector3.ZERO) \
-			or (kind in [KIND_HINGE, KIND_HINGE_BUTTON] and degrees != 0.0)
+	return ((kind == KIND_SLIDE or kind == KIND_BUTTON or kind == KIND_PLAT) and distance > 0.0 and direction != Vector3.ZERO) \
+			or ((kind == KIND_HINGE or kind == KIND_HINGE_BUTTON) and degrees != 0.0)
 
 
 ## Whether the model turns forever ([constant KIND_SPIN]).
@@ -127,7 +127,7 @@ func rest_fraction() -> float:
 ## travelled); [param side] (1 or -1) turns a hinge the other way. A hinge turns about the node's own origin, so the node must sit at [member origin].
 func transform_at(fraction: float, side: float = 1.0) -> Transform3D:
 	var f := clampf(fraction, 0.0, 1.0)
-	if kind in [KIND_HINGE, KIND_HINGE_BUTTON]:
+	if kind == KIND_HINGE or kind == KIND_HINGE_BUTTON:
 		return Transform3D(Basis(axis.normalized(), deg_to_rad(degrees) * f * side), Vector3.ZERO)
 	return Transform3D(Basis.IDENTITY, direction * distance * f)
 

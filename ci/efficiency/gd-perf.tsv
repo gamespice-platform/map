@@ -91,7 +91,7 @@ addons/gs_map/io/gs_map_io.gd::stream_for::alloc	1
 addons/gs_map/io/gs_map_io.gd::stream_for::string_build	1
 addons/gs_map/io/gs_map_io.gd::touch::string_build	1
 addons/gs_map/io/gs_map_io.gd::use::string_build	1
-addons/gs_map/io/gs_map_mover_node.gd::<members>::untyped_array	3
+addons/gs_map/io/gs_map_mover_node.gd::<members>::untyped_array	2
 addons/gs_map/io/gs_map_mover_node.gd::_apply::untyped_array	2
 addons/gs_map/io/gs_map_mover_node.gd::_arrived::string_build	1
 addons/gs_map/io/gs_map_mover_node.gd::_blocked::untyped_array	1
@@ -108,8 +108,7 @@ addons/gs_map/io/gs_map_mover_node.gd::_schedule_pass::string_build	1
 addons/gs_map/io/gs_map_mover_node.gd::_spin::alloc	1
 addons/gs_map/io/gs_map_mover_node.gd::_start_move::alloc	1
 addons/gs_map/io/gs_map_mover_node.gd::_start_move::string_build	1
-addons/gs_map/io/gs_map_mover_node.gd::push_bodies::alloc	3
-addons/gs_map/io/gs_map_mover_node.gd::push_bodies::untyped_array	2
+addons/gs_map/io/gs_map_mover_node.gd::push_bodies::untyped_array	1
 addons/gs_map/io/gs_map_mover_node.gd::state::alloc	2
 addons/gs_map/io/gs_map_mover_node.gd::state::untyped_array	1
 addons/gs_map/io/gs_map_volume_node.gd::<members>::untyped_array	1
@@ -134,7 +133,6 @@ addons/gs_map/io/gs_map_volume_node.gd::_teleport::dynamic_call	5
 addons/gs_map/io/gs_map_volume_node.gd::_teleport::string_build	3
 addons/gs_map/io/gs_map_volume_node.gd::_teleport::untyped_array	3
 addons/gs_map/io/gs_map_volume_node.gd::_touches::untyped_array	1
-addons/gs_map/io/gs_map_volume_node.gd::step::alloc	1
 addons/gs_map/io/gs_map_volume_node.gd::step::untyped_array	2
 addons/gs_map/io/gs_map_volumes.gd::<members>::untyped_array	1
 addons/gs_map/io/gs_map_volumes.gd::_blasts::alloc	1

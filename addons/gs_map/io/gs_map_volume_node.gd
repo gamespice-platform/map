@@ -20,6 +20,10 @@ var _attach := Transform3D.IDENTITY
 ## The parent's motion this step: brush frame to world, and back. Identity when nothing carries the volume.
 var _frame := Transform3D.IDENTITY
 var _inv := Transform3D.IDENTITY
+## Who is inside this step, cleared per step instead of a literal per step.
+var _now_in: Dictionary[Variant, Dictionary] = {}
+## Whether [method GSMapVolume.culls_columns] holds (-1 until asked: the brushes do not change after load).
+var _culls := -1
 
 
 func _init(v: GSMapVolume, e: GSMapEntity) -> void:
@@ -39,43 +43,63 @@ func active() -> bool:
 
 ## One step: [param bodies] are dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code].
 func step(io: GSMapIO, bodies: Array) -> void:
-	var now_in := {}
-	if active():
-		_follow(io)
-		var turned := not _frame.basis.is_equal_approx(Basis.IDENTITY)
-		# A body whose column lies outside the volume's box touches none of it: most volumes of a map are far from most
-		# bodies, and the exact test below costs a call per brush plane.
-		var culls := volume.culls_columns() and not turned
-		var box := volume.column_box()
-		var lo := box.position
-		var hi := box.end
-		for info: Dictionary in bodies:
-			if culls:
-				var at: Vector3 = (info["position"] as Vector3) - _frame.origin
-				if at.x < lo.x or at.x > hi.x or at.z < lo.z or at.z > hi.z or at.y > hi.y \
-						or at.y + float(info.get("height", 1.8)) < lo.y:
-					continue
-			if _admits(io, info) and _touches(info):
-				now_in[info["id"]] = info
-	else:
+	if not active():
 		inside.clear()
 		return
+	_follow(io)
+	var now_in := _now_in
+	now_in.clear()
+	var turned := not _frame.basis.is_equal_approx(Basis.IDENTITY)
+	if _culls < 0:
+		_culls = 1 if volume.culls_columns() else 0
+	# A body whose column lies outside the volume's box touches none of it: most volumes of a map are far from most
+	# bodies, and the exact test below costs a call per brush plane. A turned volume (hung from a spinner or a door)
+	# boxes the column as its own frame sees it, the same segment [method _touches] then tests.
+	var culls := _culls == 1
+	var box := volume.column_box()
+	var lo := box.position
+	var hi := box.end
+	for info: Dictionary in bodies:
+		if culls:
+			var feet: Vector3 = info["position"]
+			var h := float(info.get("height", 1.8))
+			if not turned:
+				var at := feet - _frame.origin
+				if at.x < lo.x or at.x > hi.x or at.z < lo.z or at.z > hi.z or at.y > hi.y or at.y + h < lo.y:
+					continue
+			else:
+				var a := _inv * (feet - Vector3(0.0, GSMapVolume.COLUMN_SLACK, 0.0))
+				var b := a + _inv.basis * Vector3(0.0, h + GSMapVolume.COLUMN_SLACK, 0.0)
+				if minf(a.x, b.x) > hi.x or maxf(a.x, b.x) < lo.x or minf(a.y, b.y) > hi.y or maxf(a.y, b.y) < lo.y \
+						or minf(a.z, b.z) > hi.z or maxf(a.z, b.z) < lo.z:
+					continue
+		if _admits(io, info) and _touches(info):
+			now_in[info["id"]] = info
 	if now_in.is_empty() and inside.is_empty():
 		return
 	for id: Variant in now_in:
 		if not inside.has(id):
 			inside[id] = now_in[id]
 			_enter(io, now_in[id])
-	for id: Variant in inside.keys():
-		if not now_in.has(id):
-			var gone: Dictionary = inside[id]
-			inside.erase(id)
-			_leave(io, gone)
+	if inside.size() > now_in.size() or not _all_in(now_in):
+		for id: Variant in inside.keys():
+			if not now_in.has(id):
+				var gone: Dictionary = inside[id]
+				inside.erase(id)
+				_leave(io, gone)
 	for id: Variant in now_in:
 		if not inside.has(id):
 			continue    # an output the entry fired disabled the volume
 		inside[id] = now_in[id]
 		_stay(io, now_in[id])
+
+
+## True when every body in [param now_in] is already in [member inside] (then with equal sizes nobody left).
+func _all_in(now_in: Dictionary[Variant, Dictionary]) -> bool:
+	for id: Variant in now_in:
+		if not inside.has(id):
+			return false
+	return true
 
 
 func _touches(info: Dictionary) -> bool:

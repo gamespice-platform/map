@@ -15,10 +15,18 @@ var mover: GSMapMover = null
 ## The solid the mover pushes with at rest: its frame in the world and half extents (metres).
 var hit_frame := Transform3D.IDENTITY
 var hit_half := Vector3.ZERO
-var _inside: Dictionary = {}
+## Bodies the box overlapped last step, by id: their feet, the push they got and the steps in a row it moved them
+## less than half of it (typed columns instead of a record per body per step).
+var _inside: Dictionary[Variant, Vector3] = {}
+var _inside_push: Dictionary[Variant, float] = {}
+var _inside_n: Dictionary[Variant, int] = {}
 ## Heights above the feet push_bodies probes (low, middle, high), refilled per body instead of a literal per body.
 var _probe_y: PackedFloat64Array = PackedFloat64Array([0.05, 0.0, 0.0])
 var _hurt_at: Dictionary = {}
+## Ids push_bodies found in the box this step, cleared per call instead of a literal per call.
+var _seen: Dictionary[Variant, bool] = {}
+## Where the push box can be over the whole travel: [method push_bodies] skips the mover when nobody is near.
+var _sweep := GSMapMoverSweep.new()
 var locked := false
 ## Slide, hinge and button: fraction at the move's start, its target, the start tick, and seconds a full travel takes.
 var _from := 0.0
@@ -47,6 +55,7 @@ var _shown := -1.0e30
 ## Gives the entity its record; the starting pose and a train's path are read from it.
 func set_mover(m: GSMapMover) -> void:
 	mover = m
+	_sweep.invalidate()
 	animated = true
 	locked = m.locked
 	_tt = m.travel_time if m.travel_time > 0.0 else 0.0
@@ -73,6 +82,7 @@ func set_mover(m: GSMapMover) -> void:
 func set_hit_box(frame: Transform3D, half: Vector3) -> void:
 	hit_frame = frame
 	hit_half = half
+	_sweep.invalidate()
 
 
 func is_bound() -> bool:
@@ -561,7 +571,7 @@ func pose_delta(tick: int, rate: int) -> Transform3D:
 			if not mover.is_animatable():
 				return Transform3D.IDENTITY
 			var t := mover.transform_at(fraction_at(tick, rate), _side)
-			if mover.kind in [GSMapMover.KIND_HINGE, GSMapMover.KIND_HINGE_BUTTON]:
+			if mover.kind == GSMapMover.KIND_HINGE or mover.kind == GSMapMover.KIND_HINGE_BUTTON:
 				return _about(mover.origin, t.basis)
 			return Transform3D(Basis.IDENTITY, t.origin)
 
@@ -571,34 +581,64 @@ static func _about(pivot: Vector3, b: Basis) -> Transform3D:
 
 
 ## Pushes the bodies in the mover's way and deals with the ones it cannot move. [param bodies]
-## are [GSMapVolumes] body dictionaries (feet [code]position[/code], [code]height[/code], optional [code]radius[/code]).
-func push_bodies(io: RefCounted, bodies: Array) -> void:
+## are [GSMapVolumes] body dictionaries (feet [code]position[/code], [code]height[/code], optional [code]radius[/code]);
+## [param feet_of], [param height_of] and [param radius_of] are the same bodies' columns, which [GSMapVolumes] packs
+## once per step for every mover.
+func push_bodies(io: RefCounted, bodies: Array, feet_of: PackedVector3Array, height_of: PackedFloat32Array,
+		radius_of: PackedFloat32Array) -> void:
 	if mover == null or not alive or not mover.solid or hit_half == Vector3.ZERO:
 		return
-	var now := pose_delta(io.now, io.rate)
-	var before := pose_delta(io.now - 1, io.rate)
+	var tick: int = io.now
+	var rate: int = io.rate
+	# The pose is a function of one number per kind: the same number a tick apart is the same pose.
+	if _travel_at(tick, rate) == _travel_at(tick - 1, rate):
+		_forget_inside()
+		return
+	_sweep.bound(mover, hit_frame)
+	var ride: float = io.mover_ride
+	var pushes: bool = io.mover_push
+	var reach := hit_half.length()
+	# Nobody within reach of anywhere the box can be, and nobody left over from the last step: nothing below would
+	# do anything, so the poses are not worked out.
+	if _inside.is_empty() and not _sweep.any_near(feet_of, height_of, radius_of, reach, ride, pushes):
+		return
+	var now := pose_delta(tick, rate)
+	var before := pose_delta(tick - 1, rate)
 	if now.is_equal_approx(before):
-		_inside.clear()
+		_forget_inside()
 		return
 	var step := now * before.affine_inverse()
 	var inv_now := now.affine_inverse()
 	var inv_before := before.affine_inverse()
 	var inv_box := hit_frame.affine_inverse()
 	var upright := (before.basis * hit_frame.basis * Vector3.UP).y > 0.5
-	var seen := {}
-	var reach := hit_half.length()
+	var rides := ride > 0.0 and upright
+	# The poses are rigid, so a point's distance from the box centre is the same in the world as in the box's frame (up
+	# to the frame's own stretch): a body whose distance alone rules out the exact tests below is skipped unread. A
+	# point of the box's top-face ride slab lies within reach + r + ride (+ 0.05 below the face) of the centre, a probe
+	# point inside the grown box within reach + r * sqrt(2), and the probes stand at most h above the feet.
+	var centre_before := before * hit_frame.origin
+	var centre_now := now * hit_frame.origin
+	var rate_f := float(rate)
+	_seen.clear()
+	var i := -1
 	for info: Dictionary in bodies:
-		var feet: Vector3 = info["position"]
-		var h := float(info.get("height", 1.8))
-		var r := float(info.get("radius", 0.4))
-		if io.mover_ride > 0.0 and upright and _on_top(inv_box * (inv_before * feet), r, io.mover_ride):
-			# Standing on the top face: it travels with the mover, and is never "blocked" by it.
-			io.carry_body(info.get("body"), (step * feet - feet) * float(io.rate), self)
-			continue
-		if not io.mover_push:
+		i += 1
+		var feet := feet_of[i]
+		var h := height_of[i]
+		var r := radius_of[i]
+		if rides:
+			var ride_r := _sweep.stretch * (reach + r + ride + 0.06)
+			if feet.distance_squared_to(centre_before) <= ride_r * ride_r \
+					and _on_top(inv_box * (inv_before * feet), r, ride):
+				# Standing on the top face: it travels with the mover, and is never "blocked" by it.
+				io.carry_body(info.get("body"), (step * feet - feet) * rate_f, self)
+				continue
+		if not pushes:
 			continue
 		# Far from the brush (its bounding sphere grown by the body's reach): none of the three probes can be inside.
-		if (inv_box * (inv_now * feet)).length_squared() > (reach + h + r) * (reach + h + r):
+		var push_r := _sweep.stretch * (reach + r * 1.415 + 0.01) + h + 0.05
+		if feet.distance_squared_to(centre_now) > push_r * push_r:
 			continue
 		var hit := false
 		_probe_y[1] = h * 0.5
@@ -611,23 +651,50 @@ func push_bodies(io: RefCounted, bodies: Array) -> void:
 				break
 		if not hit:
 			continue
-		var id: Variant = info["id"]
-		seen[id] = true
-		var mid := feet + Vector3(0.0, h * 0.5, 0.0)
-		var push := step * mid - mid
-		io.carry_body(info.get("body"), push * float(io.rate), self)
-		# Blocked is a push that moved nothing: a carried body is overlapped every tick but travels.
-		var last: Dictionary = _inside.get(id, {})
-		var n: int = 0
-		if not last.is_empty() and feet.distance_to(last["feet"]) < 0.5 * float(last["push"]):
-			n = int(last["n"]) + 1
-		_inside[id] = {"feet": feet, "push": push.length(), "n": n}
+		var n := _shove(io, info["id"], info.get("body"), feet, h, step, rate_f)
 		if n >= BLOCK_TICKS:
 			_blocked(io, info, n)
-	for id: Variant in _inside.keys():
-		if not seen.has(id):
-			_inside.erase(id)
-			_hurt_at.erase(id)
+	if _inside.size() > _seen.size():
+		for id: Variant in _inside.keys():
+			if not _seen.has(id):
+				_inside.erase(id)
+				_inside_push.erase(id)
+				_inside_n.erase(id)
+				_hurt_at.erase(id)
+
+
+## Pushes a body the box overlaps by the box's motion this step and returns how many steps in a row the push has
+## moved it less than half of it: blocked at [constant BLOCK_TICKS] (a carried body is overlapped every tick but
+## travels).
+func _shove(io: RefCounted, id: Variant, body: Variant, feet: Vector3, h: float, step: Transform3D,
+		rate_f: float) -> int:
+	_seen[id] = true
+	var mid := feet + Vector3(0.0, h * 0.5, 0.0)
+	var push := step * mid - mid
+	io.carry_body(body, push * rate_f, self)
+	var n: int = 0
+	if _inside.has(id) and feet.distance_to(_inside[id]) < 0.5 * _inside_push[id]:
+		n = _inside_n[id] + 1
+	_inside[id] = feet
+	_inside_push[id] = push.length()
+	_inside_n[id] = n
+	return n
+
+
+func _forget_inside() -> void:
+	_inside.clear()
+	_inside_push.clear()
+	_inside_n.clear()
+
+
+## The one number the pose at [param tick] follows: a spinner's angle, a train's distance, otherwise the fraction open.
+func _travel_at(tick: int, rate: int) -> float:
+	match mover.kind:
+		GSMapMover.KIND_SPIN:
+			return angle_at(tick, rate)
+		GSMapMover.KIND_PATH:
+			return path_at(tick, rate)
+	return fraction_at(tick, rate)
 
 
 ## True when a body's feet, in the brush's frame, rest on its top face (within [param reach] metres above it).

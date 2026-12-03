@@ -13,6 +13,10 @@ var fire_radius_units := 64.0
 
 var _mover_nodes: Array[GSMapMoverNode] = []
 var _movers_checked := false
+## The step's bodies as columns (feet, height, radius), packed once for every mover.
+var _feet := PackedVector3Array()
+var _heights := PackedFloat32Array()
+var _radii := PackedFloat32Array()
 var _scapes: Array[GSMapSoundscape] = []
 var _scapes_checked := false
 var _heard: Dictionary = {}
@@ -66,8 +70,20 @@ func _movers(bodies: Array) -> void:
 		for e: GSMapEntity in io.entities:
 			if e is GSMapMoverNode:
 				_mover_nodes.append(e)
+	if _mover_nodes.is_empty():
+		return
+	var n := bodies.size()
+	_feet.resize(n)
+	_heights.resize(n)
+	_radii.resize(n)
+	var i := 0
+	for info: Dictionary in bodies:
+		_feet[i] = info["position"]
+		_heights[i] = float(info.get("height", 1.8))
+		_radii[i] = float(info.get("radius", 0.4))
+		i += 1
 	for m: GSMapMoverNode in _mover_nodes:
-		m.push_bodies(io, bodies)
+		m.push_bodies(io, bodies, _feet, _heights, _radii)
 
 
 ## The nearest enabled soundscape that covers each player; an event when it changes.
