@@ -4,6 +4,8 @@ extends GSMapEntity
 ## Doors, lifts, buttons, spinners and trains as entities of the I/O runtime, driving the converter's
 ## [GSMapMover] record from inputs. Motion is a function of the tick.
 
+## Preloaded so a checkout whose class cache predates the file still parses.
+const _MoverSweep := preload("gs_map_mover_sweep.gd")
 ## Ticks a body may stay inside a moving mover before it counts as blocked.
 const BLOCK_TICKS := 3
 ## Metres either side of a corner over which a tank train turns.
@@ -26,7 +28,7 @@ var _hurt_at: Dictionary = {}
 ## Ids push_bodies found in the box this step, cleared per call instead of a literal per call.
 var _seen: Dictionary[Variant, bool] = {}
 ## Where the push box can be over the whole travel: [method push_bodies] skips the mover when nobody is near.
-var _sweep := GSMapMoverSweep.new()
+var _sweep := _MoverSweep.new()
 var locked := false
 ## Slide, hinge and button: fraction at the move's start, its target, the start tick, and seconds a full travel takes.
 var _from := 0.0
