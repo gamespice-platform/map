@@ -586,6 +586,7 @@ func push_bodies(io: RefCounted, bodies: Array) -> void:
 	var inv_box := hit_frame.affine_inverse()
 	var upright := (before.basis * hit_frame.basis * Vector3.UP).y > 0.5
 	var seen := {}
+	var reach := hit_half.length()
 	for info: Dictionary in bodies:
 		var feet: Vector3 = info["position"]
 		var h := float(info.get("height", 1.8))
@@ -595,6 +596,9 @@ func push_bodies(io: RefCounted, bodies: Array) -> void:
 			io.carry_body(info.get("body"), (step * feet - feet) * float(io.rate), self)
 			continue
 		if not io.mover_push:
+			continue
+		# Far from the brush (its bounding sphere grown by the body's reach): none of the three probes can be inside.
+		if (inv_box * (inv_now * feet)).length_squared() > (reach + h + r) * (reach + h + r):
 			continue
 		var hit := false
 		_probe_y[1] = h * 0.5

@@ -60,6 +60,8 @@ func step(io: GSMapIO, bodies: Array) -> void:
 	else:
 		inside.clear()
 		return
+	if now_in.is_empty() and inside.is_empty():
+		return
 	for id: Variant in now_in:
 		if not inside.has(id):
 			inside[id] = now_in[id]
