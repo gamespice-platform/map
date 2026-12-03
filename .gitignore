@@ -28,3 +28,5 @@ __pycache__/
 
 # Local maps copied in by hand (GSMapLocalMaps); never committed.
 addons/maps/
+/addons/gs_profile
+/addons/gs_spawn
