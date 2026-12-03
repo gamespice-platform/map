@@ -34,5 +34,6 @@ extends RefCounted
 # 45: GSMapLocalMaps.spawns(mesh, mode): the world document's per-spawn `disabled` and `modes` tags choose the start points (gs-spawn's GSSpawnWorldDoc.in_mode, found by path); every spawn tagged out keeps them all with a warning. No mode: only `disabled` applies.
 # 46: GSMapStaticMerge.merge(root): a built scene's small static meshes (also on StaticBody3D, collision untouched) baked into a few chunks per material. Meshes with an object-space material (triplanar without world, a VERTEX shader without MODEL_MATRIX) are left alone (object_space(mi), skipped_object_space).
 # 47: GSMapObjectSpace: GSMapStaticMerge now also bakes object-space triplanar meshes, redrawn by a ShaderMaterial from per-vertex mesh-space CUSTOM0/CUSTOM1 so the texture stays put (rebaked_object_space).
-const LEVEL := 47
+# 48: a hand-renamed json/bin pair opens: when the manifest names a bin that is not there, the .bin beside the .json by name is read (GSMapLocalMaps lists that one).
+const LEVEL := 48
 const OLDEST := 1

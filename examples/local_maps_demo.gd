@@ -33,7 +33,7 @@ func _run() -> void:
 	_test_spawn_modes()
 	GSMapLocalMaps.zip_cache = cache_was
 	var sections := 2
-	var checks := 24 + 16 + 6
+	var checks := 26 + 16 + 6
 	if _source != "":
 		sections += 1
 		checks += 11
@@ -95,6 +95,16 @@ func _test_fixture() -> void:
 	_check(starts.size() == 1 and bool(starts[0]["generated"]), "no spawns in the manifest: one generated")
 	_check(starts.size() == 1 and starts[0]["origin"] is Vector3, "the generated spawn is a point")
 	_check(not hulls.is_empty(), "the world has collision hulls: %d" % hulls.size())
+
+	# A pair renamed by hand (files only, the manifest still names fixture.bin) is listed by name and must open by name too.
+	var plain := ROOT_A.get_base_dir().path_join("local_maps_plain")
+	_copy_files(FIXTURE.get_base_dir(), plain, ["fixture.json", "fixture.bin"])
+	DirAccess.rename_absolute(plain.path_join("fixture.json"), plain.path_join("bhop_plain.json"))
+	DirAccess.rename_absolute(plain.path_join("fixture.bin"), plain.path_join("bhop_plain.bin"))
+	var plain_entry := GSMapLocalMaps.find(&"bhop_plain_local", PackedStringArray([plain.get_base_dir()]))
+	_check(not plain_entry.is_empty(), "a hand-renamed pair is listed")
+	var plain_open := GSMapLocalMaps.open(plain_entry)
+	_check(plain_open.ok, "a hand-renamed pair opens: %s" % str(plain_open))
 
 	_write(ROOT_B.path_join("convert/surf_fixture.bin"), "not a mesh")
 	_check(not GSMapLocalMaps.open(surf).ok, "a damaged copy fails to load, it does not crash")

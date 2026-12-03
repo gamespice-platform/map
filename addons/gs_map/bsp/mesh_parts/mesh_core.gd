@@ -121,10 +121,10 @@ static func _remember(prefix: String, stamp: String, res: GSResult) -> GSResult:
 static func _read_raw(prefix: String, json_path: String) -> Dictionary:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(json_path))
 	var out := {"doc": parsed}
-	if not parsed is Dictionary:
-		return out
+	if not parsed is Dictionary: return out
 	var doc: Dictionary = parsed
 	var bin_path := prefix.get_base_dir().path_join(str(doc.get("bin", {}).get("file", prefix.get_file() + ".bin")))
+	if not FileAccess.file_exists(bin_path): bin_path = prefix + ".bin"  # a renamed pair: the manifest names the old file
 	out["bin_path"] = bin_path
 	if FileAccess.file_exists(bin_path):
 		var stored := FileAccess.get_file_as_bytes(bin_path)
