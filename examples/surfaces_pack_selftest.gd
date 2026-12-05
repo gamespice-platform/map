@@ -57,6 +57,13 @@ func _run() -> void:
 	_check(absf(GSMapSurfaces.soft_ceiling(0.8) - 0.61) < 0.02, "soft_ceiling pulls a 0.8 original to about 0.61")
 	_check(GSMapSurfaces.soft_ceiling(5.0) <= GSMapSurfaces.PALE_CEILING + 0.001, "soft_ceiling never passes the ceiling")
 
+	var pale := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	pale.fill(Color(0.85, 0.85, 0.85))
+	_check(GSMapSurfaces.pale_set_tint(ImageTexture.create_from_image(pale)).r < 0.8, "a near-white PBR albedo gets a grey tint under 0.8")
+	var mid := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	mid.fill(Color(0.4, 0.4, 0.4))
+	_check(GSMapSurfaces.pale_set_tint(ImageTexture.create_from_image(mid)) == Color.WHITE, "a mid albedo keeps a white tint")
+
 	GSMapSurfaces.fallback_roots = PackedStringArray()
 	print("RESULT %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

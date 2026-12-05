@@ -520,6 +520,8 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 			metres = float(KINDS[k]["meters"])
 	if tex == null:
 		return material(kind, tint)
+	if tint == Color.WHITE and texture == null and (not set_dir.is_empty() or not generated_file.is_empty()):
+		tint = pale_set_tint(tex)
 	var m := ShaderMaterial.new()
 	m.resource_name = free
 	m.shader = LIGHTMAPPED
@@ -543,3 +545,27 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 	if rec.get("emissive", false):
 		m.set_shader_parameter("emissive", emissive_energy)
 	return m
+
+
+## A near-white PBR albedo (Concrete034 averages above 0.8) times a bake near 1 reads as a blown-out wall; the set's mean luminance rolls off
+## through [method soft_ceiling] as a grey tint (white at or below [constant PALE_KNEE]). Cached per texture.
+static var _pale_tints := {}
+
+
+static func pale_set_tint(tex: Texture2D) -> Color:
+	var id := tex.get_instance_id()
+	if _pale_tints.has(id):
+		return _pale_tints[id]
+	var result := Color.WHITE
+	var img := tex.get_image()
+	if img != null and not img.is_empty():
+		img = img.duplicate()
+		if img.is_compressed():
+			img.decompress()
+		img.resize(1, 1, Image.INTERPOLATE_LANCZOS)
+		var lum := img.get_pixel(0, 0).get_luminance()
+		if lum > PALE_KNEE:
+			var g := soft_ceiling(lum) / lum
+			result = Color(g, g, g)
+	_pale_tints[id] = result
+	return result
