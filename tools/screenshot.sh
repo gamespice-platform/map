@@ -3,7 +3,9 @@
 #
 #   heavy -- tools/screenshot.sh <world prefix, without .json> <out.png> [--view=spawn|overview] [--cam=x,y,z --look=x,y,z] [--list=file]
 #
-# Not --headless: that driver draws nothing and saves a black PNG. Mesa's llvmpipe stands in for a GPU.
+# Not --headless: that driver draws nothing and saves a black PNG. Mesa's llvmpipe stands in for a GPU, except under
+# `gpu.sh shot` (it exports SHOT_GPU_INDEX and puts a godot shim first on PATH): there no renderer is pinned, the shim
+# gives godot forward_plus on Vulkan on the NVIDIA card. SHOT_RENDERER=software|gpu forces either.
 # A world outside this repo cannot be routed to the GPU boxes: prefix GPU_OFFLOAD=0 to render here.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -19,7 +21,17 @@ LIMIT=150; case "$*" in *--list=*) LIMIT=900 ;; esac
 # once it is up, so parallel runs pick the same number (3 of 4 got :99). Here the start is serialized on a lock that
 # is held only until this server's socket exists; a server that dies at start (number taken) moves on to the next
 # number. The lock is not held while godot runs.
-export LIBGL_ALWAYS_SOFTWARE=1
+RENDERER="${SHOT_RENDERER:-}"
+[ -z "$RENDERER" ] && { [ -n "${SHOT_GPU_INDEX:-}" ] && RENDERER=gpu || RENDERER=software; }
+RFLAGS=()
+if [ "$RENDERER" = gpu ]; then
+  unset LIBGL_ALWAYS_SOFTWARE
+  # Without the gpu.sh shim nothing picks the driver: ask for Vulkan here.
+  [ -n "${SHOT_GPU_INDEX:-}" ] || RFLAGS=(--rendering-method forward_plus --rendering-driver vulkan)
+else
+  export LIBGL_ALWAYS_SOFTWARE=1
+  RFLAGS=(--rendering-method gl_compatibility --rendering-driver opengl3)
+fi
 XLOCK="/tmp/gs-map-xvfb-$(id -u).lock"
 XPID=""
 XNUM=""
@@ -50,5 +62,5 @@ start_display() {
 }
 start_display || { echo "no free X display in :99-:140 (lock $XLOCK)" >&2; exit 3; }
 trap 'kill "$XPID" 2>/dev/null; wait "$XPID" 2>/dev/null' EXIT
-DISPLAY=":$XNUM" timeout "$LIMIT" godot --path . --resolution 1280x720 --rendering-method gl_compatibility --rendering-driver opengl3 res://examples/bsp_world_shot.tscn -- --world="$WORLD" --out="$OUT" "$@"
+DISPLAY=":$XNUM" timeout "$LIMIT" godot --path . --resolution 1280x720 "${RFLAGS[@]}" res://examples/bsp_world_shot.tscn -- --world="$WORLD" --out="$OUT" "$@"
 exit $?
