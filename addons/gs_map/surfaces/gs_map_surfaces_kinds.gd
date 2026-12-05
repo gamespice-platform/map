@@ -295,6 +295,20 @@ func default_water() -> ShaderMaterial:
 ## The tint that brings [param kind]'s photo to the original texture's average [param colour]
 ## (sRGB, the converter's `colour`): its brightness fully, its hue half way, so a blend texture's
 ## average does not turn grass grey. White for an unknown kind or no colour.
+## A pale original's average brightness eased toward [constant PALE_CEILING]: a source wall of 0.8 drawn at 0.8 under a bake near 1
+## filled the filmic shoulder and read as a flat cream sheet (cp-gallery-b1), where the original's own tone map kept it a grey wall. At or below
+## [constant PALE_KNEE] nothing changes.
+static func soft_ceiling(lum: float) -> float:
+	if lum <= PALE_KNEE:
+		return lum
+	var room := PALE_CEILING - PALE_KNEE
+	return PALE_KNEE + room * (1.0 - exp(-(lum - PALE_KNEE) / room))
+
+
+const PALE_KNEE := 0.5
+const PALE_CEILING := 0.62
+
+
 func original_tint(kind: StringName, colour: Variant) -> Color:
 	var k := resolve(kind)
 	if k == &"" or not colour is Array or (colour as Array).size() < 3:
@@ -302,7 +316,7 @@ func original_tint(kind: StringName, colour: Variant) -> Color:
 	var mean: Array = KINDS[k]["mean"]
 	var want := Color(float(colour[0]), float(colour[1]), float(colour[2]))
 	var have := Color(float(mean[0]), float(mean[1]), float(mean[2]))
-	var lum_w := maxf(want.get_luminance(), 0.01)
+	var lum_w := soft_ceiling(maxf(want.get_luminance(), 0.01))
 	var lum_h := maxf(have.get_luminance(), 0.01)
 	var gain := clampf(lum_w / lum_h, TINT_MIN, TINT_MAX)
 	var out := Color.WHITE

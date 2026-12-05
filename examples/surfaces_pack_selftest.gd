@@ -52,6 +52,11 @@ func _run() -> void:
 	var sm := grid._stand_in_material(RefCounted.new(), {"colour": [0.2, 0.4, 0.6]}, {"kind": &"brick"}, {}) as StandardMaterial3D
 	_check(sm != null and sm.albedo_texture == grid.stand_in_texture and sm.albedo_color.is_equal_approx(Color(0.2, 0.4, 0.6)), "stand_in_texture replaces the photo kind, tinted to the face colour")
 
+	# Pale originals (cp-gallery-b1 cream walls) must not push the tint to a blown-out wall.
+	_check(is_equal_approx(GSMapSurfaces.soft_ceiling(0.4), 0.4), "soft_ceiling leaves a mid grey alone")
+	_check(absf(GSMapSurfaces.soft_ceiling(0.8) - 0.61) < 0.02, "soft_ceiling pulls a 0.8 original to about 0.61")
+	_check(GSMapSurfaces.soft_ceiling(5.0) <= GSMapSurfaces.PALE_CEILING + 0.001, "soft_ceiling never passes the ceiling")
+
 	GSMapSurfaces.fallback_roots = PackedStringArray()
 	print("RESULT %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
