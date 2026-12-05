@@ -317,7 +317,14 @@ func _place_prop(rec: Dictionary, scene_for: Callable, cache: Dictionary, longes
 	if not longest_of.has(id):
 		longest_of[id] = _longest_side(n)
 	var longest: float = longest_of[id]
-	if size > 0.0 and longest > 0.001:
+	var src := GSMapPropFit.source_box(rec)
+	if not src.is_empty() and longest > 0.001:
+		# The original's measured box places it: its bottom on the original's, scaled and turned to its sides.
+		var box_key := id + "|box"
+		if not longest_of.has(box_key):
+			longest_of[box_key] = _local_aabb(n)
+		GSMapPropFit.fit(n, src, longest_of[box_key])
+	elif size > 0.0 and longest > 0.001:
 		# A small thing (a can, a phone) on a furniture-sized stand-in: fit its longest side to `size`.
 		n.scale *= size / longest
 	return n
@@ -396,10 +403,11 @@ func _library_model(id: String, parsed: GLTFState = null) -> Node3D:
 		model = _read_gltf_file(path, parsed)
 	if model == null:
 		return null
-	var box := _local_aabb(model)
-	model.position -= Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	var holder := Node3D.new()
 	holder.add_child(model)
+	# Measured in the holder's space, so a glTF root that is itself scaled or turned is moved by what is drawn.
+	var box := _local_aabb(holder)
+	model.position -= Vector3(box.get_center().x, box.position.y, box.get_center().z)
 	return holder
 
 

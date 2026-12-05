@@ -1,4 +1,4 @@
-extends "tests_toggle.gd"
+extends "tests_prop_fit.gd"
 
 const DEFERRED_FIXTURE := "res://examples/bsp_mesh/fixture"
 const DeferredErrorCatcher := preload("res://examples/error_catcher.gd")

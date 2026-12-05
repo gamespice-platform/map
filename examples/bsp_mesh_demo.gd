@@ -2,8 +2,8 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 272
-const SECTIONS := 29
+const CHECKS := 282
+const SECTIONS := 30
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -42,6 +42,7 @@ func _run() -> void:
 		_test_drawn(world, lit_world)
 	_test_rebuild()
 	_test_toggle_collision()
+	_test_prop_fit()
 	await _test_deferred_draw()
 	_test_prepare_image()
 	print("")
