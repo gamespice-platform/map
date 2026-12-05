@@ -39,7 +39,7 @@ func _warm_textures_async(world: RefCounted, sets: Dictionary, dir: String, slic
 	var files := PackedStringArray()
 	var used := {}
 	for rec: Dictionary in world.surfaces:
-		if rec.has("glass") or rec.get("water", false):
+		if rec.has("glass") or rec.get("water", false) or rec.get("hidden", false):
 			continue
 		used[str(rec.get("free", ""))] = true
 		used[str(rec.get("free2", ""))] = true
@@ -125,8 +125,8 @@ func _make_materials_async(world: RefCounted, material_for: Callable, slice_ms: 
 	var since := Time.get_ticks_usec() - slice_ms * 1000    # the decode before used this frame: the first one starts a new one
 	var guess := 0    # the dearest material yet, the guess for the next one
 	for rec: Dictionary in world.surfaces:
-		if rec.has("glass") or rec.get("water", false):
-			continue    # glass is the mesh's own; water is shared
+		if rec.has("glass") or rec.get("water", false) or rec.get("hidden", false):
+			continue    # glass is the mesh's own; water is shared; hidden is never drawn
 		var spent := Time.get_ticks_usec() - since
 		# Over 1 ms spent: when the guess alone is over the budget, a run of cache hits must not pause before each.
 		if spent > 1000 and spent + guess >= slice_ms * 1000:
@@ -167,6 +167,8 @@ func _resolve_sets(world: RefCounted, dir: String) -> Dictionary:
 			generated[str(t["key"])] = dir.path_join(str(t["file"]))
 		elif str(t["kind"]) == "pbr":
 			library[str(t["key"])] = _pbr_dir(dir, store, t)
+			if float(t.get("metres", 0.0)) > 0.0:
+				_set_metres[library[str(t["key"])]] = float(t["metres"])
 	var stand_in := {}
 	var missing := []
 	for key: String in library.keys():
@@ -269,6 +271,8 @@ func _decal_material(world: RefCounted, rec: Dictionary, dir: String, lit: bool)
 func _prefetch_plan(world: RefCounted, generated: Dictionary, library: Dictionary, stand_in: Dictionary = {}) -> Dictionary:
 	var used := {}
 	for rec: Dictionary in world.surfaces:
+		if rec.get("hidden", false):
+			continue
 		used[str(rec.get("free", ""))] = true
 		used[str(rec.get("free2", ""))] = true
 	var files := PackedStringArray()
@@ -424,6 +428,8 @@ func _pack_fallback(dir: String, key: String, licence: Dictionary) -> Dictionary
 			continue
 		var small := str(t.get("fallback_file", ""))
 		if not small.is_empty() and (FileAccess.file_exists(dir.path_join(small)) or ResourceLoader.exists(dir.path_join(small))):
+			if float(t.get("metres", 0.0)) > 0.0:
+				_set_metres[dir.path_join(small)] = float(t["metres"])    # the set's small albedo tiles at the set's size
 			return {"file": dir.path_join(small), "colour": t.get("colour", [])}
 		var kind := stand_in_kind(str(t.get("file", "")).get_file())
 		for src: Variant in t.get("sources", []):
@@ -471,7 +477,7 @@ func _stand_in_material(world: RefCounted, rec: Dictionary, fb: Dictionary, cach
 		sm.albedo_color = tint
 		sm.uv1_triplanar = true
 		sm.uv1_world_triplanar = true
-		sm.uv1_scale = Vector3.ONE * 0.5
+		sm.uv1_scale = Vector3.ONE / (SET_METRES if grid != null else set_metres(str(fb["file"])))
 		sm.texture_filter = texture_filter
 		m = sm
 	elif kind != &"":
@@ -492,6 +498,7 @@ func _blended_material(dir: String, dir2: String, key: String) -> ShaderMaterial
 	m.shader = BLENDED
 	m.set_shader_parameter("albedo_tex", _set_texture(dir, "albedo"))
 	m.set_shader_parameter("albedo2_tex", _set_texture(dir2, "albedo"))
+	m.set_shader_parameter("metres", set_metres(dir))
 	m.set_shader_parameter("sharpness", sharpness)
 	return m
 
@@ -502,9 +509,10 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 	var metres := 2.5
 	if tex == null and not set_dir.is_empty():
 		tex = _set_texture(set_dir, "albedo")
-		metres = 2.0
+		metres = set_metres(set_dir)
 	elif tex == null and not generated_file.is_empty():
 		tex = _file_texture(generated_file)
+		metres = float(_set_metres.get(generated_file, metres))
 	elif tex == null:
 		var k := resolve(kind)
 		if k != &"":

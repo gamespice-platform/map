@@ -2,8 +2,8 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 264
-const SECTIONS := 28
+const CHECKS := 272
+const SECTIONS := 29
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -28,6 +28,7 @@ func _run() -> void:
 		await _test_sliced_build(world)
 		_test_chunk_merge(world)
 		_test_world_shadow(world)
+		_test_footage_fixes(world)
 	_test_terrain()
 	_test_mesh_lods()
 	_test_prop_batch()
@@ -121,6 +122,49 @@ func _test_build(world: GSMapBspMesh) -> void:
 	var a := m.surface_get_arrays(0)
 	_check((a[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size() == (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(),
 			"one uv per vertex")
+	_done()
+
+
+func _test_footage_fixes(world: GSMapBspMesh) -> void:
+	_section("hidden surfaces, per-set texture size, the map's sky and the highlight knee")
+	var rec: Dictionary = world.surfaces[0]
+	var was_collide = rec.get("collide")
+	rec["hidden"] = true
+	rec["collide"] = true
+	world._concave_cache.clear()
+	var asked: Array[Dictionary] = []
+	var root := world.build_node(func(r: Dictionary) -> Material:
+		asked.append(r)
+		return null)
+	_check(asked.size() == 4 and not asked.has(rec), "a hidden surface is not drawn: %d asked" % asked.size())
+	root.free()
+	_check(not world.concave_shapes(int(rec["model"])).is_empty(), "a hidden surface still collides")
+	rec.erase("hidden")
+	if was_collide == null:
+		rec.erase("collide")
+	else:
+		rec["collide"] = was_collide
+	world._concave_cache.clear()
+	var s := GSMapSurfaces.new()
+	s.pbr_library = "res://no_such_library"
+	var fake := GSMapBspMesh.new()
+	fake.manifest = {"licence": {"textures": [{"kind": "pbr", "key": "tiles", "file": "pbr/Tiles01", "metres": 0.75},
+			{"kind": "pbr", "key": "rock", "file": "pbr/Rock02"}]}}
+	s._resolve_sets(fake, "res://examples")
+	var tiles := s._pbr_dir("res://examples", "", {"file": "pbr/Tiles01"})
+	_check(is_equal_approx(s.set_metres(tiles), 0.75), "a licence row's metres sizes its set: %s" % s.set_metres(tiles))
+	_check(is_equal_approx(s.set_metres(s._pbr_dir("res://examples", "", {"file": "pbr/Rock02"})), 2.0), "a row without metres keeps 2 m")
+	_check(is_equal_approx(s._pbr_material(tiles, "tiles").uv1_scale.x, 1.0 / 0.75), "the set's material repeats every 0.75 m")
+	world.manifest["environment"] = {"sky": {"name": "sky_day01"}, "sun": {"pitch": -45.0, "yaw": 90.0, "colour": [1, 1, 1, 200.0], "ambient": [0.2, 0.2, 0.3]}}
+	var env := world.build_environment(0)
+	_check((env.get_node("Environment") as WorldEnvironment).environment.sky.sky_material is PanoramaSkyMaterial, "the map's sky name picks a panorama, not the grey gradient")
+	env.free()
+	env = world.build_environment(0, true, "")
+	_check((env.get_node("Environment") as WorldEnvironment).environment.sky.sky_material is ProceduralSkyMaterial, "an empty sky root keeps the procedural sky")
+	env.free()
+	var shader := load("res://addons/gs_map/surfaces/lightmapped.gdshader") as Shader
+	var names := shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return str(u["name"]))
+	_check(names.has("highlight_knee"), "the lightmapped shader has a highlight knee")
 	_done()
 
 

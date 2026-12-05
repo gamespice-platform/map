@@ -17,6 +17,10 @@ var pbr_library: String = ""
 ## Folders searched for a set before [member pbr_library], in order: a map's own slice and the shared slices it depends on.
 var pbr_libraries: PackedStringArray = PackedStringArray()
 var _set_roots: Dictionary = {}
+## World width in metres one repeat of a library set covers, by set folder: the licence row's `metres` (the set's physical size, gs-map-convert 6dd9870+), else [constant SET_METRES].
+var _set_metres: Dictionary = {}
+## The repeat of a library set whose licence row names no size (the fixed tiling before per-set sizes).
+const SET_METRES := 2.0
 
 
 ## The suffix of the pre-baked texture this build loads (`gs-map-convert/tools/bake_textures.gd`), "" when it has no VRAM format to read.
@@ -55,13 +59,18 @@ func _white() -> Texture2D:
 	return _textures["white"]
 
 
+## The world width one repeat of the set in folder `dir` covers ([member _set_metres]).
+func set_metres(dir: String) -> float:
+	return float(_set_metres.get(dir, SET_METRES))
+
+
 ## A library set shipped in the pack (`pbr/<id>/`): albedo, normal, roughness and AO, world-triplanar.
 func _pbr_material(dir: String, key: String) -> StandardMaterial3D:
 	var sm := StandardMaterial3D.new()
 	sm.resource_name = key
 	sm.uv1_triplanar = true
 	sm.uv1_world_triplanar = true
-	sm.uv1_scale = Vector3.ONE * 0.5
+	sm.uv1_scale = Vector3.ONE / set_metres(dir)
 	sm.texture_filter = texture_filter
 	sm.albedo_texture = _set_texture(dir, "albedo")
 	var n := _set_texture(dir, "normal")

@@ -35,5 +35,6 @@ extends RefCounted
 # 46: GSMapStaticMerge.merge(root): a built scene's small static meshes (also on StaticBody3D, collision untouched) baked into a few chunks per material. Meshes with an object-space material (triplanar without world, a VERTEX shader without MODEL_MATRIX) are left alone (object_space(mi), skipped_object_space).
 # 47: GSMapObjectSpace: GSMapStaticMerge now also bakes object-space triplanar meshes, redrawn by a ShaderMaterial from per-vertex mesh-space CUSTOM0/CUSTOM1 so the texture stays put (rebaked_object_space).
 # 48: a hand-renamed json/bin pair opens: when the manifest names a bin that is not there, the .bin beside the .json by name is read (GSMapLocalMaps lists that one).
-const LEVEL := 48
+# 49: converted-map footage fixes: surfaces marked hidden are not drawn (still collide); a licence pbr row's metres sets its texture repeat (GSMapSurfaces.set_metres, default 2 m); build_environment(max_probes, sun_shadows, sky_root) draws the manifest sky's panorama (empty sky_root keeps the procedural sky); lightmapped.gdshader highlight_knee (0.8, 0 = off) rolls off blown-out highlights.
+const LEVEL := 49
 const OLDEST := 1

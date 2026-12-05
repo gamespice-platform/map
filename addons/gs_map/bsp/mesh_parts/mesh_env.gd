@@ -119,10 +119,10 @@ func sky_panorama(root: String = "res://addons/gs_map/sky") -> Texture2D:
 	return load(path) as Texture2D
 
 
-## The map's outdoors as nodes: a [WorldEnvironment] (procedural sky from the sun and ambient colours, fog,
-## filmic tonemap) and a [DirectionalLight3D] sun, plus with [param max_probes] above 0 a [ReflectionProbe]
+## The map's outdoors as nodes: a [WorldEnvironment] (the manifest sky's panorama from [param sky_root] when it
+## has one, else a procedural sky from the sun and ambient colours; fog, filmic tonemap) and a [DirectionalLight3D] sun, plus with [param max_probes] above 0 a [ReflectionProbe]
 ## at that many cubemap points. Null when the map carries no environment.
-func build_environment(max_probes: int = 8, sun_shadows: bool = true) -> Node3D:
+func build_environment(max_probes: int = 8, sun_shadows: bool = true, sky_root: String = "res://addons/gs_map/sky") -> Node3D:
 	var env := environment_data()
 	if env.is_empty():
 		return null
@@ -133,6 +133,10 @@ func build_environment(max_probes: int = 8, sun_shadows: bool = true) -> Node3D:
 	var night := _is_night_sky(str(env.get("sky", {}).get("name", "")).to_lower())
 	var e := Environment.new()
 	e.sky = _procedural_sky(night, amb)
+	# the map's own sky kind as a photo, not a flat grey-blue gradient (footage: grey backdrop behind every converted map)
+	var pano: PanoramaSkyMaterial = null if sky_root.is_empty() else sky_material_for(str(env.get("sky", {}).get("name", "")), sky_root)
+	if pano != null:
+		e.sky.sky_material = pano
 	e.background_mode = Environment.BG_SKY
 	_apply_ambient(e, sun, amb, night)
 	if env.has("tonemap") or env.has("sun"):

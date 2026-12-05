@@ -577,8 +577,8 @@ func _chunk_groups(model: int) -> Dictionary:
 	_merge_low = _low_cell(model)
 	var groups := {}
 	for rec: Dictionary in surfaces:
-		if int(rec["model"]) != model or _liquid_sides.is_side(rec, surfaces, _blob):
-			continue
+		if int(rec["model"]) != model or rec.get("hidden", false) or _liquid_sides.is_side(rec, surfaces, _blob):
+			continue    # a hidden record (invisible/nodraw terrain) is not drawn; concave_shapes still collides it
 		var key := "%s|%s|%s" % [str(merged_chunk(rec.get("chunk", []))), rec.get("sky3d", false), rec.has("glass")]
 		if rec.has("decal"):
 			key += "|decal"

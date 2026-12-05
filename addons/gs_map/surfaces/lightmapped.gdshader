@@ -8,6 +8,9 @@ uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, r
 uniform sampler2D lightmap : filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float metres = 2.0;
+// Where a lit surface's output starts its shoulder: above it the colour eases toward 1 and never clips, so a pale
+// (cream, white) wall under a bright bake keeps its texture instead of reading as a flat white sheet. 0 turns it off.
+uniform float highlight_knee = 0.8;
 uniform bool use_uv = false;    // the author's own texture: sampled at the mesh UV (source coordinate over source size), not triplanar
 uniform float sharpness = 4.0;
 uniform float exposure = 1.0;
@@ -122,5 +125,11 @@ void fragment() {
 	ALBEDO = s * (1.0 - smoothstep(0.15, 0.6, dot(light, vec3(0.3333))));
 	ROUGHNESS = rough;
 	SPECULAR = has_roughness ? 0.5 : 0.0;
-	EMISSION = s * light * ao;
+	vec3 e = s * light * ao;
+	float top = max(e.r, max(e.g, e.b));
+	if (highlight_knee > 0.0 && emissive <= 0.0 && top > highlight_knee) {
+		float room = 1.0 - highlight_knee;
+		e *= (highlight_knee + room * (1.0 - exp(-(top - highlight_knee) / room))) / top;
+	}
+	EMISSION = e;
 }
