@@ -30,3 +30,6 @@ __pycache__/
 addons/maps/
 /addons/gs_profile
 /addons/gs_spawn
+
+# Maps copied in for examples/world_step_bench.tscn
+/bench_maps/

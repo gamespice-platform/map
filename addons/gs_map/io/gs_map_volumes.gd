@@ -20,6 +20,17 @@ var _radii := PackedFloat32Array()
 var _scapes: Array[GSMapSoundscape] = []
 var _scapes_checked := false
 var _heard: Dictionary = {}
+## A step's live soundscapes and their origins and reach (metres), reused every step.
+var _live_scapes: Array[GSMapSoundscape] = []
+var _scape_at := PackedVector3Array()
+var _scape_reach := PackedFloat64Array()
+## Indices into [member _live_scapes]: asked by every body, and by ground cell for the rest.
+var _scape_always := PackedInt32Array()
+var _scape_grid: Dictionary[Vector2i, PackedInt32Array] = {}
+var _scape_near := PackedInt32Array()
+## The map's env_fire entities, gathered again when the entity count changes (a template spawned more).
+var _fire_list: Array[GSMapEntity] = []
+var _fires_seen := -1
 
 
 ## One node per volume of [param entities], each joined to its entity in [param io] by index.
@@ -99,7 +110,8 @@ func _movers(bodies: Array) -> void:
 		m.push_bodies(io, bodies, _feet, _heights, _radii)
 
 
-## The nearest enabled soundscape that covers each player; an event when it changes.
+## The nearest enabled soundscape that covers each player; an event when it changes. Skipped while nothing would
+## hear it: no [member GSMapIO.event_fn] and no soundscape wired to OnPlay (a host that plays no ambience).
 func _soundscapes(bodies: Array) -> void:
 	if _scapes_checked and _scapes.is_empty():
 		return
@@ -110,20 +122,14 @@ func _soundscapes(bodies: Array) -> void:
 				_scapes.append(e)
 		if _scapes.is_empty():
 			return
+	if not io.event_fn.is_valid() and not _scapes_wired():
+		return
+	var cell := _index_scapes()
 	for info: Dictionary in bodies:
 		if str(info.get("kind", "player")) != "player":
 			continue
-		var best: GSMapSoundscape = null
-		var best_d := INF
-		var at: Vector3 = info["position"]
-		for s: GSMapSoundscape in _scapes:
-			if not s.alive or not s.enabled or not s.covers(io, at, info["id"]):
-				continue
-			var d := -1.0 if s.listeners.has(info["id"]) else at.distance_to(s.origin(io))
-			if d < best_d:
-				best_d = d
-				best = s
 		var id: Variant = info["id"]
+		var best := _nearest_scape(info["position"], id, cell)
 		var prev: Variant = _heard.get(id)
 		if best == prev:
 			continue
@@ -132,6 +138,80 @@ func _soundscapes(bodies: Array) -> void:
 			best.fire(io, "OnPlay", info.get("body"))
 		io.event("soundscape", {"body": info.get("body"), "name": best.resolved_name(io) if best != null else "",
 				"entity": best, "positions": best.positions(io) if best != null else []})
+
+
+## Reads the soundscapes that could cover anybody this step, each origin and reach once, not per body, and buckets
+## them on the ground by the longest finite reach, so a body asks only the scapes of its own and the eight cells
+## around it; a whole-map scape, and one somebody was put inside, is asked by every body. Returns the cell size.
+func _index_scapes() -> float:
+	_live_scapes.clear()
+	_scape_at.resize(0)
+	_scape_reach.resize(0)
+	for s: GSMapSoundscape in _scapes:
+		if not s.alive or not s.enabled or (s.triggerable and not s._heard and s.listeners.is_empty()):
+			continue
+		_live_scapes.append(s)
+		_scape_at.append(s.origin(io))
+		_scape_reach.append(INF if s.radius < 0.0 else s.radius * io.unit_scale)
+	var cell := 1.0
+	for r in _scape_reach:
+		if r != INF:
+			cell = maxf(cell, r)
+	_scape_always.resize(0)
+	_scape_grid.clear()
+	for j in _live_scapes.size():
+		if _scape_reach[j] == INF or not _live_scapes[j].listeners.is_empty():
+			_scape_always.append(j)
+			continue
+		var c := Vector2i(floori(_scape_at[j].x / cell), floori(_scape_at[j].z / cell))
+		if not _scape_grid.has(c):
+			_scape_grid[c] = PackedInt32Array()
+		var cell_list: PackedInt32Array = _scape_grid[c]
+		cell_list.append(j)
+		_scape_grid[c] = cell_list
+	return cell
+
+
+## The nearest live soundscape covering a body at [param at] (one it listens to first), or null.
+func _nearest_scape(at: Vector3, id: Variant, cell: float) -> GSMapSoundscape:
+	var best: GSMapSoundscape = null
+	var best_d := INF
+	var best_j := -1
+	_scape_near.resize(0)
+	_scape_near.append_array(_scape_always)
+	var cx := floori(at.x / cell)
+	var cz := floori(at.z / cell)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var c := Vector2i(cx + dx, cz + dz)
+			if _scape_grid.has(c):
+				_scape_near.append_array(_scape_grid[c])
+	for j in _scape_near:
+		var s := _live_scapes[j]
+		var listening := not s.listeners.is_empty() and s.listeners.has(id)
+		var d := at.distance_to(_scape_at[j])
+		if not (s.triggerable and listening):
+			if s.triggerable and not s._heard:
+				continue
+			if d > _scape_reach[j]:
+				continue
+		if listening:
+			d = -1.0
+		# The first of equals in map order wins, as when every scape was asked in turn.
+		if d < best_d or (d == best_d and j < best_j):
+			best_d = d
+			best = s
+			best_j = j
+	return best
+
+
+## True when a soundscape's OnPlay is linked to anything (map logic runs on it even with no listener).
+func _scapes_wired() -> bool:
+	for s: GSMapSoundscape in _scapes:
+		for link: Dictionary in s.links:
+			if link["output"] == "onplay":
+				return true
+	return false
 
 
 func _blasts(bodies: Array) -> void:
@@ -148,8 +228,14 @@ func _blasts(bodies: Array) -> void:
 func _fires(bodies: Array) -> void:
 	if io.now % maxi(1, io.ticks_for(fire_period)) != 0:
 		return
-	for e: GSMapEntity in io.entities:
-		if e is GSMapEffect and e.alive and e.enabled and e.classname.to_lower() == "env_fire" and e.key_float("damagescale", 1.0) > 0.0:
+	if _fires_seen != io.entities.size():
+		_fires_seen = io.entities.size()
+		_fire_list.clear()
+		for e: GSMapEntity in io.entities:
+			if e is GSMapEffect and e.classname.to_lower() == "env_fire":
+				_fire_list.append(e)
+	for e: GSMapEntity in _fire_list:
+		if e.alive and e.enabled and e.key_float("damagescale", 1.0) > 0.0:
 			var at := e.origin(io)
 			var r := maxf(e.key_float("firesize", fire_radius_units), 1.0) * io.unit_scale
 			for info: Dictionary in bodies:

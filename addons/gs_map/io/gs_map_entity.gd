@@ -23,6 +23,11 @@ var record: Dictionary = {}
 var node: Node3D = null
 ## Asked every tick for a view to update ([method tick_view]); set by classes that move.
 var animated := false
+## [method origin]'s last answer and what it was read from.
+var _origin_text := "\u0001"
+var _origin_scale := 0.0
+var _origin_offset := Vector3.ZERO
+var _origin_at := Vector3.ZERO
 
 
 ## Fills from one entity record of the source document ([code]pairs[/code] and [code]outputs[/code]).
@@ -248,12 +253,23 @@ func body_inside(_io: RefCounted, _info: Dictionary) -> void:
 
 
 ## The entity's [code]origin[/code] key in the game's metres and axes ([member GSMapIO.unit_scale],
-## [member GSMapIO.world_offset]).
+## [member GSMapIO.world_offset]). Parsed once and kept while the key text, scale and offset stay the same
+## (soundscapes and fires ask every tick for every body).
 func origin(io: RefCounted) -> Vector3:
-	var f := key("origin", "0 0 0").split_floats(" ", false)
-	if f.size() < 3:
-		return io.world_offset
-	return Vector3(f[0], f[2], -f[1]) * io.unit_scale + io.world_offset
+	var text := key("origin", "0 0 0")
+	var scale: float = io.unit_scale
+	var offset: Vector3 = io.world_offset
+	if text == _origin_text and scale == _origin_scale and offset == _origin_offset:
+		return _origin_at
+	var f := text.split_floats(" ", false)
+	var at := offset
+	if f.size() >= 3:
+		at = Vector3(f[0], f[2], -f[1]) * scale + offset
+	_origin_text = text
+	_origin_scale = scale
+	_origin_offset = offset
+	_origin_at = at
+	return at
 
 
 ## A Source direction vector (x, y, z) in Godot axes.
