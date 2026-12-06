@@ -311,7 +311,10 @@ func _place_prop(rec: Dictionary, scene_for: Callable, cache: Dictionary, longes
 		return null
 	var at: Array = rec.get("at", [0, 0, 0])
 	n.position = Vector3(at[0], at[1], at[2])
-	n.rotation_degrees.y = float(rec.get("yaw", 0.0)) + PROP_FACING_DEGREES
+	n.basis = GSMapPropFit.placed_basis(rec, PROP_FACING_DEGREES)
+	if rec.has("skin"):
+		# Stand-ins have one look; the original's skin travels on the node for a model or game that has its families.
+		n.set_meta(&"skin", int(rec["skin"]))
 	n.scale = Vector3.ONE * float(rec.get("scale", 1.0))
 	var size := float(rec.get("size", 0.0))
 	if not longest_of.has(id):

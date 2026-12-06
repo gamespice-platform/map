@@ -2,8 +2,8 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 285
-const SECTIONS := 30
+const CHECKS := 293
+const SECTIONS := 31
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -43,6 +43,7 @@ func _run() -> void:
 	_test_rebuild()
 	_test_toggle_collision()
 	_test_prop_fit()
+	_test_prop_tilt()
 	await _test_deferred_draw()
 	_test_prepare_image()
 	print("")
@@ -199,7 +200,7 @@ func _test_environment(world: GSMapBspMesh) -> void:
 	env.free()
 	_test_env_sounds(world)
 	var props := world.build_props()
-	_check(props.get_child_count() == 1 and absf((props.get_child(0) as Node3D).rotation_degrees.y - 180.0) < 0.01, "the chair stand-in is placed and turned to face +X at yaw 90")
+	_check(props.get_child_count() == 1 and absf(wrapf((props.get_child(0) as Node3D).rotation_degrees.y - 180.0, -180.0, 180.0)) < 0.01, "the chair stand-in is placed and turned to face +X at yaw 90")
 	_check((props.get_child(0) as Node3D).position == Vector3(2, 0, -3), "at its place")
 	props.free()
 	world.manifest["props"] = [{"stand_in": "chair", "at": [0, 0, 0], "yaw": 0.0, "scale": 1.0, "solid": 6},

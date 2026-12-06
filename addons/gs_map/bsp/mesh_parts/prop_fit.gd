@@ -24,18 +24,21 @@ static func source_box(rec: Dictionary) -> Dictionary:
 	return src if minf(minf(b.x, b.y), b.z) > 0.001 else {}
 
 
-## Turns, scales and moves [param n] (its yaw and the stand-in facing already set) so its drawn box [param native] (the meshes'
-## box in [param n]'s own space, unscaled) matches the original's box [param src]: the quarter turn whose sides are nearest the
-## original's (the record's own facing unless the other is clearly nearer), the largest uniform scale not drawing it bigger than
-## the original on any side it measures, its bottom on the original's bottom and its middle on the original's middle.
+## Turns, scales and moves [param n] (its yaw, tilt and the stand-in facing already set) so its drawn box [param native] (the
+## meshes' box in [param n]'s own space, unscaled) matches the original's box [param src]: the quarter turn about the model's own
+## up whose sides are nearest the original's (the record's own facing unless the other is clearly nearer), the largest uniform
+## scale not drawing it bigger than the original on any side it measures, its lowest point on the original's bottom and its
+## middle on the original's middle. A tilted record's box is the tilted model's box, upright in the yaw's frame
+## (gs-map-convert `standins._turned`), so the tilted drawn box is what is compared.
 static func fit(n: Node3D, src: Dictionary, native: AABB) -> void:
 	var b := _box(src)
 	var f := _frame(src)
-	var best_turn := 0.0
+	var base := n.basis.orthonormalized()
+	var best_basis := base
 	var best_spread := INF
 	var best_k := 1.0
 	for turn: float in [0.0, 90.0]:
-		var basis := Basis(Vector3.UP, n.rotation.y + deg_to_rad(turn))
+		var basis := base * Basis(Vector3.UP, deg_to_rad(turn))
 		var d := (Transform3D(f.basis.inverse() * basis, Vector3.ZERO) * native).size
 		var r := _log_ratios(b, d)
 		if r.is_empty():
@@ -43,13 +46,36 @@ static func fit(n: Node3D, src: Dictionary, native: AABB) -> void:
 		var spread := _spread(r) + (TURN_MARGIN if turn > 0.0 else 0.0)
 		if spread < best_spread:
 			best_spread = spread
-			best_turn = turn
+			best_basis = basis
 			best_k = exp(r.reduce(func(m: float, v: float) -> float: return minf(m, v), INF))
-	n.rotation.y += deg_to_rad(best_turn)
+	n.basis = best_basis
 	n.scale = Vector3.ONE * best_k
-	var middle := n.basis * native.get_center()
+	var drawn := Transform3D(n.basis, Vector3.ZERO) * native
+	var middle := drawn.get_center()
 	var bottom := f * Vector3(0.0, -b.y * 0.5, 0.0)
-	n.position = Vector3(bottom.x - middle.x, bottom.y - native.position.y * best_k, bottom.z - middle.z)
+	n.position = Vector3(bottom.x - middle.x, bottom.y - drawn.position.y, bottom.z - middle.z)
+
+
+## A record's pitch and roll ([code]tilt[/code]: [pitch, roll], Source degrees, written by gs-map-convert when either is not 0)
+## as a turn in Godot axes, applied before the yaw: Source's AngleMatrix(pitch, 0, roll) moved into Godot axes, the same 3x3 as
+## gs-map-convert `props.tilt_godot`. Identity for an upright record or a malformed one.
+static func tilt_basis(rec: Dictionary) -> Basis:
+	var t: Variant = rec.get("tilt", null)
+	if not t is Array or (t as Array).size() < 2:
+		return Basis.IDENTITY
+	var pitch := float(t[0])
+	var roll := float(t[1])
+	if not is_finite(pitch) or not is_finite(roll) or (is_zero_approx(pitch) and is_zero_approx(roll)):
+		return Basis.IDENTITY
+	# Source's pitch turns about its +y (Godot -z), its roll about its +x (Godot +x); the pitch is outermost.
+	return Basis(Vector3.FORWARD, deg_to_rad(pitch)) * Basis(Vector3.RIGHT, deg_to_rad(roll))
+
+
+## The turn a stand-in is drawn at: [param facing_degrees] (the stand-in's own front onto Source's +x), then the record's
+## [method tilt_basis], then its yaw about the world's up.
+static func placed_basis(rec: Dictionary, facing_degrees: float) -> Basis:
+	return Basis(Vector3.UP, deg_to_rad(float(rec.get("yaw", 0.0)))) * tilt_basis(rec) \
+			* Basis(Vector3.UP, deg_to_rad(facing_degrees))
 
 
 ## ln(original / drawn) per side the fit goes by (the thin ones left out when two are thicker); [] when the drawn box is flat.

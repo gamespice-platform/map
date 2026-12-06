@@ -9,14 +9,7 @@ func _test_prop_fit() -> void:
 	var w := GSMapBspMesh.new()
 	var cache := {}
 	var longest_of := {}
-	# A 2 x 1 x 0.5 m block, its bottom on its origin, long along its own x.
-	var template := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(2.0, 1.0, 0.5)
-	mi.mesh = bm
-	mi.position = Vector3(0.0, 0.5, 0.0)
-	template.add_child(mi)
+	var template := _block_template()
 	var scene_for := func(_id: String) -> Node3D: return template
 
 	# The record's facing draws it long along z; the original is long along x, so the quarter turn wins.
@@ -61,5 +54,57 @@ func _test_prop_fit() -> void:
 	_check(GSMapPropFit.source_box({"box": [1, 1, 1], "bounds": {"box": [1, 1, 1], "at": [0, 0, 0]}}).is_empty(),
 			"a block record is not fitted")
 	_check(GSMapPropFit.source_box({"bounds": {"box": [1, 0, 1], "at": [0, 0, 0]}}).is_empty(), "nor is a flat box")
+
 	template.free()
 	_done()
+
+
+func _test_prop_tilt() -> void:
+	var w := GSMapBspMesh.new()
+	var cache := {}
+	var longest_of := {}
+	var template := _block_template()
+	var scene_for := func(_id: String) -> Node3D: return template
+	_section("a prop's pitch and roll are drawn, its skin carried")
+	# gs-map-convert props.tilt_godot(30, 20), its columns: where Godot's x, y and z go.
+	var t := GSMapPropFit.tilt_basis({"tilt": [30.0, 20.0]})
+	var want := [Vector3(0.8660254, -0.5, 0.0), Vector3(0.4698463, 0.8137977, 0.3420201), Vector3(-0.1710101, -0.2961981, 0.9396926)]
+	var same := true
+	for i: int in 3:
+		same = same and (t * [Vector3.RIGHT, Vector3.UP, Vector3.BACK][i]).is_equal_approx(want[i])
+	_check(same, "the tilt is the converter's own matrix (%s)" % t)
+	_check(GSMapPropFit.tilt_basis({}) == Basis.IDENTITY and GSMapPropFit.tilt_basis({"tilt": [0, 0]}) == Basis.IDENTITY \
+			and GSMapPropFit.tilt_basis({"tilt": ["x"]}) == Basis.IDENTITY and GSMapPropFit.tilt_basis({"tilt": [NAN, 1]}) == Basis.IDENTITY,
+			"no, zero or malformed tilt is upright")
+	_check(GSMapPropFit.placed_basis({"yaw": 30.0}, 90.0).is_equal_approx(Basis(Vector3.UP, deg_to_rad(120.0))),
+			"an upright record turns by its yaw and the facing alone, as before")
+
+	# Rolled onto its side: the block's 2 m side (along z after the facing) stands up; the box is the tilted model's.
+	var lying := {"stand_in": "t/block", "at": [0.0, 0.0, 0.0], "yaw": 40.0, "tilt": [0.0, 90.0], "skin": 3,
+			"bounds": {"box": [1.0, 4.0, 2.0], "at": [2.0, 3.0, 1.0], "yaw": 40.0}}
+	var n := w._place_prop(lying, scene_for, cache, longest_of)
+	var m := GSMapPropFit.misfit(n, lying["bounds"])
+	var ratio: Vector3 = m["ratio"]
+	_check(ratio.is_equal_approx(Vector3.ONE) and n.scale.is_equal_approx(Vector3.ONE * 2.0),
+			"a rolled stand-in fills the tilted box (ratio %s, scale %s)" % [ratio, n.scale])
+	_check(absf((n.basis.orthonormalized() * Vector3.RIGHT).y) > 0.999, "its long side stands up (%s)" % (n.basis.orthonormalized() * Vector3.RIGHT))
+	_check(absf(float(m["bottom"])) < 0.001 and float(m["across"]) < 0.001, "seated on the tilted box's bottom and middle")
+	_check(int(n.get_meta(&"skin", -1)) == 3, "the original's skin travels on the node")
+	n.free()
+	n = w._place_prop({"stand_in": "t/block", "at": [0.0, 0.0, 0.0], "size": 1.0}, scene_for, cache, longest_of)
+	_check(not n.has_meta(&"skin"), "a record without a skin carries none")
+	n.free()
+	template.free()
+	_done()
+
+
+## A 2 x 1 x 0.5 m block, its bottom on its origin, long along its own x.
+func _block_template() -> Node3D:
+	var template := Node3D.new()
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(2.0, 1.0, 0.5)
+	mi.mesh = bm
+	mi.position = Vector3(0.0, 0.5, 0.0)
+	template.add_child(mi)
+	return template
