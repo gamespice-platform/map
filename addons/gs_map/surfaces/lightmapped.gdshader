@@ -24,10 +24,21 @@ uniform bool has_normal = false;
 uniform bool has_roughness = false;
 uniform bool has_ao = false;
 uniform vec3 floor_light : source_color = vec3(0.0);
+// How much of floor_light the darkest texel gets. 1 is a hard floor (max(baked, floor)): every shadow under it reads as one
+// flat level, which flattened 60-100% of most converted maps. Below 1 the lift fades out as the bake rises, so the author's
+// shadows keep their order and a bright bake is untouched; GSMapBspMesh.floor_lift sets it.
+uniform float floor_lift = 1.0;
 uniform float max_chroma_ratio = 0.0;
 uniform bool terrain = false;    // a ground-sized surface: triplanar weights from the faceted normal (displacement normals are smoothed, so a steep step would sample the top projection and smear), and a slow second sample breaks the tiling bands
 uniform float flat_shade = 0.0;    // a bake with no sun direction (horizontal sun, flat ambient) reads fullbright: darken down-facing and side faces by this much
 
+
+vec3 floored(vec3 baked) {
+	if (floor_lift >= 1.0) {
+		return max(baked, floor_light);
+	}
+	return baked + floor_light * max(floor_lift, 0.0) * exp(-baked / max(floor_light, vec3(0.001)));
+}
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -98,7 +109,7 @@ void fragment() {
 	if (max_chroma_ratio > 0.0) {
 		baked = limit_chroma(baked);
 	}
-	vec3 light = emissive > 0.0 ? vec3(emissive) : max(baked, floor_light);
+	vec3 light = emissive > 0.0 ? vec3(emissive) : floored(baked);
 	// A low sun bakes far above 1 (red 3.7 on the Atix street) and the filmic curve clips that to flat yellow: the overshoot
 	// rolls off toward 1.5 and bleaches toward grey, as film does. At or below 1 nothing changes, so ordinary bakes are untouched.
 	float peak = max(light.r, max(light.g, light.b));

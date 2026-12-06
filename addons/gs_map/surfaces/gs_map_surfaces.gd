@@ -263,7 +263,7 @@ func _decal_material(world: RefCounted, rec: Dictionary, dir: String, lit: bool)
 	var light := {}
 	if lit:
 		light = {"lightmap": world.lightmap_page(int(rec["lightmap_page"])), "exposure": world.lightmap_scale(),
-				"floor": world.light_floor(), "emissive": emissive_energy if rec.get("emissive", false) else 0.0}
+				"floor": world.light_floor(), "floor_lift": world.floor_lift, "emissive": emissive_energy if rec.get("emissive", false) else 0.0}
 	return _MESH_GLASS.decal_material(StringName(str(rec["decal"])), rec.get("colour", []), tex, light)
 
 
@@ -539,6 +539,7 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 	m.set_shader_parameter("exposure", world.lightmap_scale())
 	var fl: Color = world.light_floor()
 	m.set_shader_parameter("floor_light", Vector3(fl.r, fl.g, fl.b))
+	m.set_shader_parameter("floor_lift", world.floor_lift)
 	m.set_shader_parameter("max_chroma_ratio", world.lightmap_max_chroma_ratio)
 	m.set_shader_parameter("flat_shade", world.flat_shade())
 	m.set_shader_parameter("terrain", float(rec.get("area", 0.0)) > 5000.0)

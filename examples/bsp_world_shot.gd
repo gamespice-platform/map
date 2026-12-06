@@ -29,6 +29,8 @@ func _ready() -> void:
 		GSMapBspMesh.model_texture_max = 0    # compress the library models' textures, as a game that turns the cap on does
 	GSMapBspMesh.model_half_masks = not args.has("fullmodelmasks")
 	GSMapBspMesh.model_half_normals = not args.has("fullmodelnormals")
+	if args.has("floor_lift"):
+		GSMapBspMesh.set_floor_lift(float(args["floor_lift"]))    # 1 = the old hard light floor, for a before/after pair
 	var dir := str(args["world"]).get_base_dir()
 	var surfaces := GSMapLocalMaps.surfaces_for({"name": str(args["world"]).get_file()})    # an _orig pack shows its own textures
 	surfaces.use_lightmap = not args.has("nolight")

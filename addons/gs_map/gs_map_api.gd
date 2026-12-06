@@ -36,5 +36,6 @@ extends RefCounted
 # 47: GSMapObjectSpace: GSMapStaticMerge now also bakes object-space triplanar meshes, redrawn by a ShaderMaterial from per-vertex mesh-space CUSTOM0/CUSTOM1 so the texture stays put (rebaked_object_space).
 # 48: a hand-renamed json/bin pair opens: when the manifest names a bin that is not there, the .bin beside the .json by name is read (GSMapLocalMaps lists that one).
 # 49: converted-map footage fixes: surfaces marked hidden are not drawn (still collide); a licence pbr row's metres sets its texture repeat (GSMapSurfaces.set_metres, default 2 m); build_environment(max_probes, sun_shadows, sky_root) draws the manifest sky's panorama (empty sky_root keeps the procedural sky); lightmapped.gdshader highlight_knee (0.8, 0 = off) rolls off blown-out highlights.
-const LEVEL := 49
+# 50: GSMapBspMesh.floor_lift (FLOOR_LIFT 0.35, set_floor_lift): the light floor is a lift that fades as the bake rises, not a hard max, so baked shadows keep their shape (1 = the old hard floor); lightmapped.gdshader and the decal shader take floor_lift.
+const LEVEL := 50
 const OLDEST := 1

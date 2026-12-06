@@ -2,7 +2,7 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 282
+const CHECKS := 285
 const SECTIONS := 30
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
@@ -166,6 +166,11 @@ func _test_footage_fixes(world: GSMapBspMesh) -> void:
 	var shader := load("res://addons/gs_map/surfaces/lightmapped.gdshader") as Shader
 	var names := shader.get_shader_uniform_list().map(func(u: Dictionary) -> String: return str(u["name"]))
 	_check(names.has("highlight_knee"), "the lightmapped shader has a highlight knee")
+	_check(names.has("floor_lift") and shader.code.contains("exp(-baked"), "the lightmapped shader lifts shadows softly (floor_lift), not max(bake, floor)")
+	_check(GSMapBspMesh.floor_lift > 0.0 and GSMapBspMesh.floor_lift < 1.0, "the default floor lift keeps the author's shadows: %s" % GSMapBspMesh.floor_lift)
+	var lit_decal := GSMapBspMesh.decal_material(&"decal_patch", [], null,
+			{"lightmap": ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBH)), "floor": Color(0.3, 0.3, 0.3), "floor_lift": 0.25})
+	_check(is_equal_approx(float(lit_decal.get_shader_parameter("floor_lift")), 0.25), "a lit decal takes the floor lift")
 	_done()
 
 

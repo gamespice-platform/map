@@ -173,6 +173,22 @@ const DECAL_LOOKS := {
 ## face, so it never fights the face's depth far away. 0 draws it where it lies. Set before the world is built.
 static var decal_depth_bias: float = 0.002
 
+## The default [member floor_lift].
+const FLOOR_LIFT := 0.35
+
+## How much of [method GSMapBspMesh.light_floor] a lit surface's darkest texel gets (the world, decal and glass shaders). 1 is the old hard floor, max(bake, floor):
+## every shadow under the floor drew as one flat level, and on most converted maps the floor sat above the median texel (the
+## 2026-12-06 census: 60-100% of texels under it), so walls read evenly lit and bland. Below 1 the lift fades out as the bake rises
+## (bake + floor * lift * exp(-bake / floor)): the author's shadows keep their order, the darkest corner still gets lift x floor, a lit
+## wall is unchanged. 0 is the author's bake alone. Set it before the world's materials are built.
+static var floor_lift: float = FLOOR_LIFT
+
+
+## Sets [member floor_lift] for a caller that reaches this script by path.
+static func set_floor_lift(value: float) -> void:
+	floor_lift = maxf(value, 0.0)
+
+
 const DECAL_SHADER := """shader_type spatial;
 render_mode blend_mix, depth_draw_never, skip_vertex_transform%s;
 
@@ -186,6 +202,7 @@ uniform bool lit = false;
 uniform sampler2D lightmap : filter_linear, repeat_disable;
 uniform float exposure = 1.0;
 uniform vec3 floor_light : source_color = vec3(0.0);
+uniform float floor_lift = 1.0;    // as lightmapped.gdshader: 1 = hard floor, below 1 a lift that fades as the bake rises
 uniform float emissive = 0.0;
 
 void vertex() {
@@ -198,7 +215,9 @@ void fragment() {
 	vec4 t = texture(albedo_tex, UV) * colour;
 	ALPHA = t.a;
 	if (lit) {
-		vec3 light = emissive > 0.0 ? vec3(emissive) : max(texture(lightmap, UV2).rgb * exposure, floor_light);
+		vec3 baked = texture(lightmap, UV2).rgb * exposure;
+		vec3 light = emissive > 0.0 ? vec3(emissive) : (floor_lift >= 1.0 ? max(baked, floor_light)
+				: baked + floor_light * max(floor_lift, 0.0) * exp(-baked / max(floor_light, vec3(0.001))));
 		ALBEDO = t.rgb * (1.0 - smoothstep(0.15, 0.6, dot(light, vec3(0.3333))));
 		EMISSION = t.rgb * light;
 		SPECULAR = 0.0;
@@ -223,7 +242,7 @@ static func decal_shader(baked: bool) -> Shader:
 
 
 ## The shared alpha-blended material of a decal [param kind] (an unknown kind is a grey patch). [param texture] replaces the kind's drawn pattern (the map's own texture in an internal pack: drawn white, as authored);
-## [param own_colour] is the record's average of the original, used by kinds that take it; [param light] is the bake: {lightmap: Texture2D, exposure, floor: Color, emissive} (empty: lit by the scene).
+## [param own_colour] is the record's average of the original, used by kinds that take it; [param light] is the bake: {lightmap: Texture2D, exposure, floor: Color, floor_lift, emissive} (empty: lit by the scene).
 static func decal_material(kind: StringName, own_colour: Array = [], texture: Texture2D = null, light: Dictionary = {}) -> ShaderMaterial:
 	var look: Dictionary = DECAL_LOOKS.get(kind, DECAL_LOOKS[&"decal_patch"])
 	var c: Color = look["colour"]
@@ -232,9 +251,9 @@ static func decal_material(kind: StringName, own_colour: Array = [], texture: Te
 	elif look.get("own", false) and own_colour.size() >= 3:
 		c = Color(float(own_colour[0]), float(own_colour[1]), float(own_colour[2]), c.a)
 	var lm: Texture2D = light.get("lightmap")
-	var key := "%s|%s|%d|%d|%s|%s|%s|%s" % [kind, c.to_html(), texture.get_instance_id() if texture != null else 0,
+	var key := "%s|%s|%d|%d|%s|%s|%s|%s|%s" % [kind, c.to_html(), texture.get_instance_id() if texture != null else 0,
 			lm.get_instance_id() if lm != null else 0, light.get("exposure", 1.0), light.get("floor", Color.BLACK),
-			light.get("emissive", 0.0), decal_depth_bias]
+			light.get("emissive", 0.0), decal_depth_bias, light.get("floor_lift", 1.0)]
 	if _decal_cache.has(key):
 		return _decal_cache[key]
 	var m := ShaderMaterial.new()
@@ -249,6 +268,7 @@ static func decal_material(kind: StringName, own_colour: Array = [], texture: Te
 		m.set_shader_parameter("lightmap", lm)
 		m.set_shader_parameter("exposure", float(light.get("exposure", 1.0)))
 		m.set_shader_parameter("floor_light", Vector3(fl.r, fl.g, fl.b))
+		m.set_shader_parameter("floor_lift", float(light.get("floor_lift", 1.0)))
 		m.set_shader_parameter("emissive", float(light.get("emissive", 0.0)))
 	_decal_cache[key] = m
 	return m
