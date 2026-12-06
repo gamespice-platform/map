@@ -189,6 +189,32 @@ static func set_floor_lift(value: float) -> void:
 	floor_lift = maxf(value, 0.0)
 
 
+## The default [member visibility_floor].
+const MIN_FLOOR := 0.3
+
+## Mean luminance a lit surface (and an actor's ambient, [GSMapLitWorld]) never falls below, tinted by the author's ambient, so a map the author lit darkly stays playable. 0 turns the floor off; a game wires its cvar to this before the world's materials are built.
+static var visibility_floor: float = MIN_FLOOR
+
+
+## Sets [member visibility_floor] for a caller that reaches this script by path.
+static func set_visibility_floor(value: float) -> void:
+	visibility_floor = maxf(value, 0.0)
+
+
+## The default [member light_floor_max]: the median sun ambient of the converted worlds.
+const MAX_FLOOR := 0.5
+
+## Mean luminance [method GSMapBspMesh.light_floor] never rises over, keeping its tint. An author's ambient is the sky's light on open ground,
+## and as a floor it lit every corner: a white ambient of 380 (cp-gallery-b1, dust-factory) gave a floor of 1.0, the whole map
+## fullbright. 0 = no ceiling. Set before the world's materials are built.
+static var light_floor_max: float = MAX_FLOOR
+
+
+## Sets [member light_floor_max] for a caller that reaches this script by path.
+static func set_light_floor_max(value: float) -> void:
+	light_floor_max = maxf(value, 0.0)
+
+
 const DECAL_SHADER := """shader_type spatial;
 render_mode blend_mix, depth_draw_never, skip_vertex_transform%s;
 

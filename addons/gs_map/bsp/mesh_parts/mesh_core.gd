@@ -369,7 +369,7 @@ func flat_shade() -> float:
 	return 0.0
 
 
-## The light no lit surface falls below: the mean sky-facing ambient cube of the map (lump 56), or the sun entity's ambient, never under [member visibility_floor] so an outdoor frame is never black.
+## The light no lit surface falls below: the mean sky-facing ambient cube of the map (lump 56), or the sun entity's ambient, never under [member visibility_floor] so an outdoor frame is never black, never over [member light_floor_max].
 func light_floor() -> Color:
 	var c := Vector3.ZERO
 	var rec: Variant = (manifest.get("lightmap", {}) as Dictionary).get("ambient")
@@ -395,6 +395,9 @@ func light_floor() -> Color:
 	var lum := (c.x + c.y + c.z) / 3.0
 	if visibility_floor > 0.0 and lum < visibility_floor:
 		c = c * (visibility_floor / lum) if lum > 0.0 else Vector3.ONE * visibility_floor
+	lum = (c.x + c.y + c.z) / 3.0
+	if light_floor_max > 0.0 and lum > light_floor_max:
+		c *= light_floor_max / lum
 	return _limit_tint(c)
 
 
@@ -420,16 +423,6 @@ static func set_lightmap_max_chroma_ratio(value: float) -> void:
 	lightmap_max_chroma_ratio = maxf(value, 0.0)
 
 
-## The default [member visibility_floor].
-const MIN_FLOOR := 0.3
-
-## Mean luminance a lit surface (and an actor's ambient, [GSMapLitWorld]) never falls below, tinted by the author's ambient, so a map the author lit darkly stays playable. 0 turns the floor off; a game wires its cvar to this before the world's materials are built.
-static var visibility_floor: float = MIN_FLOOR
-
-
-## Sets [member visibility_floor] for a caller that reaches this script by path.
-static func set_visibility_floor(value: float) -> void:
-	visibility_floor = maxf(value, 0.0)
 ## The sun's least energy over a baked world: the bake of a weak outdoor sun is near black and this is what shows the outdoors.
 const SUN_MIN_LIT := 1.0
 

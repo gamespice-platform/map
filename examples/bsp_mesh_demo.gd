@@ -2,7 +2,7 @@ extends "bsp_mesh_parts/tests_deferred.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 293
+const CHECKS := 295
 const SECTIONS := 31
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
@@ -172,6 +172,15 @@ func _test_footage_fixes(world: GSMapBspMesh) -> void:
 	var lit_decal := GSMapBspMesh.decal_material(&"decal_patch", [], null,
 			{"lightmap": ImageTexture.create_from_image(Image.create(1, 1, false, Image.FORMAT_RGBH)), "floor": Color(0.3, 0.3, 0.3), "floor_lift": 0.25})
 	_check(is_equal_approx(float(lit_decal.get_shader_parameter("floor_lift")), 0.25), "a lit decal takes the floor lift")
+	# a white ambient of brightness 380 (cp-gallery-b1, dust-factory) made the whole map fullbright
+	var bright := GSMapBspMesh.new()
+	bright.manifest = {"environment": {"sun": {"ambient": [1.0, 1.0, 1.0, 380.0]}}}
+	var fl := bright.light_floor()
+	_check(absf((fl.r + fl.g + fl.b) / 3.0 - GSMapBspMesh.MAX_FLOOR) < 0.001, "a bright ambient's floor is capped at MAX_FLOOR: %s" % fl)
+	GSMapBspMesh.set_light_floor_max(0.0)
+	fl = bright.light_floor()
+	_check(fl.r > 0.99, "light_floor_max 0 keeps the author's floor: %s" % fl)
+	GSMapBspMesh.set_light_floor_max(GSMapBspMesh.MAX_FLOOR)
 	_done()
 
 
