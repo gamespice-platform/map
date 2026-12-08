@@ -1,11 +1,6 @@
 # Gameplay fidelity audit
 
-Every BSP the converter can be asked for, read by `gs-map-convert/tools/fidelity_audit.py` (converter 3089e8a):
-each entity class is classed implemented / approximated / ignored / unknown, and every way a map's gameplay
-(teleports, triggers, doors, buttons, logic, filters, push, hurt, water, spawns, checkpoints, timers) can be lost
-is a finding. Severity: **lost** (the converter drops it; a bug), **unsupported** (listed, fails loudly in the
-report, needs a runtime component), **source** (the original map does the same nothing), **handled** (counted
-so a regression shows).
+Every BSP the converter can be asked for, read by `gs-map-convert/tools/fidelity_audit.py` (converter 3089e8a): each entity class is classed implemented / approximated / ignored / unknown, and every way a map's gameplay (teleports, triggers, doors, buttons, logic, filters, push, hurt, water, spawns, checkpoints, timers) can be lost is a finding. Severity: **lost** (the converter drops it; a bug), **unsupported** (listed, fails loudly in the report, needs a runtime component), **source** (the original map does the same nothing), **handled** (counted so a regression shows).
 
 Regenerate:
 
@@ -13,10 +8,7 @@ Regenerate:
 hv <gs-map-convert wt> local python3 -P tools/fidelity_audit.py OUT.json <dir> --jobs 3 --md OUT.md
 ```
 
-Shipped maps carry the same findings as `lists.gameplay_lost` in their `*.coverage.json`, ratcheted by
-`tools/coverage_gameplay.py --check` (a new loss fails CI). Playlot's converted worlds are also checked by
-`playlot-maps/tools/check_worlds.py` in CI: every map has its world pack, a ground-supported spawn inside the
-world bounds, and no more than 1% of its BSP hulls absent.
+Shipped maps carry the same findings as `lists.gameplay_lost` in their `*.coverage.json`, ratcheted by `tools/coverage_gameplay.py --check` (a new loss fails CI). Playlot's converted worlds are also checked by `playlot-maps/tools/check_worlds.py` in CI: every map has its world pack, a ground-supported spawn inside the world bounds, and no more than 1% of its BSP hulls absent.
 
 ## mapsrc (1033 maps)
 
@@ -130,8 +122,7 @@ Gameplay classes not implemented, by maps using them:
 | decals_overlays | 467 | 34001 |
 | nav_ai | 458 | 105065 |
 
-Maps carrying: 
-Maps packing sounds: 0; packing sound scripts or soundscapes: 0
+Maps carrying:  Maps packing sounds: 0; packing sound scripts or soundscapes: 0
 
 ### Per map
 
@@ -1241,8 +1232,7 @@ Gameplay classes not implemented, by maps using them:
 | decals_overlays | 77 | 5768 |
 | nav_ai | 51 | 2486 |
 
-Maps carrying: 
-Maps packing sounds: 0; packing sound scripts or soundscapes: 0
+Maps carrying:  Maps packing sounds: 0; packing sound scripts or soundscapes: 0
 
 ### Per map
 
