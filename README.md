@@ -231,3 +231,15 @@ The whole collection is at [zeesgames.com](https://zeesgames.com).
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
+
+## Status: work in progress
+
+GameSpice is large and still a big work in progress, in active development. A lot of it works, but it is not ready for general use yet. APIs, addon versions and layouts can change, so expect rough edges and breaking changes. No dates are promised.
+
+It is also a very large codebase: 94 public repositories in this organisation, many addons and many games built on them, and about 39,000 lines of code in this repo. That size is a big part of why things take time to finish and polish.
+
+- Works today: Maps as content, not as builds. One Godot game can carry a hundred maps and switch between them under live players.
+- Tested: headless suites `map_selftest.tscn`, `bsp_world_shot.tscn`.
+- In use: games in Zee's Games run it on live servers.
+- Not ready: the API is still moving; the latest tag is `v0.1.116` and any tag can still bring breaking changes.
+- Problems and plans: [issue tracker](https://github.com/gamespice-platform/map/issues).
