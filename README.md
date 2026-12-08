@@ -8,11 +8,29 @@ Maps as content, not as builds. One Godot game can carry a hundred maps and swit
 
 The obvious way to ship a hundred maps is a hundred Godot projects: a hundred export pipelines, a hundred copies of every addon, and a player who downloads a whole game to try one map. Here a map is an id, a version, a scene path and optionally a content pack. The server switches between them, the client fetches the one it needs, and a leaderboard can span all of them.
 
-## Install
+## Install / Getting started
 
 Copy `addons/gs_map/` and [GameSpice Core](https://github.com/gamespice-platform/core)'s `addons/gs_core/` into your project and enable gs-map under **Project > Project Settings > Plugins**.
 
+```bash
+git clone https://github.com/gamespice-platform/map
+cp -r map/addons/gs_map your-project/addons/   # then enable the plugin (copy gs_core too)
+```
+
 [GameSpice Cloud](https://github.com/gamespice-platform/cloud) (to fetch delivered maps) and [GameSpice Timer](https://github.com/gamespice-platform/timer) (zones) are optional and found at run time.
+
+## What it does
+
+| Feature | State |
+| --- | --- |
+| Map catalogue and changing map in one process (`GSMapSession`) | Works |
+| Change the map for every connected peer (`GSMapSyncHost`, `GSMapSyncClient`) | Works |
+| Rotation with cooldown, voting, time limit and rock-the-vote | Works |
+| Read a converted map and build the playable world (`GSMapBspMesh`, `GSMapWorld`) | Works |
+| Doors, buttons, lifts, triggers and output links (`GSMapIO`) | Works |
+| Visibility culling and occluders | Works |
+| Per-map settings files (`GSMapConfig`) | Works |
+| Navigation data for doors and teleports (`GSMapNavLinks`) | Works |
 
 ## Quick start
 
