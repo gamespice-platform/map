@@ -1,0 +1,8 @@
+# texture-memory
+# Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
+# Reason: the five 2048x1024 sky panoramas stay lossless; block compression bands the smooth sky gradients, and only one is loaded per map (6 MiB).
+addons/gs_map/sky/clear.jpg	6144
+addons/gs_map/sky/cloudy.jpg	6144
+addons/gs_map/sky/dusk.jpg	6144
+addons/gs_map/sky/overcast.jpg	6144
+addons/gs_map/sky/twilight.jpg	6144
