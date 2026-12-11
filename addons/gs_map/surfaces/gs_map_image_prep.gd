@@ -36,10 +36,34 @@ static func shrink_image(img: Image, path: String, max_size: int, half_masks: bo
 	return true
 
 
+## Whether this build can VRAM-compress at all, found once by compressing a 4x4 image and checking it came back compressed (a build without the image-compress module logs the engine error once and leaves the image raw). A platform list would miss exports: the web template and the Windows export both lack it. Warns once when it is missing. Settable so a test can stand in for such a build; [method reset_compressor_probe] forgets the answer.
+static var _compressor_state := -1    # -1 unprobed, 0 missing, 1 works
+static var probe_count := 0
+
+
+static func compressor_works() -> bool:
+	if _compressor_state < 0:
+		probe_count += 1
+		var img := Image.create(4, 4, false, Image.FORMAT_RGB8)
+		var mode := Image.COMPRESS_S3TC if OS.has_feature("s3tc") else (Image.COMPRESS_ETC2 if OS.has_feature("etc2") else -1)
+		if mode >= 0:
+			img.compress_from_channels(mode as Image.CompressMode, Image.USED_CHANNELS_RGB)
+		_compressor_state = 1 if img.is_compressed() else 0
+		if _compressor_state == 0 and mode >= 0:
+			push_warning("GSMapImagePrep: this build has no texture compressor; textures stay uncompressed (more video memory)")
+	return _compressor_state == 1
+
+
+## Forces the answer of [method compressor_works] (true or false), or forgets it (null) so the next call probes again. For tests.
+static func set_compressor_for_test(works: Variant) -> void:
+	_compressor_state = -1 if works == null else (1 if works else 0)
+	probe_count = 0
+
+
 ## VRAM-compresses a [method shrink_image]d image for the build's format ([param mode_override] picks one); call it from the main thread, never from a pool task.
 static func compress_image(img: Image, mode_override: int = -1) -> void:
-	if OS.has_feature("web"):
-		return    # the web template ships no BC/ETC compressor (_image_compress_bc_func is null): every call only logs an error, so keep the raw mipmapped image
+	if not compressor_works():
+		return    # no BC/ETC compressor in this build (web template, Windows export without the image-compress module): every call only logs "_image_compress_bc_func is null", so keep the raw mipmapped image
 	var mode := mode_override if mode_override >= 0 else (Image.COMPRESS_S3TC if OS.has_feature("s3tc") else (Image.COMPRESS_ETC2 if OS.has_feature("etc2") else -1))
 	if mode < 0 or (mode_override < 0 and OS.get_environment("NOCOMP") != "") or img.is_compressed() or img.get_width() < 4 or img.get_height() < 4:
 		return
