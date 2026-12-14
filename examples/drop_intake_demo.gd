@@ -29,10 +29,11 @@ func _run() -> void:
 	_test_limits()
 	_test_docs()
 	_test_doc_cache()
+	_test_import()
 	GSMapLocalMaps.zip_cache = cache_was
 	GSMapLocalMaps.zip_max_files = GSMapLocalMaps.ZIP_MAX_FILES
 	_wipe(BASE)
-	_finish(18 + 4 + 16 + 6 + 14 + 11, 6)
+	_finish(18 + 4 + 16 + 6 + 14 + 11 + 8, 7)
 
 
 func _make_fixtures() -> void:
@@ -357,3 +358,27 @@ func _wipe(dir: String) -> void:
 	for n in d.get_files():
 		DirAccess.remove_absolute(dir.path_join(n))
 	DirAccess.remove_absolute(dir)
+
+
+func _test_import() -> void:
+	_section("GSMapImport: one intake, one status line, one menu row")
+	var importer := GSMapImport.install(self, false)
+	_check(importer != null and importer.intake is GSMapDropIntake and importer.get_parent() == self, "install builds the node with its intake")
+	var told: Array[String] = []
+	importer.said.connect(func(text: String) -> void: told.append(text))
+	var lines := GSMapImport.lines({"added": [{"id": "fixture", "title": "Fixture"}], "errors": []})
+	_check(lines.size() == 1 and lines[0].begins_with("Added"), "lines: an added map is said: %s" % str(lines))
+	lines = GSMapImport.lines({"added": [], "errors": ["bad.zip: no map"]})
+	_check(lines.size() >= 1 and lines[0].begins_with("Not imported"), "lines: a refusal is said: %s" % str(lines))
+	lines = GSMapImport.lines({"added": [], "errors": []})
+	_check(lines.size() == 1 and lines[0] == "Nothing to import.", "lines: nothing to import")
+	importer.say("hello")
+	_check(told == ["hello"] and importer.last_said == "hello", "say emits said and keeps last_said")
+	var results: Array = []
+	importer.imported.connect(func(r: Dictionary) -> void: results.append(r))
+	importer.import_paths([OUTSIDE.path_join("notes.txt")], "test")
+	_check(results.size() == 1 and (results[0] as Dictionary).get("errors", []).size() >= 1, "an unclaimed file is refused through imported")
+	_check(not importer.pick(), "headless: pick says where to drop instead of opening a dialog")
+	_check(not GSMapImport.add_menu_row(null, importer) and not GSMapImport.add_menu_row(self, importer), "add_menu_row is false for a non-menu")
+	importer.queue_free()
+	_done()

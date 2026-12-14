@@ -38,5 +38,6 @@ extends RefCounted
 # 49: converted-map footage fixes: surfaces marked hidden are not drawn (still collide); a licence pbr row's metres sets its texture repeat (GSMapSurfaces.set_metres, default 2 m); build_environment(max_probes, sun_shadows, sky_root) draws the manifest sky's panorama (empty sky_root keeps the procedural sky); lightmapped.gdshader highlight_knee (0.8, 0 = off) rolls off blown-out highlights.
 # 50: GSMapBspMesh.floor_lift (FLOOR_LIFT 0.35, set_floor_lift): the light floor is a lift that fades as the bake rises, not a hard max, so baked shadows keep their shape (1 = the old hard floor); lightmapped.gdshader and the decal shader take floor_lift.
 # 51: GSMapBspMesh.light_floor_max (MAX_FLOOR 0.5, set_light_floor_max): the light floor's luminance is capped, so a map whose sun ambient is white at brightness 380 is no longer fullbright; 0 = no ceiling.
-const LEVEL := 51
+# 52: GSMapImport (install(parent): a GSMapDropIntake plus a status line; pick(): the native file/folder picker; add_menu_row(menu, importer): an "Import a map" row on a GSMenu page): one shared way for a game to take a map from this computer.
+const LEVEL := 52
 const OLDEST := 1
