@@ -141,6 +141,28 @@ func _test_catalogue_tolerates_a_bad_entry() -> void:
 	_done()
 
 
+func _test_suggested() -> void:
+	_section("suggested maps")
+	var picked := GSMapSuggested.mark(_map(&"suggested_one"))
+	var own := _map(&"local_one")
+	_check(GSMapSuggested.is_suggested(picked) and not GSMapSuggested.is_suggested(own), "mark sets the suggestion flag only on that map")
+	_check(GSMapSuggested.is_listed(picked, true) and GSMapSuggested.is_listed(own, true), "shown: both are listed")
+	_check(not GSMapSuggested.is_listed(picked, false) and GSMapSuggested.is_listed(own, false), "hidden: only the unmarked map is listed")
+	_check(GSMapSuggested.filter([picked, own], false).size() == 1 and GSMapSuggested.filter([picked, own], true).size() == 2, "filter follows the switch")
+	_check(GSMapSuggested.shown(null), "no store: shown by default")
+	var store := _FakeStore.new()
+	store.on = false
+	_check(not GSMapSuggested.shown(store), "the store's suggested_maps_shown false hides them")
+	_done()
+
+
+class _FakeStore:
+	extends RefCounted
+	var on := true
+	func get_bool(key: StringName, fallback: bool = false) -> bool:
+		return on if key == GSMapSuggested.KEY else fallback
+
+
 func _test_search() -> void:
 	_section("searching")
 

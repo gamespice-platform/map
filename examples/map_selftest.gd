@@ -3,12 +3,12 @@ extends "map_selftest_parts/tests_rotation.gd"
 ## Proves the catalogue, the rotation, the vote and the map change do what a server depends on. The most
 ## important test here is [method _test_change_survives_a_failure].
 
-const CHECKS := 503
+const CHECKS := 509
 
 ## Sections entered against sections that ran to their last line, and against this. A runtime error inside a
 ## section aborts that function and nothing says so; a section that bailed out early after a failed guard is
 ## counted as not finished on purpose. The CHECKS total is the other half — see docs/testing.md.
-const SECTIONS := 50
+const SECTIONS := 51
 
 
 func _ready() -> void:
@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_catalogue_round_trip()
 	_test_catalogue_tolerates_a_bad_entry()
 	_test_search()
+	_test_suggested()
 	_test_rotation_sequential()
 	_test_rotation_cooldown()
 	_test_rotation_determinism()
