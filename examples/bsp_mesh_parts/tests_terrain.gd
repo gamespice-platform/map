@@ -55,6 +55,9 @@ func _test_terrain() -> void:
 	broken["bytes"] = 1
 	_check(GSMapTerrain.from_dict(broken).code() == GSError.CODE_PARSE, "a wrong size is refused as a parse error")
 	_check_terrain_mesh(GSMapTerrain.from_dict(fx["terrain"]).value)
+	var shader_src := FileAccess.get_file_as_string("res://addons/gs_map/surfaces/lightmapped.gdshader")
+	_check(shader_src.contains("albedo2_tex, wpos.zy / (metres * 4.7)"),
+			"a terrain's second (blend) layer breaks its tiling like the base layer (nature-survival's rock wall repeated)")
 	_done()
 
 

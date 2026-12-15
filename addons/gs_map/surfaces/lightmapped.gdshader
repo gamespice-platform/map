@@ -103,6 +103,12 @@ void fragment() {
 		vec3 s2 = (texture(albedo2_tex, wpos.zy / metres).rgb * w.x
 				+ texture(albedo2_tex, wpos.xz / metres).rgb * w.y
 				+ texture(albedo2_tex, wpos.xy / metres).rgb * w.z) * tint;
+		if (terrain) {
+			vec3 s3 = (texture(albedo2_tex, wpos.zy / (metres * 4.7)).rgb * w.x
+					+ texture(albedo2_tex, wpos.xz / (metres * 4.7)).rgb * w.y
+					+ texture(albedo2_tex, wpos.xy / (metres * 4.7)).rgb * w.z) * tint;
+			s2 = mix(s2, s3 * (dot(s2, vec3(0.3333)) / max(dot(s3, vec3(0.3333)), 0.02)), 0.5);
+		}
 		s = mix(s, s2, smoothstep(0.25, 0.75, blend_w));
 	}
 	vec3 baked = texture(lightmap, UV2).rgb * exposure;
