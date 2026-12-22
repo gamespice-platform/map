@@ -260,6 +260,20 @@ func build_shape(with_skirt: bool = false) -> ConcavePolygonShape3D:
 	return shape
 
 
+## The node a body collides with the ground by: [param ground] ([method faces]) in a shape named "Terrain", with
+## [param kind] as its `surface`. The node takes the shape while it is still empty: Godot's own physics
+## indexes the triangles once when they are set and again when a filled shape is given to a node, which on a
+## 2.7 million triangle island is five more seconds of frozen game.
+static func collider(ground: PackedVector3Array, kind: String) -> CollisionShape3D:
+	var node := CollisionShape3D.new()
+	node.name = "Terrain"
+	node.set_meta(&"surface", kind)
+	var shape := ConcavePolygonShape3D.new()
+	node.shape = shape
+	shape.set_faces(ground)
+	return node
+
+
 ## A drawable mesh of [method faces] with smooth normals and UVs in metres (x, z), then the skirt (both sides, UVs along the edge and down).
 ## Built from packed arrays straight into [method ArrayMesh.add_surface_from_arrays], with no [SurfaceTool]: that holds about a hundred bytes per vertex and its smoothing tables on top, which a five-million-vertex island (the web build's 2 GB wasm heap) cannot afford.
 ## The normals are the ones [method SurfaceTool.generate_normals] gave (a vertex shared by triangles takes their sum; the skirt's two sides cancel, so its lower edge has none and its upper edge takes the ground's), summed per grid sample rather than hashed.

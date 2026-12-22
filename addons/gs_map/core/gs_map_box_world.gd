@@ -340,11 +340,7 @@ func _build_terrain() -> void:
 		GSLog.warn(log_channel, "a map's terrain would not read; it has no ground there", {"map": String(id()), "error": str(res)})
 		return
 	terrain = res.value
-	var shape := CollisionShape3D.new()
-	shape.name = "Terrain"
-	shape.shape = terrain.build_shape()
-	shape.set_meta(&"surface", terrain.mat)
-	_solid.add_child(shape)
+	_solid.add_child(GSMapTerrain.collider(terrain.faces(), terrain.mat))
 	var box := terrain.bounds()
 	_bounds = box if _bounds == AABB() else _bounds.merge(box)
 	if not draw_world:

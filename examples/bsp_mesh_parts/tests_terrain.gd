@@ -45,6 +45,10 @@ func _test_terrain() -> void:
 	_check(is_equal_approx(lowest, t.skirt_y), "the wall reaches the skirt level, under the lowest ground")
 	_check(t.build_shape().get_faces().size() == faces.size() and t.build_shape(true).get_faces().size() == faces.size() + wall.size(),
 			"collision is the field alone unless the skirt is asked for")
+	var node := GSMapTerrain.collider(faces, t.mat)
+	_check(node.name == &"Terrain" and node.get_meta(&"surface") == t.mat and (node.shape as ConcavePolygonShape3D).get_faces() == faces,
+			"the ground's collision node holds every triangle and names its surface")
+	node.free()
 	var plain: Dictionary = fx["terrain"].duplicate()
 	plain.erase("skirt")
 	_check(GSMapTerrain.from_dict(plain).value.skirt_faces().is_empty(), "a field written without a skirt draws none")
