@@ -375,10 +375,34 @@ func _test_sync_template_trust() -> void:
 
 	_test_template_refusals(client, refused, templated)
 
+	_test_legacy_root(client, refused, templated)
+
 	client.queue_free()
 	session.queue_free()
 	await get_tree().process_frame
 	_done()
+
+
+## A pack published before the rename mounts under res://dot_cloud/; refusing it dropped every client
+## from the map, because a client that refuses never reports ready.
+func _test_legacy_root(client: GSMapSyncClient, refused: Array[String], templated: Callable) -> void:
+	var before := refused.size()
+	var old: GSMapDef = templated.call("t_legacy")
+	old.meta["manifest"] = "res://dot_cloud/data_pack/1.0.0/t_legacy.json"
+	client.handle(GSMapMessage.announce(old))
+	_check(refused.size() == before and client.announced != null and client.announced.id == &"t_legacy",
+		"a pack mounted under the pre-rename root is accepted", str(refused))
+
+	var mixed: GSMapDef = templated.call("t_mixed")
+	mixed.meta["manifest"] = "res://dot_cloud/data_pack/1.0.0/t_mixed.json"
+	mixed.meta["extra"] = "res://gs_cloud/data_pack/1.0.0/x.bin"
+	client.handle(GSMapMessage.announce(mixed))
+	_check(refused.size() == before + 1, "but one announce may not mix the two roots", str(refused))
+
+	var other: GSMapDef = templated.call("t_legacy_other")
+	other.meta["manifest"] = "res://dot_cloud/other_pack/1.0.0/x.json"
+	client.handle(GSMapMessage.announce(other))
+	_check(refused.size() == before + 2, "nor reach another pack under the old root", str(refused))
 
 
 func _test_template_refusals(client: GSMapSyncClient, refused: Array[String], templated: Callable) -> void:

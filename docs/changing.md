@@ -66,7 +66,7 @@ A rotation running through `GSGameManager.change_game` would put every player th
 
 ## The host may say *which* map, never *what* the map is
 
-`GSMapSyncClient` takes the map from **its own catalogue** when it has the id. The announced definition is only used for a map it does not have, and then it must be *delivered*: it has to name a `content_id`, and its scene and zone paths have to resolve inside `res://gs_cloud/<id>/<version>/` after `simplify_path()`.
+`GSMapSyncClient` takes the map from **its own catalogue** when it has the id. The announced definition is only used for a map it does not have, and then it must be *delivered*: it has to name a `content_id`, and its scene and zone paths have to resolve inside `res://gs_cloud/<id>/<version>/` after `simplify_path()`. A pack published before the dot_ to gs_ rename mounts under `res://dot_cloud/` instead (the root is in its signed manifest), so that root is accepted too, one root for the whole announce.
 
 This is the rule `GSClientLink._resolve_scene` enforces, for the same reason, and the `simplify_path` is there because `"res://a/b/../../evil"` does `begins_with("res://a/b/")`. Without the delivered requirement a host could name any scene in the client's own build; with it, the worst it can do is make the client download its content, which is what connecting to it already meant. `accept_unknown_maps = false` is for a client that ships every map it will ever play.
 

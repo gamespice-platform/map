@@ -12,6 +12,8 @@ const CHANNEL := "map.sync.client"
 ## cloud rather than read from it: this addon must compile in a project that does not have GameSpice Cloud, and a
 ## constant that disagreed with GameSpice Cloud would fail closed — a refused map, not a loaded wrong one.
 const MOUNT_ROOT := "res://gs_cloud/"
+## Where a pack published before the dot_ to gs_ rename still mounts: the root is baked into its signed manifest.
+const LEGACY_MOUNT_ROOT := "res://dot_cloud/"
 
 ## The registry name GameSpice Cloud publishes its client under.
 const CLOUD_SERVICE := &"gs_cloud_client"
@@ -342,8 +344,9 @@ func _accept_delivered(dict: Dictionary, id: StringName) -> GSResult:
 				% String(id)
 		)
 
+	# One root for the whole announce, so a map cannot mix the two.
 	var prefix := "%s%s/%s/" % [
-		MOUNT_ROOT, String(map.content_id), map.effective_content_version()
+		_root_of(map), String(map.content_id), map.effective_content_version()
 	]
 
 	# The id and version are the host's, and a version of ".." names a prefix that simplifies to
@@ -385,6 +388,19 @@ func _accept_delivered(dict: Dictionary, id: StringName) -> GSResult:
 		session.catalogue.add(map)
 
 	return GSResult.success(map)
+
+
+## [constant LEGACY_MOUNT_ROOT] when the map's first delivered path is under it, else [constant MOUNT_ROOT].
+func _root_of(map: GSMapDef) -> String:
+	var paths := PackedStringArray([map.scene_path, map.zones_path])
+	for key in template_path_keys:
+		paths.append(str(map.meta.get(key, "")))
+	for path in paths:
+		if path.begins_with(LEGACY_MOUNT_ROOT):
+			return LEGACY_MOUNT_ROOT
+		if path.begins_with(MOUNT_ROOT):
+			break
+	return MOUNT_ROOT
 
 
 ## Whether [param path] is one of [member trusted_template_scenes], exactly.
