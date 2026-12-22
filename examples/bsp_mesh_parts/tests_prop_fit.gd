@@ -55,8 +55,41 @@ func _test_prop_fit() -> void:
 			"a block record is not fitted")
 	_check(GSMapPropFit.source_box({"bounds": {"box": [1, 0, 1], "at": [0, 0, 0]}}).is_empty(), "nor is a flat box")
 
+	# The record's stretch lets a short side grow, no further than that many times the least scaled one.
+	var wide := {"stand_in": "t/block", "at": [0.0, 0.0, 0.0], "yaw": 0.0, "stretch": 1.5,
+			"collide": {"box": [2.0, 2.0, 0.5], "at": [0.0, 1.0, 0.0], "yaw": 0.0}}
+	n = w._place_prop(wide, scene_for, cache, longest_of)
+	ratio = GSMapPropFit.misfit(n, wide["collide"])["ratio"]
+	_check(ratio.is_equal_approx(Vector3(1.0, 0.75, 1.0)), "a short side is stretched up to the limit (%s)" % ratio)
+	wide["stretch"] = 3.0
+	n.free()
+	n = w._place_prop(wide, scene_for, cache, longest_of)
+	ratio = GSMapPropFit.misfit(n, wide["collide"])["ratio"]
+	_check(ratio.is_equal_approx(Vector3.ONE), "and fills the original's sides within it (%s)" % ratio)
+	n.free()
+
+	_test_prop_stand_up(w)
 	template.free()
 	_done()
+
+func _test_prop_stand_up(w: GSMapBspMesh) -> void:
+	# A flat pipe for an upright original is stood up.
+	var rod := Node3D.new()
+	var rod_part := MeshInstance3D.new()
+	var rod_mesh := BoxMesh.new()
+	rod_mesh.size = Vector3(4.0, 0.5, 0.5)
+	rod_part.mesh = rod_mesh
+	rod.add_child(rod_part)
+	var rod_for := func(_id: String) -> Node3D: return rod
+	var upright := {"stand_in": "t/rod", "at": [0.0, 0.0, 0.0], "yaw": 20.0,
+			"collide": {"box": [0.25, 2.0, 0.25], "at": [1.0, 1.0, 1.0], "yaw": 20.0}}
+	var n: Node3D = w._place_prop(upright, rod_for, {}, {})
+	var m := GSMapPropFit.misfit(n, upright["collide"])
+	var ratio: Vector3 = m["ratio"]
+	_check(ratio.is_equal_approx(Vector3.ONE) and absf(float(m["bottom"])) < 0.001 and float(m["across"]) < 0.001,
+			"a long stand-in is stood up to the original's axis (%s)" % ratio)
+	n.free()
+	rod.free()
 
 
 func _test_prop_tilt() -> void:

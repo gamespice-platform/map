@@ -169,7 +169,7 @@ func _prop_one(build: Dictionary, rec: Dictionary) -> void:
 	if n == null:
 		return
 	if prop_view_per_metre > 0.0:
-		var end := maxf(prop_view_min, float(build["longest_of"][str(rec.get("stand_in", ""))]) * n.scale.x * prop_view_per_metre)
+		var end := maxf(prop_view_min, float(build["longest_of"][str(rec.get("stand_in", ""))]) * n.scale[n.scale.max_axis_index()] * prop_view_per_metre)
 		for g in n.find_children("*", "GeometryInstance3D", true, false):
 			(g as GeometryInstance3D).visibility_range_end = end
 			(g as GeometryInstance3D).visibility_range_end_margin = end * 0.1
@@ -326,7 +326,7 @@ func _place_prop(rec: Dictionary, scene_for: Callable, cache: Dictionary, longes
 		var box_key := id + "|box"
 		if not longest_of.has(box_key):
 			longest_of[box_key] = _local_aabb(n)
-		GSMapPropFit.fit(n, src, longest_of[box_key])
+		GSMapPropFit.fit(n, src, longest_of[box_key], float(rec.get("stretch", 1.0)))
 	elif size > 0.0 and longest > 0.001:
 		# A small thing (a can, a phone) on a furniture-sized stand-in: fit its longest side to `size`.
 		n.scale *= size / longest

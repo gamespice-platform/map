@@ -40,5 +40,6 @@ extends RefCounted
 # 51: GSMapBspMesh.light_floor_max (MAX_FLOOR 0.5, set_light_floor_max): the light floor's luminance is capped, so a map whose sun ambient is white at brightness 380 is no longer fullbright; 0 = no ceiling.
 # 52: GSMapImport (install(parent): a GSMapDropIntake plus a status line; pick(): the native file/folder picker; add_menu_row(menu, importer): an "Import a map" row on a GSMenu page): one shared way for a game to take a map from this computer.
 # 53: GSMapSuggested (KEY suggested_maps_shown, mark/is_suggested/is_listed/shown/filter): a game's curated suggested maps and the player's switch for them in the map chooser.
-const LEVEL := 53
+# 54: GSMapPropFit.fit(..., limit): a prop record's `stretch` lets a stand-in grow toward the original's sides, and a long stand-in is stood up or laid down to the original's axis.
+const LEVEL := 54
 const OLDEST := 1
