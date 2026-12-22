@@ -73,6 +73,10 @@ func _run() -> void:
 	door["colour"] = [0.6, 0.6, 0.6]
 	_check(GSMapSurfaces.pin_tint(door, set_tex) == Color.WHITE, "a tint that leaves the original's colour is not")
 	door.erase("colour")
+	var verge := {"generic": "pbr_grass+pbr_gravel", "free": "pbr:pbr_grass", "free2": "pbr:pbr_gravel", "tint": [0.55, 0.7, 0.42]}
+	_check(GSMapSurfaces.pin_tint(verge, set_tex).is_equal_approx(Color(0.55, 0.7, 0.42)), "a two-set blend pin's tint is drawn")
+	verge["free2"] = "pbr:pbr_rock"
+	_check(GSMapSurfaces.pin_tint(verge, set_tex) == Color.WHITE, "a blend whose second layer is not the pin's keeps white")
 	door["generic"] = "plaster"
 	_check(GSMapSurfaces.pin_tint(door, set_tex) == Color.WHITE, "a generic look's tint stays off a library set")
 

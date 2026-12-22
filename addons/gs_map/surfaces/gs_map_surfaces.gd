@@ -216,6 +216,7 @@ func _material_callable(world: RefCounted, generated: Dictionary, library: Dicti
 				m.set_shader_parameter("has_blend", true)
 		elif library.has(free) and not free2.is_empty():
 			m = _blended_material(library[free], library[free2], free)
+			(m as ShaderMaterial).set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 		elif library.has(free):
 			m = _pbr_material(library[free], free)
 			(m as StandardMaterial3D).albedo_color = tint
@@ -594,11 +595,14 @@ static func average_colour(tex: Texture2D) -> Color:
 const TINT_SLACK := 0.02    # [method pin_tint]: how much further from the original a pinned tint may take a set
 
 
-## The multiplier of a map pin's tint on its library set `tex` (record `generic` = `pbr_X`, `free` = `pbr:pbr_X`), white otherwise.
-## The original is the reference: a tint that would take the set further from the record's `colour` than it is untinted (past
+## The multiplier of a map pin's tint on its library set `tex` (record `generic` = `pbr_X`, `free` = `pbr:pbr_X`, or for a
+## two-set blend `pbr_X+pbr_Y` with `free2` = `pbr:pbr_Y`; the tint then covers both layers), white otherwise. The original is the reference: a tint that would take the set further from the record's `colour` than it is untinted (past
 ## [constant TINT_SLACK]) is not drawn. gs-map-convert's texture gate applies the same rule.
 static func pin_tint(rec: Dictionary, tex: Texture2D) -> Color:
-	var generic := str(rec.get("generic", ""))
+	var ids := str(rec.get("generic", "")).split("+")
+	var generic := ids[0]
+	if ids.size() > 1 and (ids.size() > 2 or str(rec.get("free2", "")) != "pbr:" + ids[1]):
+		return Color.WHITE
 	var t: Array = rec["tint"] if rec.get("tint") is Array else []
 	if tex == null or t.size() < 3 or not generic.begins_with("pbr_") or str(rec.get("free", "")) != "pbr:" + generic:
 		return Color.WHITE
