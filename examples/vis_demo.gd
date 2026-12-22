@@ -321,6 +321,10 @@ func _test_native_walk() -> void:
 	_entered += 1
 	if not ClassDB.class_exists(GSMapVisibility.NATIVE_CLASS):
 		print("  (no %s here: the script walk is the only one)" % GSMapVisibility.NATIVE_CLASS)
+		# CI has no gs-sim; anywhere else a missing class is a failure, not a skip.
+		if not OS.has_environment("CI"):
+			_expected_checks += 1
+			_check(false, "gs-sim has the visibility walk")
 		_completed += 1
 		return
 	print("  native walk: the script's answers")

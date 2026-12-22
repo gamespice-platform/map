@@ -4,8 +4,8 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 194
-const SECTIONS := 20
+const CHECKS := 197
+const SECTIONS := 21
 
 
 func _ready() -> void:
@@ -15,6 +15,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("gs-map volumes")
+	_test_native_touched()
 	_test_hurt_cycle()
 	_test_hurt_model_and_kind()
 	_test_hurt_team_filter()
@@ -38,16 +39,6 @@ func _run() -> void:
 		_test_office_timing(doc)
 		_test_office_second_entry(doc)
 	_finish(CHECKS, SECTIONS)
-
-
-func _world(records: Array, vols: Array, rate: int = 60) -> Array:
-	var io := GSMapIO.new()
-	io.rate = rate
-	io.record_history = true
-	var r := io.load_records(records)
-	_check(r.ok, "records load")
-	var ents := GSMapEntities.from_manifest({"volumes": vols})
-	return [io, GSMapVolumes.build(ents, io)]
 
 
 func _test_hurt_cycle() -> void:
