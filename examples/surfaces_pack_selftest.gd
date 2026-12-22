@@ -80,6 +80,13 @@ func _run() -> void:
 	door["generic"] = "plaster"
 	_check(GSMapSurfaces.pin_tint(door, set_tex) == Color.WHITE, "a generic look's tint stays off a library set")
 
+	# A missing set drawn as the pack's small albedo keeps the pin's tint.
+	door["generic"] = "pbr_planks"
+	var small := ProjectSettings.globalize_path("user://fb_pbr_planks.png")
+	white.save_png(small)
+	var fallback := grid._stand_in_material(RefCounted.new(), door, {"file": small}, {}) as StandardMaterial3D
+	_check(fallback != null and fallback.albedo_color.is_equal_approx(Color(0.55, 0.7, 0.42)), "a pack fallback albedo takes the pinned tint")
+
 	GSMapSurfaces.fallback_roots = PackedStringArray()
 	print("RESULT %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

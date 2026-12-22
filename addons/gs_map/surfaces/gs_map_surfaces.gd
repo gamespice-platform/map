@@ -445,7 +445,7 @@ func _pack_fallback(dir: String, key: String, licence: Dictionary) -> Dictionary
 	return {"kind": &"", "colour": []}
 
 
-## A face whose PBR set is missing: the pack's small albedo, else the stand-in kind tinted to the face's average colour, else that colour flat; lit by the map's lightmap when it has one.
+## A face whose PBR set is missing: the pack's small albedo (with the map pin's tint, as [method pin_tint] allows), else the stand-in kind tinted to the face's average colour, else that colour flat; lit by the map's lightmap when it has one.
 func _stand_in_material(world: RefCounted, rec: Dictionary, fb: Dictionary, cache: Dictionary) -> Material:
 	var colour: Variant = rec.get("colour", fb.get("colour", []))
 	if not colour is Array or (colour as Array).size() < 3:
@@ -453,6 +453,8 @@ func _stand_in_material(world: RefCounted, rec: Dictionary, fb: Dictionary, cach
 	var kind: StringName = fb.get("kind", &"")
 	var tint := Color.WHITE
 	var grid: Texture2D = null if fb.has("file") else stand_in_texture
+	if fb.has("file"):    # the set's own small albedo takes the map pin's tint the full set would
+		tint = pin_tint(rec, _file_texture(str(fb["file"])))
 	if grid != null:
 		var c: Array = colour
 		tint = Color(float(c[0]), float(c[1]), float(c[2]))
