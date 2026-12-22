@@ -7,6 +7,12 @@ extends Node
 
 const CHANNEL := "gs_map.visibility"
 
+## GameSpice Sim's visibility walk, optional: it owns the arrays, the items and the portals, and lists the items that change.
+const NATIVE_CLASS := &"GSSimMapVis"
+
+## Off: a map set up from now on walks its clusters, items and lights in script, for a side by side check.
+static var native_walk := true
+
 enum Mode { OFF, PVS, OCCLUDERS, BOTH }
 enum Shadows { NONE, ALL, REACHING }
 
@@ -54,6 +60,8 @@ var _last_pos := Vector3.INF
 var _camera_clusters := PackedInt32Array()
 var _visible_bits := PackedByteArray()
 var _updates: int = 0
+var _native: RefCounted = null
+var _light_rows := PackedFloat32Array()   # 8 floats a light for the native walk, reused by _light_row
 var _dirty: bool = true
 # Scratch buffers reused by the per-update walks; each is cleared on entry and never escapes.
 var _reach := {}
@@ -174,7 +182,9 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 			if not _portal_targets.has(t):
 				_portal_targets[t] = []
 			(_portal_targets[t] as Array).append(int(e["key"]))
+	_native = _make_native()
 	_collect(drawn)
+	_push_items()
 	_build_occluder(mesh)
 	_apply_view_distance(mesh)
 	_last_pos = Vector3.INF
@@ -186,6 +196,38 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 	return GSResult.success(self)
 
 
+## The native walk holding this map's arrays; null (the script walks) without the class or with the switch off.
+func _make_native() -> RefCounted:
+	if _clusters == 0 or not native_walk or not ClassDB.class_exists(NATIVE_CLASS):
+		return null
+	var flat := PackedInt32Array()
+	for p: Array in _portals:
+		flat.append_array(PackedInt32Array([int(p[0]), int(p[1]), int(p[2])]))
+	var walk := ClassDB.instantiate(NATIVE_CLASS) as RefCounted
+	var held: bool = walk.call(&"load_map", {"planes": _planes, "nodes": _nodes, "leaf_cluster": _leaf_cluster, "cluster_area": _cluster_area,
+			"pvs_offsets": _pvs_offsets, "pvs": _pvs, "head": _head, "portals": flat})
+	if not held:
+		return null
+	for key: int in _portal_open:
+		walk.call(&"set_portal_open", key, _portal_open[key])
+	return walk
+
+
+func _push_items() -> void:
+	if _native == null:
+		return
+	var ends := PackedInt32Array()
+	var clusters := PackedInt32Array()
+	var bounds := PackedFloat32Array()
+	for item in _items:
+		clusters.append_array(item["clusters"])
+		ends.append(clusters.size())
+		var b: AABB = item["box"]
+		bounds.append_array(PackedFloat32Array([b.position.x, b.position.y, b.position.z, b.size.x, b.size.y, b.size.z]))
+	if not _native.call(&"set_items", ends, clusters, bounds):
+		_native = null
+
+
 func set_mode(m: Mode) -> void:
 	mode = m
 	_apply_mode()
@@ -193,7 +235,7 @@ func set_mode(m: Mode) -> void:
 
 ## Opens or closes one area portal by its key; a portal nobody set is open, so an unbound door never hides anything.
 func set_portal_open(key: int, open: bool) -> void:
-	_portal_open[key] = open
+	_store_portal(key, open)
 	_last_pos = Vector3.INF
 	_dirty = true
 
@@ -201,9 +243,15 @@ func set_portal_open(key: int, open: bool) -> void:
 ## Opens or closes every area portal that follows the door named [param targetname].
 func set_door_open(targetname: String, open: bool) -> void:
 	for key: int in _portal_targets.get(targetname, []):
-		_portal_open[key] = open
+		_store_portal(key, open)
 	_last_pos = Vector3.INF
 	_dirty = true
+
+
+func _store_portal(key: int, open: bool) -> void:
+	_portal_open[key] = open
+	if _native != null:
+		_native.call(&"set_portal_open", key, open)
 
 
 ## Follows every [GSAreaPortal] under [param under] (key or door set): their state is applied now and on each change. Returns how many were bound.
@@ -344,6 +392,9 @@ func update_from(local: Vector3) -> void:
 	if not _pvs_on() or local.distance_to(_last_pos) < move_step:
 		return
 	_last_pos = local
+	if _native != null:
+		_look_native(local)
+		return
 	var cams := clusters_in_box(AABB(local - Vector3.ONE * margin, Vector3.ONE * margin * 2.0))
 	if cams == _camera_clusters and not _dirty:
 		return
@@ -370,10 +421,64 @@ func update_from(local: Vector3) -> void:
 	clusters_changed.emit(cams)
 
 
+## [method update_from] past its gate, walked in gs-sim: the lights are read here once, and only the items that change come back.
+func _look_native(local: Vector3) -> void:
+	var found: int = _native.call(&"look", local, margin, _dirty)  # perf-lint: allow dynamic_call optional native class, once a camera step
+	if found == 0:
+		return
+	_dirty = false
+	_camera_clusters = _native.call(&"camera_clusters")  # perf-lint: allow dynamic_call only when the camera's clusters change
+	_updates += 1
+	if found == 2:
+		_show_all()
+		clusters_changed.emit(_camera_clusters)
+		return
+	_light_rows.clear()
+	if shadows == Shadows.REACHING and root != null and root.is_inside_tree():
+		var inv := root.global_transform.affine_inverse()
+		for light in _all_lights():
+			if light.shadow_enabled and light.is_visible_in_tree():
+				_light_row(light, local, inv)
+	var changed: PackedInt32Array = _native.call(&"resolve", shadows, _light_rows)  # perf-lint: allow dynamic_call only when the camera's clusters change
+	for i in range(0, changed.size(), 2):
+		_set_shown(_items[changed[i]], changed[i + 1] == 1, changed[i + 1] == 2)
+	clusters_changed.emit(_camera_clusters)
+
+
+## Appends [param light] as [method _active_lights] reads it: position, reach, 1 for a sun, the way it points.
+func _light_row(light: Light3D, local: Vector3, inv: Transform3D) -> void:
+	var at := local
+	var reach := INF
+	var sun := 0.0
+	var dir := Vector3.ZERO
+	if light is OmniLight3D:
+		reach = (light as OmniLight3D).omni_range
+		at = inv * light.global_position
+	elif light is SpotLight3D:
+		reach = (light as SpotLight3D).spot_range
+		at = inv * light.global_position
+	elif light is DirectionalLight3D:
+		reach = (light as DirectionalLight3D).directional_shadow_max_distance
+		sun = 1.0
+		dir = (inv.basis * -light.global_basis.z).normalized()
+	var o := _light_rows.size()
+	_light_rows.resize(o + 8)
+	_light_rows[o] = at.x
+	_light_rows[o + 1] = at.y
+	_light_rows[o + 2] = at.z
+	_light_rows[o + 3] = reach
+	_light_rows[o + 4] = sun
+	_light_rows[o + 5] = dir.x
+	_light_rows[o + 6] = dir.y
+	_light_rows[o + 7] = dir.z
+
+
 ## Whether cluster [param c] is drawn for the camera's last position.
 func is_cluster_visible(c: int) -> bool:
 	if not _pvs_on() or _camera_clusters.is_empty() or c < 0 or c >= _clusters:
 		return true
+	if _native != null:
+		return _native.call(&"sees", c)
 	return (_visible_bits[c >> 3] & (1 << (c & 7))) != 0
 
 
@@ -439,6 +544,8 @@ func leaf_at(p: Vector3) -> int:
 func clusters_in_box(box: AABB) -> PackedInt32Array:
 	if _clusters == 0:
 		return PackedInt32Array()
+	if _native != null:
+		return _native.call(&"clusters_in_box", box)
 	var out := _box_clusters
 	out.clear()
 	var c := box.get_center()
@@ -642,6 +749,8 @@ func _set_shown(item: Dictionary, show: bool, cast: bool = false) -> void:
 func _show_all() -> void:
 	for item in _items:
 		_set_shown(item, true)
+	if _native != null:
+		_native.call(&"show_all")
 	_camera_clusters = PackedInt32Array()
 	_dirty = true
 

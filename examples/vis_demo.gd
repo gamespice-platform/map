@@ -10,6 +10,7 @@ const MAP_CHECKS := 4
 const TRI_CHECKS := 3
 const SHADOW_CELL_CHECKS := 4
 const WORLD_SHADOW_CHECKS := 4
+const WALK_CHECKS := 3   # only where GameSpice Sim is installed
 const VisStats := preload("res://examples/vis_stats.gd")
 const ErrorCatcher := preload("res://examples/error_catcher.gd")
 
@@ -18,7 +19,7 @@ var _failed := 0
 var _failures := PackedStringArray()
 var _entered := 0
 var _completed := 0
-var _expected_sections := 7
+var _expected_sections := 8
 var _expected_checks := SYNTH_CHECKS + SUN_CHECKS + LIGHT_CHECKS + OFF_TREE_CHECKS + TRI_CHECKS + SHADOW_CELL_CHECKS + WORLD_SHADOW_CHECKS
 
 
@@ -43,6 +44,7 @@ func _run() -> void:
 	_test_light_cache()
 	_test_off_tree()
 	_test_tri_count()
+	_test_native_walk()
 	var maps := _arg("maps", "")
 	for prefix in (maps.split(",", false) if not maps.is_empty() else PackedStringArray()):
 		_expected_sections += 1
@@ -311,6 +313,76 @@ func _test_synthetic() -> void:
 	vis.queue_free()
 	drawn.queue_free()
 	_completed += 1
+
+
+## The same chunks, lights, doors and camera path through GameSpice Sim's walk and the script's: every chunk is drawn, hidden or
+## shadow-only alike at each step.
+func _test_native_walk() -> void:
+	_entered += 1
+	if not ClassDB.class_exists(GSMapVisibility.NATIVE_CLASS):
+		print("  (no %s here: the script walk is the only one)" % GSMapVisibility.NATIVE_CLASS)
+		_completed += 1
+		return
+	print("  native walk: the script's answers")
+	_expected_checks += WALK_CHECKS
+	var holder := Node3D.new()
+	add_child(holder)
+	var sun := DirectionalLight3D.new()
+	var lamp := OmniLight3D.new()
+	lamp.omni_range = 9.0
+	for light: Light3D in [sun, lamp]:
+		light.shadow_enabled = true
+		holder.add_child(light)
+	sun.rotation = Vector3(-0.7, 0.9, 0.0)
+	var was := GSMapVisibility.native_walk
+	var pair: Array[GSMapVisibility] = []
+	for on: bool in [true, false]:
+		GSMapVisibility.native_walk = on
+		pair.append(_walk_twin(holder))
+	GSMapVisibility.native_walk = was
+	_check(pair[0]._native != null and pair[1]._native == null, "the switch picks native and script")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var differ := 0
+	var casting := 0
+	for step in 300:
+		var at := Vector3(rng.randf_range(-12.0, 32.0), rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+		lamp.position = Vector3(rng.randf_range(-12.0, 32.0), 0.0, 0.0)
+		sun.directional_shadow_max_distance = rng.randf_range(2.0, 60.0)
+		for vis in pair:
+			vis.shadows = (step / 100) as GSMapVisibility.Shadows
+			if step % 7 == 0:
+				vis.set_door_open("door", step % 2 == 0)
+			vis.update_from(at)
+		for i in pair[0]._items.size():
+			var a := pair[0]._items[i]
+			var b := pair[1]._items[i]
+			differ += int(a["shown"] != b["shown"] or a["cast"] != b["cast"])
+			casting += int(b["cast"])
+		differ += int(pair[0]._camera_clusters != pair[1]._camera_clusters)
+	_check(differ == 0, "native and script draw the same over 300 looks (%d differ)" % differ)
+	_check(casting > 0, "and some hidden chunks kept a shadow (%d)" % casting)
+	holder.queue_free()
+	_completed += 1
+
+
+## Forty chunks from a fixed seed under [param holder], set up on the synthetic map.
+func _walk_twin(holder: Node3D) -> GSMapVisibility:
+	var drawn := Node3D.new()
+	holder.add_child(drawn)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for i in 40:
+		var n := MeshInstance3D.new()
+		n.mesh = BoxMesh.new()
+		n.position = Vector3(rng.randf_range(-10.0, 30.0), rng.randf_range(-5.0, 5.0), rng.randf_range(-5.0, 5.0))
+		n.scale = Vector3.ONE * rng.randf_range(0.5, 3.0)
+		n.set_meta(&"vis_clusters", PackedInt32Array([rng.randi_range(-1, 2), rng.randi_range(0, 2)] if i % 4 == 0 else [i % 3]))
+		drawn.add_child(n)
+	var vis := GSMapVisibility.new()
+	holder.add_child(vis)
+	vis.setup(_synthetic_mesh(true), drawn)
+	return vis
 
 
 ## vis_stats counts triangles per chunk; a primitive mesh (BoxMesh) has no surface arrays and must count 0, not crash.
