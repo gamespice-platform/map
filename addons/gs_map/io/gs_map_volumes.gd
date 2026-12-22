@@ -5,6 +5,9 @@ extends RefCounted
 ## Ladders and water are boxes for the controller ([method ladder_boxes], [method water_boxes]), not areas, so a client replaying prediction gets the server's answer.
 ## Everything else reaches the game through [GSMapIO]'s callables: [member GSMapIO.damage_fn], [member GSMapIO.move_fn], [member GSMapIO.event_fn].
 
+## Off: every volume is asked in turn, as without gs-sim's [code]GSSimVolumes[/code].
+static var native := true
+
 var io: GSMapIO
 var nodes: Array[GSMapVolumeNode] = []
 ## Seconds between hits from a burning fire, and its default radius (source units).
@@ -31,6 +34,10 @@ var _scape_near := PackedInt32Array()
 ## The map's env_fire entities, gathered again when the entity count changes (a template spawned more).
 var _fire_list: Array[GSMapEntity] = []
 var _fires_seen := -1
+## [code]GSSimVolumes[/code] holding every node's box ([member _boxed] nodes of them), or null; asked for once.
+var _native: Object = null
+var _native_asked := false
+var _boxed := -1
 
 
 ## One node per volume of [param entities], each joined to its entity in [param io] by index.
@@ -55,11 +62,37 @@ func step(bodies: Array) -> void:
 		_feet[k] = info["position"]
 		_heights[k] = float(info.get("height", 1.8))
 		k += 1
+	if native and _native_ready():
+		_step_touched(bodies)
+	else:
+		_step_all(bodies)
+	_fires(bodies)
+	_blasts(bodies)
+	_soundscapes(bodies)
+	_movers(bodies)
+	io.settle()
+
+
+## The nodes some body's column touches, found in one native call, and the ones that must run anyway
+## ([method GSMapVolumeNode.awake]), in map order. The same nodes act as in [method _step_all].
+func _step_touched(bodies: Array) -> void:  # perf-lint: allow untyped_array the list step() is handed, passed on
+	var near: PackedInt32Array = _native.touched(_feet, _heights)
+	var at := 0
+	var last := near.size()
+	for i in nodes.size():
+		var hit := at < last and near[at] == i
+		if hit:
+			at += 1
+		if hit or nodes[i].awake():
+			nodes[i].step(io, bodies, _feet, _heights)
+
+
+func _step_all(bodies: Array) -> void:  # perf-lint: allow untyped_array the list step() is handed, passed on
 	# Every body's column (feet to head) in one box: a volume that hangs from nothing, holds nobody and misses this
 	# box would find nobody, so its call is skipped (most volumes of a course are far from where the racers are).
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
-	for i in count:
+	for i in _feet.size():
 		var f := _feet[i]
 		lo = lo.min(f)
 		hi = hi.max(f + Vector3(0.0, _heights[i], 0.0))
@@ -67,11 +100,24 @@ func step(bodies: Array) -> void:
 		if n.idle_outside(lo, hi):
 			continue
 		n.step(io, bodies, _feet, _heights)
-	_fires(bodies)
-	_blasts(bodies)
-	_soundscapes(bodies)
-	_movers(bodies)
-	io.settle()
+
+
+## True once the native set holds the box of every node (built again when the node count changes).
+func _native_ready() -> bool:
+	if not _native_asked:
+		_native_asked = true
+		if ClassDB.class_exists(&"GSSimVolumes"):
+			var made: Object = ClassDB.instantiate(&"GSSimVolumes")
+			if made != null and made.has_method(&"touched"):  # perf-lint: allow dynamic_call once a map, an older library lacks it
+				_native = made
+	if _native == null:
+		return false
+	if _boxed != nodes.size():
+		_boxed = nodes.size()
+		_native.clear()
+		for n in nodes:
+			_native.add_box(n.cull_box())
+	return true
 
 
 ## The boxes of every active ladder brush, for [code]GSFpsLadderMode.volumes[/code].

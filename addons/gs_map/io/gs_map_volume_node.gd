@@ -107,11 +107,23 @@ func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := P
 ## nobody is inside, the volume hangs from nothing and its parent did not change, and its box misses that span.
 ## [GSMapVolumes] then skips the call; the answer is the one [method step] would reach after its cull.
 func idle_outside(lo: Vector3, hi: Vector3) -> bool:
-	if _culls != 1 or not inside.is_empty() or not _chain.is_empty():
-		return false
-	if entity != null and entity.parentname != _parent_of:
+	if awake():
 		return false
 	return _hi.x < lo.x or _lo.x > hi.x or _hi.z < lo.z or _lo.z > hi.z or _hi.y < lo.y or _lo.y > hi.y
+
+
+## True when [method step] must run even with no body's column in the box: somebody is inside, the volume hangs from
+## a mover, its parent changed, or its brushes have no box to cull by.
+func awake() -> bool:
+	return _culls != 1 or not inside.is_empty() or not _chain.is_empty() \
+			or (entity != null and entity.parentname != _parent_of)
+
+
+## The box [method step] culls columns by, for a native set of every volume's.
+func cull_box() -> AABB:
+	if _culls < 0:
+		_cache_box()
+	return volume.column_box()
 
 
 func _cache_box() -> void:
