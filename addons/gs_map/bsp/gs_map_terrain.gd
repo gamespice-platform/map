@@ -57,40 +57,46 @@ static func from_dict(d: Dictionary) -> GSResult:
 	q.resize(n)
 	var known := PackedByteArray()
 	known.resize(n)
-	t.heights.resize(n)
+	# Both loops write locals and the prediction is inline: on a 1171 x 1171 field a call or a member write per sample is seconds.
+	var high := PackedFloat64Array()
+	high.resize(n)
+	var w := t.nx
+	var end := raw.size()
 	var off := mask_bytes
-	for k in n:
-		if (raw[k >> 3] >> (k & 7)) & 1 == 0:
-			t.heights[k] = NAN
-			continue
-		if off + 2 > raw.size():
-			return GSResult.fail(GSError.CODE_PARSE, "terrain data is short")
-		var v := raw.decode_s16(off) + _predict(q, known, t.nx, k)
-		off += 2
-		q[k] = v
-		known[k] = 1
-		t.heights[k] = base + v * step
+	var k := 0
+	for j in t.nz:
+		for i in w:
+			if (raw[k >> 3] >> (k & 7)) & 1 == 0:
+				high[k] = NAN
+				k += 1
+				continue
+			if off + 2 > end:
+				return GSResult.fail(GSError.CODE_PARSE, "terrain data is short")
+			# The sample before it and the one above, and their corner when all three are known.
+			var v := raw.decode_s16(off)
+			if i > 0 and known[k - 1] == 1:
+				if j > 0 and known[k - w] == 1 and known[k - w - 1] == 1:
+					v += clampi(q[k - 1] + q[k - w] - q[k - w - 1], 0, 10000)
+				else:
+					v += q[k - 1]
+			elif j > 0 and known[k - w] == 1:
+				v += q[k - w]
+			off += 2
+			q[k] = v
+			known[k] = 1
+			high[k] = base + v * step
+			k += 1
+	t.heights = high
 	if d.has("walk"):
 		var wm := Marshalls.base64_to_raw(str(d["walk"])).decompress(mask_bytes, FileAccess.COMPRESSION_DEFLATE)
 		if wm.size() != mask_bytes:
 			return GSResult.fail(GSError.CODE_PARSE, "terrain walk mask would not decompress")
-		t.walk.resize(n)
-		for k in n:
-			t.walk[k] = (wm[k >> 3] >> (k & 7)) & 1
+		var walked := PackedByteArray()
+		walked.resize(n)
+		for at in n:
+			walked[at] = (wm[at >> 3] >> (at & 7)) & 1
+		t.walk = walked
 	return GSResult.success(t)
-
-
-static func _predict(q: PackedInt32Array, known: PackedByteArray, width: int, k: int) -> int:
-	var i := k % width
-	var has_left := i > 0 and known[k - 1] == 1
-	var has_up := k >= width and known[k - width] == 1
-	if has_left and has_up and known[k - width - 1] == 1:
-		return clampi(q[k - 1] + q[k - width] - q[k - width - 1], 0, 10000)
-	if has_left:
-		return q[k - 1]
-	if has_up:
-		return q[k - width]
-	return 0
 
 
 ## The height of sample (i, j), NAN for a hole or outside.
@@ -126,16 +132,40 @@ func height_at(x: float, z: float) -> float:
 ## The triangles over every cell half whose three samples exist, wound so they face up.
 func faces() -> PackedVector3Array:
 	var out := PackedVector3Array()
+	var high := heights
+	var most := (nx - 1) * (nz - 1) * 6
+	if most <= 0 or high.size() < nx * nz:
+		return out
+	out.resize(most)
+	var at := 0
 	for j in nz - 1:
+		var z0 := origin_z + j * cell
+		var z1 := origin_z + (j + 1) * cell
+		var row := j * nx
+		var x0 := origin_x
+		var h00 := high[row]
+		var h01 := high[row + nx]
 		for i in nx - 1:
-			var p00 := _point(i, j)
-			var p11 := _point(i + 1, j + 1)
-			var p10 := _point(i + 1, j)
-			var p01 := _point(i, j + 1)
-			if not is_nan(p00.y) and not is_nan(p10.y) and not is_nan(p11.y):
-				out.append_array([p00, p10, p11])
-			if not is_nan(p00.y) and not is_nan(p01.y) and not is_nan(p11.y):
-				out.append_array([p00, p11, p01])
+			var x1 := origin_x + (i + 1) * cell
+			var h10 := high[row + i + 1]
+			var h11 := high[row + nx + i + 1]
+			if not is_nan(h00) and not is_nan(h11):
+				var p00 := Vector3(x0, h00, z0)
+				var p11 := Vector3(x1, h11, z1)
+				if not is_nan(h10):
+					out[at] = p00
+					out[at + 1] = Vector3(x1, h10, z0)
+					out[at + 2] = p11
+					at += 3
+				if not is_nan(h01):
+					out[at] = p00
+					out[at + 1] = p11
+					out[at + 2] = Vector3(x0, h01, z1)
+					at += 3
+			x0 = x1
+			h00 = h10
+			h01 = h11
+	out.resize(at)
 	return out
 
 
