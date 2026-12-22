@@ -167,6 +167,7 @@ const DECAL_LOOKS := {
 	&"decal_fade": {"pattern": &"fade", "colour": Color(0.0, 0.0, 0.0, 1.0)},
 	&"decal_radial": {"pattern": &"radial", "colour": Color(0.5, 0.5, 0.5, 0.8), "own": true},
 	&"decal_patch": {"pattern": &"patch", "colour": Color(1, 1, 1, 0.9), "own": true},
+	&"decal_arrow": {"pattern": &"arrow", "colour": Color.WHITE},
 }
 
 ## Metres a decal is drawn toward the camera per metre of distance, over the converter's small lift off its
@@ -307,7 +308,8 @@ static func is_decal_material(mat: Material) -> bool:
 
 ## A 256 px decal image drawn in code (so it has no licence), white with the shape in alpha: two worn
 ## parking stripes down the sides, spray strokes, a five-point painted star, a fade from opaque at the top
-## to clear at the bottom, a radial fade, or a ragged feathered patch. Mipmapped.
+## to clear at the bottom, a radial fade, or a ragged feathered patch. The arrow alone carries its own
+## colours: a worn yellow plate with a black arrow toward +u, as the sign it stands for. Mipmapped.
 static func decal_texture(pattern: StringName) -> ImageTexture:
 	if _decal_textures.has(pattern):
 		return _decal_textures[pattern]
@@ -325,6 +327,21 @@ static func decal_texture(pattern: StringName) -> ImageTexture:
 					if (u > 0.03 and u < 0.09) or (u > 0.91 and u < 0.97):
 						var wear := noise.get_noise_2d(x * 2.0, y * 0.5)
 						img.set_pixel(x, y, Color(1, 1, 1, clampf(0.85 + wear * 0.6, 0.0, 1.0)))
+		&"arrow":
+			for y in n:
+				for x in n:
+					var u := (x + 0.5) / n
+					var v := (y + 0.5) / n
+					if u < 0.02 or u > 0.98 or v < 0.06 or v > 0.94:
+						continue
+					var wear := 1.0 + noise.get_noise_2d(x, y) * 0.18
+					var off := absf(v - 0.5)
+					var frame := u < 0.08 or u > 0.92 or v < 0.12 or v > 0.88
+					var shaft := u > 0.19 and u < 0.62 and off < 0.035
+					var head := u >= 0.58 and u < 0.82 and off < (0.82 - u) * 0.75
+					var c := Color(0.11, 0.09, 0.05) if frame and (u > 0.06 and u < 0.94 and v > 0.1 and v < 0.9) or shaft or head \
+							else Color(0.72, 0.58, 0.28)
+					img.set_pixel(x, y, Color(c.r * wear, c.g * wear, c.b * wear, 1.0))
 		&"graffiti":
 			var rng := RandomNumberGenerator.new()
 			rng.seed = 5

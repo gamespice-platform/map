@@ -41,5 +41,6 @@ extends RefCounted
 # 52: GSMapImport (install(parent): a GSMapDropIntake plus a status line; pick(): the native file/folder picker; add_menu_row(menu, importer): an "Import a map" row on a GSMenu page): one shared way for a game to take a map from this computer.
 # 53: GSMapSuggested (KEY suggested_maps_shown, mark/is_suggested/is_listed/shown/filter): a game's curated suggested maps and the player's switch for them in the map chooser.
 # 54: GSMapPropFit.fit(..., limit): a prop record's `stretch` lets a stand-in grow toward the original's sides, and a long stand-in is stood up or laid down to the original's axis.
-const LEVEL := 54
+# 55: decal kind decal_arrow: a painted direction plate (yellow, black arrow toward +u) drawn in code.
+const LEVEL := 55
 const OLDEST := 1
