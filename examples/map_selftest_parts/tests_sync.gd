@@ -404,6 +404,18 @@ func _test_legacy_root(client: GSMapSyncClient, refused: Array[String], template
 	client.handle(GSMapMessage.announce(other))
 	_check(refused.size() == before + 2, "nor reach another pack under the old root", str(refused))
 
+	# The game's template is itself a mounted pack, under the new root; the map's data is not.
+	var shipped := "res://gs_cloud/game_pack/1.0.0/template.tscn"
+	var trusted := client.trusted_template_scenes.duplicate()
+	client.trusted_template_scenes.append(shipped)
+	var mounted: GSMapDef = templated.call("t_legacy_mounted")
+	mounted.scene_path = shipped
+	mounted.meta["manifest"] = "res://dot_cloud/data_pack/1.0.0/t_legacy_mounted.json"
+	client.handle(GSMapMessage.announce(mounted))
+	_check(refused.size() == before + 2 and client.announced.id == &"t_legacy_mounted",
+		"and under a template mounted from the game's own pack", str(refused))
+	client.trusted_template_scenes = trusted
+
 
 func _test_template_refusals(client: GSMapSyncClient, refused: Array[String], templated: Callable) -> void:
 	var outside: GSMapDef = templated.call("t_outside")

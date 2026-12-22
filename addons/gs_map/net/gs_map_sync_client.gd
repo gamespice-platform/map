@@ -391,8 +391,11 @@ func _accept_delivered(dict: Dictionary, id: StringName) -> GSResult:
 
 
 ## [constant LEGACY_MOUNT_ROOT] when the map's first delivered path is under it, else [constant MOUNT_ROOT].
+## A trusted template scene ships with the game, so its root says nothing about the map's.
 func _root_of(map: GSMapDef) -> String:
-	var paths := PackedStringArray([map.scene_path, map.zones_path])
+	var paths := PackedStringArray([map.zones_path])
+	if not _is_trusted_template(map.scene_path):
+		paths.append(map.scene_path)
 	for key in template_path_keys:
 		paths.append(str(map.meta.get(key, "")))
 	for path in paths:
