@@ -64,6 +64,18 @@ func _run() -> void:
 	mid.fill(Color(0.4, 0.4, 0.4))
 	_check(GSMapSurfaces.pale_set_tint(ImageTexture.create_from_image(mid)) == Color.WHITE, "a mid albedo keeps a white tint")
 
+	# A map pin's tint on its library set multiplies it, unless that takes it away from the original.
+	var white := Image.create(4, 4, false, Image.FORMAT_RGB8)
+	white.fill(Color(0.6, 0.6, 0.6))
+	var set_tex := ImageTexture.create_from_image(white)
+	var door := {"generic": "pbr_planks", "free": "pbr:pbr_planks", "tint": [0.55, 0.7, 0.42], "colour": [0.33, 0.42, 0.25]}
+	_check(GSMapSurfaces.pin_tint(door, set_tex).is_equal_approx(Color(0.55, 0.7, 0.42)), "a pinned tint is drawn")
+	door["colour"] = [0.6, 0.6, 0.6]
+	_check(GSMapSurfaces.pin_tint(door, set_tex) == Color.WHITE, "a tint that leaves the original's colour is not")
+	door.erase("colour")
+	door["generic"] = "plaster"
+	_check(GSMapSurfaces.pin_tint(door, set_tex) == Color.WHITE, "a generic look's tint stays off a library set")
+
 	GSMapSurfaces.fallback_roots = PackedStringArray()
 	print("RESULT %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)

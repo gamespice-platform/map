@@ -197,6 +197,8 @@ func _material_callable(world: RefCounted, generated: Dictionary, library: Dicti
 		var blend := str(rec.get("material", "")).get_file().to_lower().begins_with("blend")
 		if match_original and not generated.has(free) and not library.has(free) and not blend:
 			tint = original_tint(StringName(free.get_slice(":", 0)), rec.get("colour", []))
+		if library.has(free):
+			tint = pin_tint(rec, _set_texture(library[free], "albedo"))
 		if stand_in.has(free):
 			return _stand_in_material(world, rec, stand_in[free], cache)
 		var free2 := str(rec.get("free2", ""))
@@ -216,6 +218,7 @@ func _material_callable(world: RefCounted, generated: Dictionary, library: Dicti
 			m = _blended_material(library[free], library[free2], free)
 		elif library.has(free):
 			m = _pbr_material(library[free], free)
+			(m as StandardMaterial3D).albedo_color = tint
 		elif generated.has(free):
 			var sm := StandardMaterial3D.new()
 			sm.albedo_texture = _file_texture(generated[free])    # mipmapped like every other file texture; a raw ImageTexture had none and shimmered to mud at a grazing angle
@@ -520,8 +523,10 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 			metres = float(KINDS[k]["meters"])
 	if tex == null:
 		return material(kind, tint)
-	if tint == Color.WHITE and texture == null and (not set_dir.is_empty() or not generated_file.is_empty()):
-		tint = pale_set_tint(tex)
+	if texture == null and (not set_dir.is_empty() or not generated_file.is_empty()):
+		var cap := pale_set_tint(tex)
+		if cap != Color.WHITE:    # a pinned tint and the pale roll-off: the darker of the two per channel
+			tint = Color(minf(tint.r, cap.r), minf(tint.g, cap.g), minf(tint.b, cap.b))
 	var m := ShaderMaterial.new()
 	m.resource_name = free
 	m.shader = LIGHTMAPPED
@@ -558,15 +563,51 @@ static func pale_set_tint(tex: Texture2D) -> Color:
 	if _pale_tints.has(id):
 		return _pale_tints[id]
 	var result := Color.WHITE
+	var lum := average_colour(tex).get_luminance()
+	if lum > PALE_KNEE:
+		var g := soft_ceiling(lum) / lum
+		result = Color(g, g, g)
+	_pale_tints[id] = result
+	return result
+
+
+## A texture's mean colour (black when it has no pixels to read). Cached per texture.
+static var _averages := {}
+
+
+static func average_colour(tex: Texture2D) -> Color:
+	var id := tex.get_instance_id()
+	if _averages.has(id):
+		return _averages[id]
+	var result := Color.BLACK
 	var img := tex.get_image()
 	if img != null and not img.is_empty():
 		img = img.duplicate()
 		if img.is_compressed():
 			img.decompress()
 		img.resize(1, 1, Image.INTERPOLATE_LANCZOS)
-		var lum := img.get_pixel(0, 0).get_luminance()
-		if lum > PALE_KNEE:
-			var g := soft_ceiling(lum) / lum
-			result = Color(g, g, g)
-	_pale_tints[id] = result
+		result = img.get_pixel(0, 0)
+	_averages[id] = result
 	return result
+
+
+const TINT_SLACK := 0.02    # [method pin_tint]: how much further from the original a pinned tint may take a set
+
+
+## The multiplier of a map pin's tint on its library set `tex` (record `generic` = `pbr_X`, `free` = `pbr:pbr_X`), white otherwise.
+## The original is the reference: a tint that would take the set further from the record's `colour` than it is untinted (past
+## [constant TINT_SLACK]) is not drawn. gs-map-convert's texture gate applies the same rule.
+static func pin_tint(rec: Dictionary, tex: Texture2D) -> Color:
+	var generic := str(rec.get("generic", ""))
+	var t: Array = rec["tint"] if rec.get("tint") is Array else []
+	if tex == null or t.size() < 3 or not generic.begins_with("pbr_") or str(rec.get("free", "")) != "pbr:" + generic:
+		return Color.WHITE
+	var tint := Color(float(t[0]), float(t[1]), float(t[2]))
+	var c: Array = rec.get("colour", [])
+	if c.size() >= 3:
+		var want := Vector3(float(c[0]), float(c[1]), float(c[2]))
+		var set_colour := average_colour(tex)
+		var plain := Vector3(set_colour.r, set_colour.g, set_colour.b)
+		if want.distance_to(plain * Vector3(tint.r, tint.g, tint.b)) > want.distance_to(plain) + TINT_SLACK:
+			return Color.WHITE
+	return tint
