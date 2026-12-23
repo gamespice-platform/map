@@ -3,6 +3,8 @@ extends Node3D
 ## [GSMapEntities] on a real converted map's entity data.
 
 const CHECKS := 53
+## The ribbon comparison, run only where gs-sim has the native trail.
+const NATIVE_CHECKS := 2
 const SECTIONS := 8
 const REAL := "res://examples/bsp_mesh/zm_4way_tunnel.entities.json"
 
@@ -41,8 +43,9 @@ func _run() -> void:
 		print("ERROR: %d sections entered and %d completed, %d expected." % [_entered, _completed, SECTIONS])
 		get_tree().quit(1)
 		return
-	if _passed + _failed != CHECKS:
-		print("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, CHECKS])
+	var expected := CHECKS + (NATIVE_CHECKS if ClassDB.class_exists(GSMapTrail.NATIVE_CLASS) else 0)
+	if _passed + _failed != expected:
+		print("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, expected])
 		get_tree().quit(1)
 		return
 	get_tree().quit(1 if _failed > 0 else 0)
