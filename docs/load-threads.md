@@ -10,7 +10,7 @@ Only pure functions of frozen data, in `GSMapParallelBuild`, in batches of four 
 | --- | --- | --- |
 | `GSMapBspMesh.build_meshes` | `_merged_arrays` of one material's records (slices, UV2/colour padding, index offsets) | `ArrayMesh.add_surface_from_arrays`, materials |
 | `hull_shapes` | the points of one hull minus the model origin | `ConvexPolygonShape3D` |
-| `concave_shapes` | the face array of one displacement surface | `ConcavePolygonShape3D` |
+| `concave_shapes` | the face array of one displacement surface, its flat cells joined (`GSMapFlatGrid`) | `ConcavePolygonShape3D` |
 | `GSMapSurfaces.world_material_for` | `Image.load_from_file` and `generate_mipmaps` of every texture file the surfaces use | `ImageTexture`, materials |
 
 Imported textures (`res://` with an import) are requested with `ResourceLoader.load_threaded_request` and collected before the material pass. The scene tree, meshes, shapes, materials and props are never touched off the main thread, and results are applied in index order, so the output is identical for every worker count (`examples/map_threads_selftest.tscn` compares hashes of the mesh arrays, hull points, faces and decoded pixels for 0, 1, 2, 4 and automatic).

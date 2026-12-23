@@ -59,10 +59,48 @@ func _test_terrain() -> void:
 	broken["bytes"] = 1
 	_check(GSMapTerrain.from_dict(broken).code() == GSError.CODE_PARSE, "a wrong size is refused as a parse error")
 	_check_terrain_mesh(GSMapTerrain.from_dict(fx["terrain"]).value)
+	_check_flat_grid()
 	var shader_src := FileAccess.get_file_as_string("res://addons/gs_map/surfaces/lightmapped.gdshader")
 	_check(shader_src.contains("albedo2_tex, wpos.zy / (metres * 4.7)"),
 			"a terrain's second (blend) layer breaks its tiling like the base layer (nature-survival's rock wall repeated)")
 	_done()
+
+
+## A displacement patch of [param side] cells of one metre as the converter writes it, with grid point [param bump] raised.
+func _patch_faces(side: int, bump := Vector2i(-1, -1)) -> PackedVector3Array:
+	var at := func(r: int, q: int) -> Vector3: return Vector3(q, 0.5 if Vector2i(r, q) == bump else 0.0, r)
+	var out := PackedVector3Array()
+	for r in side:
+		for q in side:
+			var b: Vector3 = at.call(r + 1, q)
+			var c: Vector3 = at.call(r, q + 1)
+			out.append_array(PackedVector3Array([at.call(r, q), b, c, c, b, at.call(r + 1, q + 1)]))
+	return out
+
+
+## The area of [param faces] seen from above, negative where a triangle is turned over.
+func _plan_area(faces: PackedVector3Array) -> float:
+	var sum := 0.0
+	for k in range(0, faces.size(), 3):
+		sum += (faces[k + 1] - faces[k]).cross(faces[k + 2] - faces[k]).y * 0.5
+	return sum
+
+
+func _check_flat_grid() -> void:
+	var level := GSMapFlatGrid.merge(_patch_faces(8))
+	_check(level.size() == 6 and is_equal_approx(_plan_area(level), _plan_area(_patch_faces(8))),
+			"a level 8x8 patch collides as two triangles of the same area and winding (%d points)" % level.size())
+	var source := _patch_faces(8, Vector2i(1, 1))
+	var bumped := GSMapFlatGrid.merge(source)
+	_check(bumped.size() == 10 * 6 and bumped.has(Vector3(1, 0.5, 1)) and is_equal_approx(_plan_area(bumped), _plan_area(source)),
+			"a bump keeps its own cells and the rest is joined (%d points)" % bumped.size())
+	var loose := PackedVector3Array([Vector3.ZERO, Vector3.BACK, Vector3.RIGHT, Vector3.UP, Vector3.ONE, Vector3.LEFT])
+	var two := loose.duplicate()
+	two.append_array(_patch_faces(4))
+	two.append_array(_patch_faces(16))
+	var joined := GSMapFlatGrid.merge(two)
+	_check(joined.size() == 18 and joined.slice(0, 6) == loose, "loose triangles are kept, and each patch after them is found (%d points)" % joined.size())
+	_check(GSMapFlatGrid.merge(two.slice(0, 99)) == two.slice(0, 99), "faces that are no whole cells come back unchanged")
 
 
 ## build_mesh() builds packed arrays directly; it must match the SurfaceTool reference it replaced.

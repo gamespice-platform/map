@@ -34,7 +34,7 @@ static func hull_points(world: RefCounted, recs: Array, origin: Vector3, workers
 		return pts, recs.size(), &"map.hulls", workers)
 
 
-## Triangle faces (three points per index) of [param recs] minus [param origin], one array per record.
+## Triangle faces (three points per index) of [param recs] minus [param origin], one array per record, flat ground joined by [GSMapFlatGrid].
 static func concave_faces(world: RefCounted, recs: Array, origin: Vector3, workers: int) -> Array:
 	return GSParallel.run(func(i: int) -> Variant:
 		var a: Array = world.surface_arrays(recs[i])
@@ -44,7 +44,7 @@ static func concave_faces(world: RefCounted, recs: Array, origin: Vector3, worke
 		faces.resize(index.size())
 		for k in index.size():
 			faces[k] = verts[index[k]] - origin
-		return faces, recs.size(), &"map.faces", workers)
+		return GSMapFlatGrid.merge(faces), recs.size(), &"map.faces", workers)
 
 
 ## Decodes and mip-maps image files on workers, a batch at a time, and returns path -> [ImageTexture] (made here, on the calling thread). A file that does not decode is left out.
