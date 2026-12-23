@@ -57,7 +57,7 @@ void fragment() {
 	}
 
 	vec3 body = mix(tint.rgb, deep_tint.rgb, 0.35 * (1.0 - facing));
-	vec3 col = mix(body, sky_tint.rgb, clamp(fresnel * 0.9 + 0.12, 0.0, 1.0));
+	vec3 col = mix(body, sky_tint.rgb, clamp(fresnel * 0.5 + 0.04, 0.0, 1.0));
 	col = mix(col, foam_tint.rgb, lip * 0.85);
 	if (!FRONT_FACING) {
 		// From below: a silver ceiling the light comes through.

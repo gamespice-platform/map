@@ -266,15 +266,17 @@ static func liquid_kind(name: String) -> StringName:
 
 ## The moving, translucent surface (liquid.gdshader) a converted map's [param kind] faces are drawn with,
 ## one per kind. A flat tinted sheet read as a blue floor, not water. [param lip] is the foam width at a volume's edge.
-func liquid_material(kind: StringName = &"water", lip: float = 0.0) -> ShaderMaterial:
-	var key := "liquid|%s|%s" % [kind, lip]
+## [param own] (alpha above 0) is the source water's own colour: it replaces the kind's body colours, so a dark canal
+## stays dark.
+func liquid_material(kind: StringName = &"water", lip: float = 0.0, own: Color = Color(0, 0, 0, 0)) -> ShaderMaterial:
+	var key := "liquid|%s|%s|%s" % [kind, lip, own.to_html()]
 	if not _cache.has(key):
 		var look: Array = LIQUIDS.get(kind, LIQUIDS[&"water"])
 		var m := ShaderMaterial.new()
 		m.resource_name = String(kind)
 		m.shader = LIQUID
-		m.set_shader_parameter("tint", look[0])
-		m.set_shader_parameter("deep_tint", look[1])
+		m.set_shader_parameter("tint", own if own.a > 0.0 else look[0])
+		m.set_shader_parameter("deep_tint", own.darkened(0.5) if own.a > 0.0 else look[1])
 		m.set_shader_parameter("sky_tint", look[2])
 		m.set_shader_parameter("alpha_down", look[3])
 		m.set_shader_parameter("alpha_grazing", maxf(look[3], 0.9))

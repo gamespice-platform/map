@@ -3,7 +3,7 @@ extends Node3D
 ## Every surface kind of [GSMapSurfaces] on code-built boxes, and the suite that proves the library hands
 ## back what a map generator expects.
 
-const CHECKS := 140
+const CHECKS := 141
 const SECTIONS := 9
 
 const COLUMNS := 5
@@ -187,6 +187,8 @@ func _test_liquids() -> void:
 	_check(float(lava.get_shader_parameter("glow")) > 0.0, "lava glows")
 	_check(lava != water, "lava is its own material")
 	_check(draw.call({"water": true, "material": "dev/dev_water2"}) == water, "one water material for every water face")
+	var canal: ShaderMaterial = draw.call({"water": true, "material": "nature/water_canals03", "water_colour": [0.07, 0.14, 0.12]})
+	_check(canal != water and (canal.get_shader_parameter("tint") as Color).is_equal_approx(Color(0.07, 0.14, 0.12)), "a water face keeps its source colour")
 	_check(_surfaces.default_water() is ShaderMaterial, "the default water is the liquid shader")
 	_done()
 

@@ -183,7 +183,11 @@ func _material_callable(world: RefCounted, generated: Dictionary, library: Dicti
 	var cache := {}
 	return func(rec: Dictionary) -> Material:
 		if rec.get("water", false):
-			return water_material if water_material != null else liquid_material(liquid_kind(str(rec.get("material", ""))))
+			if water_material != null:
+				return water_material
+			var fog: Array = rec.get("water_colour", [])
+			var own := Color(fog[0], fog[1], fog[2]) if fog.size() == 3 else Color(0, 0, 0, 0)
+			return liquid_material(liquid_kind(str(rec.get("material", ""))), 0.0, own)
 		var lit: bool = use_lightmap and world.has_lightmap() and rec.has("lightmap_page") and not rec.has("glass")
 		if rec.has("decal"):
 			return _decal_material(world, rec, dir, lit)
