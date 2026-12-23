@@ -35,6 +35,12 @@ var _scape_reach := PackedFloat64Array()
 var _scape_always := PackedInt32Array()
 var _scape_grid: Dictionary[Vector2i, PackedInt32Array] = {}
 var _scape_near := PackedInt32Array()
+## The live scapes somebody was put inside, which the native call leaves out ([member _scape_open]) and script asks.
+var _scape_listened := PackedInt32Array()
+var _scape_open := PackedFloat64Array()
+## [code]GSSimCovering[/code], or null; asked for once.
+var _covering: Object = null
+var _covering_asked := false
 ## The map's env_fire entities, gathered again when the entity count changes (a template spawned more).
 var _fire_list: Array[GSMapEntity] = []
 var _fires_seen := -1
@@ -181,12 +187,27 @@ func _soundscapes(bodies: Array) -> void:
 			return
 	if not io.event_fn.is_valid() and not _scapes_wired():
 		return
-	var cell := _index_scapes()
+	_gather_scapes()
+	var nearest := PackedInt32Array()
+	var cell := 1.0
+	if native and _covering_ready():
+		nearest = _covering.nearest(_feet, _scape_at, _scape_open)
+	else:
+		cell = _index_scapes()
+	var i := -1
 	for info: Dictionary in bodies:
+		i += 1
 		if str(info.get("kind", "player")) != "player":
 			continue
 		var id: Variant = info["id"]
-		var best := _nearest_scape(info["position"], id, cell)
+		if nearest.is_empty():
+			_near_cells(_feet[i], cell)
+		else:
+			_scape_near.resize(0)
+			_scape_near.append_array(_scape_listened)
+			if nearest[i] >= 0:
+				_scape_near.append(nearest[i])
+		var best := _nearest_scape(_feet[i], id)
 		var prev: Variant = _heard.get(id)
 		if best == prev:
 			continue
@@ -197,19 +218,39 @@ func _soundscapes(bodies: Array) -> void:
 				"entity": best, "positions": best.positions(io) if best != null else []})
 
 
-## Reads the soundscapes that could cover anybody this step, each origin and reach once, not per body, and buckets
-## them on the ground by the longest finite reach, so a body asks only the scapes of its own and the eight cells
-## around it; a whole-map scape, and one somebody was put inside, is asked by every body. Returns the cell size.
-func _index_scapes() -> float:
+func _covering_ready() -> bool:
+	if not _covering_asked:
+		_covering_asked = true
+		if ClassDB.class_exists(&"GSSimCovering"):
+			_covering = ClassDB.instantiate(&"GSSimCovering")
+	return _covering != null
+
+
+## Reads the soundscapes that could cover anybody this step, each origin and reach once, not per body.
+func _gather_scapes() -> void:
 	_live_scapes.clear()
 	_scape_at.resize(0)
 	_scape_reach.resize(0)
+	_scape_open.resize(0)
+	_scape_listened.resize(0)
 	for s: GSMapSoundscape in _scapes:
 		if not s.alive or not s.enabled or (s.triggerable and not s._heard and s.listeners.is_empty()):
 			continue
 		_live_scapes.append(s)
 		_scape_at.append(s.origin(io))
-		_scape_reach.append(INF if s.radius < 0.0 else s.radius * io.unit_scale)
+		var reach := INF if s.radius < 0.0 else s.radius * io.unit_scale
+		_scape_reach.append(reach)
+		if s.listeners.is_empty():
+			_scape_open.append(reach)
+		else:
+			_scape_open.append(-1.0)
+			_scape_listened.append(_live_scapes.size() - 1)
+
+
+## Buckets the live soundscapes on the ground by the longest finite reach, so a body asks only the scapes of its own
+## and the eight cells around it; a whole-map scape, and one somebody was put inside, is asked by every body.
+## Returns the cell size.
+func _index_scapes() -> float:
 	var cell := 1.0
 	for r in _scape_reach:
 		if r != INF:
@@ -229,11 +270,8 @@ func _index_scapes() -> float:
 	return cell
 
 
-## The nearest live soundscape covering a body at [param at] (one it listens to first), or null.
-func _nearest_scape(at: Vector3, id: Variant, cell: float) -> GSMapSoundscape:
-	var best: GSMapSoundscape = null
-	var best_d := INF
-	var best_j := -1
+## Fills [member _scape_near] with the scapes that may cover a body at [param at].
+func _near_cells(at: Vector3, cell: float) -> void:
 	_scape_near.resize(0)
 	_scape_near.append_array(_scape_always)
 	var cx := floori(at.x / cell)
@@ -243,6 +281,13 @@ func _nearest_scape(at: Vector3, id: Variant, cell: float) -> GSMapSoundscape:
 			var c := Vector2i(cx + dx, cz + dz)
 			if _scape_grid.has(c):
 				_scape_near.append_array(_scape_grid[c])
+
+
+## The nearest soundscape of [member _scape_near] covering a body at [param at] (one it listens to first), or null.
+func _nearest_scape(at: Vector3, id: Variant) -> GSMapSoundscape:
+	var best: GSMapSoundscape = null
+	var best_d := INF
+	var best_j := -1
 	for j in _scape_near:
 		var s := _live_scapes[j]
 		var listening := not s.listeners.is_empty() and s.listeners.has(id)

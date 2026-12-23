@@ -42,5 +42,6 @@ extends RefCounted
 # 53: GSMapSuggested (KEY suggested_maps_shown, mark/is_suggested/is_listed/shown/filter): a game's curated suggested maps and the player's switch for them in the map chooser.
 # 54: GSMapPropFit.fit(..., limit): a prop record's `stretch` lets a stand-in grow toward the original's sides, and a long stand-in is stood up or laid down to the original's axis.
 # 55: decal kind decal_arrow: a painted direction plate (yellow, black arrow toward +u) drawn in code.
-const LEVEL := 55
+# 56: GSMapTouchDoors (GSMapWorld.touch_doors as a class of its own, native off for the script walk); it asks gs-sim's GSSimVolumes, and GSMapVolumes asks GSSimCovering for the soundscape each player hears.
+const LEVEL := 56
 const OLDEST := 1
