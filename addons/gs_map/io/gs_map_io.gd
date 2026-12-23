@@ -7,6 +7,8 @@ extends RefCounted
 
 const CHANNEL := "map.io"
 const CODE_SOURCE_FORMAT := "gs-bsp-source"
+## Preloaded so a checkout whose class cache predates the file still parses.
+const _MoverSet := preload("gs_map_mover_set.gd")
 
 ## An entity changed: [code]key[/code] is "enabled", "color" or a logic class's own value.
 signal state_changed(entity: GSMapEntity, key: String, value: Variant, tick: int)
@@ -81,6 +83,7 @@ var loop_trips := 0
 var unresolved: Dictionary = {}
 
 var _animated: Array = []
+var _view_set := _MoverSet.new()
 var _queue: Array = []
 var _seq := 0
 var _running := false
@@ -149,6 +152,7 @@ func load_records(records: Array) -> GSResult:
 	_by_name = {}
 	_by_index = {}
 	_animated = []
+	_view_set.clear()
 	_queue = []
 	globals = {}
 	for r: Variant in records:
@@ -729,6 +733,9 @@ func _settle() -> void:
 
 
 func _views() -> void:
+	if _view_set.take(_animated):
+		_view_set.view(self)
+		return
 	for e: GSMapEntity in _animated:
 		e.tick_view(self)
 

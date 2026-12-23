@@ -5,6 +5,9 @@ extends RefCounted
 ## Ladders and water are boxes for the controller ([method ladder_boxes], [method water_boxes]), not areas, so a client replaying prediction gets the server's answer.
 ## Everything else reaches the game through [GSMapIO]'s callables: [member GSMapIO.damage_fn], [member GSMapIO.move_fn], [member GSMapIO.event_fn].
 
+## Preloaded so a checkout whose class cache predates the file still parses.
+const _MoverSet := preload("gs_map_mover_set.gd")
+
 ## Off: every volume is asked in turn, as without gs-sim's [code]GSSimVolumes[/code].
 static var native := true
 
@@ -16,6 +19,7 @@ var fire_radius_units := 64.0
 
 var _mover_nodes: Array[GSMapMoverNode] = []
 var _movers_checked := false
+var _mover_set := _MoverSet.new()
 ## The step's bodies as columns (feet, height, radius), packed once for every mover.
 var _feet := PackedVector3Array()
 var _heights := PackedFloat32Array()
@@ -38,6 +42,9 @@ var _fires_seen := -1
 var _native: Object = null
 var _native_asked := false
 var _boxed := -1
+## The ladder and water brushes' boxes by kind, and the node count they were gathered at.
+var _box_kinds: Dictionary[String, BoxKind] = {}
+var _box_kinds_of := -1
 
 
 ## One node per volume of [param entities], each joined to its entity in [param io] by index.
@@ -131,11 +138,12 @@ func water_boxes() -> Array[AABB]:
 
 
 func _boxes(kind: String) -> Array[AABB]:
-	var out: Array[AABB] = []
-	for n in nodes:
-		if n.volume.kind == kind and n.active():
-			out.append_array(n.volume.brush_boxes())
-	return out
+	if _box_kinds_of != nodes.size():
+		_box_kinds_of = nodes.size()
+		_box_kinds.clear()
+	if not _box_kinds.has(kind):
+		_box_kinds[kind] = BoxKind.new(kind, nodes)
+	return _box_kinds[kind].current()
 
 
 ## Bodies in the way of a moving door, lift or spinner are pushed, then hurt and turned back.
@@ -152,6 +160,9 @@ func _movers(bodies: Array) -> void:
 	for info: Dictionary in bodies:
 		_radii[i] = float(info.get("radius", 0.4))
 		i += 1
+	if _mover_set.take(_mover_nodes):
+		_mover_set.push(io, bodies, _feet, _heights, _radii)
+		return
 	for m: GSMapMoverNode in _mover_nodes:
 		m.push_bodies(io, bodies, _feet, _heights, _radii)
 
@@ -294,3 +305,37 @@ func describe() -> Dictionary:
 	for n in nodes:
 		counts[n.volume.kind] = int(counts.get(n.volume.kind, 0)) + 1
 	return {"volumes": nodes.size(), "kinds": counts}
+
+
+## The volumes of one kind and the boxes of the active ones, put together again only when one turns on or off.
+class BoxKind:
+	extends RefCounted
+
+	var nodes: Array[GSMapVolumeNode] = []
+	var on := PackedByteArray()
+	var boxes: Array[AABB] = []
+
+	func _init(kind: String, all: Array[GSMapVolumeNode]) -> void:
+		for n in all:
+			if n.volume.kind == kind:
+				nodes.append(n)
+		on.resize(nodes.size())
+
+	## The active volumes' boxes. A change makes another array, so a caller may keep the one it was given.
+	func current() -> Array[AABB]:
+		var same := true
+		for i in nodes.size():
+			var now := int(nodes[i].active())
+			if on[i] != now:
+				on[i] = now
+				same = false
+		if not same:
+			_gather()
+		return boxes
+
+	func _gather() -> void:
+		var out: Array[AABB] = []  # perf-lint: allow alloc only when a volume turns on or off
+		for i in nodes.size():
+			if on[i] == 1:
+				out.append_array(nodes[i].volume.brush_boxes())
+		boxes = out

@@ -225,3 +225,70 @@ func _test_native_touched() -> void:
 	_check(runs[0].size() > 10, "the walkers are hurt on the way: %d hits" % runs[0].size())
 	_check(runs[0] == runs[1], "and every hit is the same, tick, body, amount and volume")
 	_done()
+
+
+## Four doors, two of them sent on their way, with one body in the way, one riding and one far off; what each did.
+func _movers_run(native: bool) -> Array:
+	GSMapMoverSet.native = native
+	var records: Array = []
+	for i in 4:
+		records.append(_rec(i, "func_door", "slab%d" % i, []))
+	var w := _world(records, [])
+	var io: GSMapIO = w[0]
+	var vols: GSMapVolumes = w[1]
+	var movers: Array = []
+	var nodes: Array[Node3D] = []
+	for i in 4:
+		var x := 10.0 * i
+		movers.append(GSMapMover.from_record({"entity": i, "model": 1, "kind": "slide", "classname": "func_door",
+				"targetname": "slab%d" % i, "direction": [1, 0, 0], "distance": 2.0, "travel_time": 2.0, "wait": 1.0,
+				"origin": [x, 0, 0], "mins": [x - 1.0, 0, -1], "maxs": [x + 1.0, 2, 1], "solid": true}))
+	io.bind_movers(movers)
+	for i in 4:
+		var n := Node3D.new()
+		nodes.append(n)
+		(io.find("slab%d" % i)[0] as GSMapMoverNode).node = n
+	var log: Array = []
+	io.move_fn = func(body: Variant, motion: Variant) -> void: log.append([io.now, body, motion])
+	io.start()
+	io.send("slab0", "Open")
+	io.send("slab2", "Open")
+	var bodies := [_body(1, Vector3(1.5, 0, 0)), _body(2, Vector3(20, 2.0, 0)), _body(3, Vector3(90, 0, 0))]
+	for i in 400:
+		_run_ticks(io, vols, 1, func(_t: int) -> Array: return bodies)
+		log.append(nodes.map(func(n: Node3D) -> Transform3D: return n.transform))
+	io.move_fn = Callable()
+	for n in nodes:
+		n.free()
+	return log
+
+
+func _test_native_movers() -> void:
+	_section("the native mover set pushes, carries and shows the same as the script")
+	var was := GSMapMoverSet.native
+	var script := _movers_run(false)
+	var before := GSMapMoverSet.answers
+	var sim := _movers_run(true)
+	GSMapMoverSet.native = was
+	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
+	_check(GSMapMoverSet.answers > before or OS.has_environment("CI"), "gs-sim answers for the movers")
+	print("  ", GSMapMoverSet.describe_native())
+	_check(script.size() > 410, "bodies were moved on the way: %d entries" % script.size())
+	_check(script == sim, "and every move and pose is the same")
+	_done()
+
+
+func _test_box_cache() -> void:
+	_section("ladder boxes are gathered again only when a volume turns on or off")
+	var lo := Vector3.ZERO
+	var w := _world([_rec(0, "func_ladder", "lad", [])], [
+		_vol(0, "ladder", "func_ladder", lo, lo + Vector3.ONE, {"targetname": "lad"}),
+		_vol(-1, "ladder", "func_ladder", lo + Vector3(5, 0, 0), lo + Vector3(6, 1, 1))])
+	var vols: GSMapVolumes = w[1]
+	var first := vols.ladder_boxes()
+	_check(first.size() == 2 and is_same(first, vols.ladder_boxes()), "two ladders, one list")
+	(w[0] as GSMapIO).find("lad")[0].enabled = false
+	_check(vols.ladder_boxes().size() == 1 and first.size() == 2, "one off: another list, the old one untouched")
+	(w[0] as GSMapIO).find("lad")[0].enabled = true
+	_check(vols.ladder_boxes() == first and vols.water_boxes().is_empty(), "on again: both, and no water")
+	_done()

@@ -4,8 +4,8 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 199
-const SECTIONS := 21
+const CHECKS := 208
+const SECTIONS := 23
 
 
 func _ready() -> void:
@@ -16,6 +16,8 @@ func _ready() -> void:
 func _run() -> void:
 	print("gs-map volumes")
 	_test_native_touched()
+	_test_native_movers()
+	_test_box_cache()
 	_test_hurt_cycle()
 	_test_hurt_model_and_kind()
 	_test_hurt_team_filter()

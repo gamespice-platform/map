@@ -15,8 +15,12 @@ const BLOCK_DAMAGE_PERIOD := 0.25
 
 var mover: GSMapMover = null
 ## The solid the mover pushes with at rest: its frame in the world and half extents (metres).
-var hit_frame := Transform3D.IDENTITY
-var hit_half := Vector3.ZERO
+var hit_frame := Transform3D.IDENTITY:
+	set(v): hit_frame = v; motion_rev += 1
+var hit_half := Vector3.ZERO:
+	set(v): hit_half = v; motion_rev += 1
+## Goes up whenever the motion or the box changes; [GSMapMoverSet] reads both again then.
+var motion_rev := 0
 ## Bodies the box overlapped last step, by id: their feet, the push they got and the steps in a row it moved them
 ## less than half of it (typed columns instead of a record per body per step).
 var _inside: Dictionary[Variant, Vector3] = {}
@@ -33,14 +37,16 @@ var locked := false
 ## Slide, hinge and button: fraction at the move's start, its target, the start tick, and seconds a full travel takes.
 var _from := 0.0
 var _to := 0.0
-var _t0 := 0
+var _t0 := 0:
+	set(v): _t0 = v; motion_rev += 1
 var _tt := 1.0
 var _in := false
 ## A hinge's turn direction, 1 or -1 times the record's degrees; a door that opens away from its opener picks it on opening.
 var _side := 1.0
 var _gen := 0
 ## Spin: angle (radians) at the start tick and the signed turn rate; a train: distance along its path and signed speed.
-var _a0 := 0.0
+var _a0 := 0.0:
+	set(v): _a0 = v; motion_rev += 1
 var _v := 0.0
 var _last_dir := 1.0
 ## A spinner's velocity at [code]_t0[/code] and its acceleration (rad/s^2, 0 for none); it ramps from one to [code]_v[/code].
@@ -69,6 +75,7 @@ var _memo_p1 := Transform3D.IDENTITY
 ## Gives the entity its record; the starting pose and a train's path are read from it.
 func set_mover(m: GSMapMover) -> void:
 	mover = m
+	motion_rev += 1
 	_pose_gen += 1
 	_sweep.invalidate()
 	animated = true
