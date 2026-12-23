@@ -382,7 +382,8 @@ func _stand_ins() -> void:
 	_check("a lit map keeps its lightmap on a flat stand-in", lit_flat is ShaderMaterial and (lit_flat as ShaderMaterial).get_shader_parameter("lightmap") != null
 			and (lit_flat as ShaderMaterial).get_shader_parameter("albedo_tex") != null)
 	var lit_brick: Material = lit_for.call({"free": "pbr:pbr_Bricks059", "colour": [0.4, 0.2, 0.1], "lightmap_page": 0})
-	_check("and on a kind stand-in, tinted", lit_brick is ShaderMaterial and (lit_brick as ShaderMaterial).get_shader_parameter("tint") != Vector3.ONE)
+	var lit_tint: Variant = (lit_brick as ShaderMaterial).get_shader_parameter("tint") if lit_brick is ShaderMaterial else null
+	_check("and on a kind stand-in, tinted with a Color (a Vector3 skips the sRGB conversion)", lit_tint is Color and lit_tint != Color.WHITE)
 	_check("stand_in_kind reads the converter's words", s.stand_in_kind("Bricks059") == &"brick" and s.stand_in_kind("nature/grass01") == &"grass"
 			and s.stand_in_kind("models/blank") == &"")
 	_completed += 1

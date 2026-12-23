@@ -216,7 +216,7 @@ func _material_callable(world: RefCounted, generated: Dictionary, library: Dicti
 				m.set_shader_parameter("has_blend", true)
 		elif library.has(free) and not free2.is_empty():
 			m = _blended_material(library[free], library[free2], free)
-			(m as ShaderMaterial).set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+			(m as ShaderMaterial).set_shader_parameter("tint", tint)
 		elif library.has(free):
 			m = _pbr_material(library[free], free)
 			(m as StandardMaterial3D).albedo_color = tint
@@ -535,7 +535,8 @@ func _lightmapped(world: RefCounted, rec: Dictionary, free: String, tint: Color,
 	m.shader = LIGHTMAPPED
 	m.set_shader_parameter("albedo_tex", tex)
 	m.set_shader_parameter("lightmap", world.lightmap_page(int(rec["lightmap_page"])))
-	m.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
+	# A Color, not a Vector3: only a Color is converted for `source_color`, and a Vector3 drew a 0.5 tint as 0.74.
+	m.set_shader_parameter("tint", tint)
 	m.set_shader_parameter("metres", metres)
 	if not set_dir.is_empty():
 		for pair in [["normal", "normal_tex"], ["roughness", "rough_tex"], ["ao", "ao_tex"]]:
