@@ -48,3 +48,19 @@ static func containing(props: Array, catalogue: Object, point: Vector3, margin: 
 			return index
 
 	return -1
+
+
+## Fills [param table] (gs-sim's [code]GSSimPropBoxes[/code]) with [param props] in order, the pieces of each
+## id once: what [method containing] reads, for a native walk of the same question.
+static func fill(table: RefCounted, props: Array, catalogue: Object) -> void:
+	table.call(&"clear")
+	var kinds: Dictionary = {}
+	var has_pieces := catalogue != null and ResourceLoader.exists(PROP_PIECES_SCRIPT)
+	for prop: Dictionary in props:
+		var id: Variant = prop["id"]
+		if not kinds.has(id):
+			var pieces: Array[PackedVector3Array] = []
+			if has_pieces:
+				pieces.assign(catalogue.call(&"pieces_of", id) as Array)
+			kinds[id] = int(table.call(&"add_kind", pieces))
+		table.call(&"add", prop["transform"], prop["size"], kinds[id])

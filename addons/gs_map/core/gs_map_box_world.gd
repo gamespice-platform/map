@@ -70,6 +70,12 @@ var doc: Dictionary = {}
 ## transform's origin is the middle of the prop's footprint on the floor.
 var props: Array[Dictionary] = []
 
+## Off: which prop a point is on is asked in script, as without gs-sim's [code]GSSimPropBoxes[/code].
+var native_props: bool = true
+var _prop_table: RefCounted = null
+var _prop_table_asked: bool = false
+var _prop_table_size: int = -1
+
 ## The tick rate a door's seconds are counted in. Set by the game before it builds.
 var tick_rate: int = 64
 
@@ -164,6 +170,7 @@ func clear() -> void:
 		child.queue_free()
 
 	props.clear()
+	props_moved()
 	_drawn_at.clear()
 	_missing.clear()
 	_bounds = AABB()
@@ -710,7 +717,34 @@ func prop_from_hit(collider: Object, shape_index: int) -> int:
 ## Which live prop [param point] is on, within [constant HIT_MARGIN]; its catalogue pieces when
 ## it has some (gs-props' GSPropPieces), else its box. -1 for none.
 func prop_containing(point: Vector3) -> int:
-	return GSMapPropQuery.containing(props, catalogue, point, HIT_MARGIN, _prop_live)
+	var table := prop_table()
+	if table == null:
+		return GSMapPropQuery.containing(props, catalogue, point, HIT_MARGIN, _prop_live)
+	var index := int(table.call(&"containing", point, HIT_MARGIN, 0))  # perf-lint: allow dynamic_call one call a shot
+	while index >= 0 and not _prop_live(index):
+		index = int(table.call(&"containing", point, HIT_MARGIN, index + 1))  # perf-lint: allow dynamic_call broken props only
+	return index
+
+
+## gs-sim's [code]GSSimPropBoxes[/code] holding every one of [member props] in order (broken ones too: ask
+## [method _prop_live]), built on the first question after a build; null when the library lacks it or
+## [member native_props] is off. A game that moves a placed prop calls [method props_moved].
+func prop_table() -> RefCounted:
+	if not native_props:
+		return null
+	if not _prop_table_asked:
+		_prop_table_asked = true
+		if ClassDB.class_exists(&"GSSimPropBoxes"):
+			_prop_table = ClassDB.instantiate(&"GSSimPropBoxes") as RefCounted
+	if _prop_table != null and _prop_table_size != props.size():
+		GSMapPropQuery.fill(_prop_table, props, catalogue)
+		_prop_table_size = props.size()
+	return _prop_table
+
+
+## Forgets the native table, so the next question reads [member props] again.
+func props_moved() -> void:
+	_prop_table_size = -1
 
 
 func prop_id(index: int) -> StringName:
