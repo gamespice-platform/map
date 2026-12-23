@@ -4,7 +4,7 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 197
+const CHECKS := 199
 const SECTIONS := 21
 
 
