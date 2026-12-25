@@ -4,7 +4,7 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 208
+const CHECKS := 211
 const SECTIONS := 23
 
 
@@ -455,6 +455,7 @@ func _test_effects_sounds() -> void:
 		_rec(5, "ambient_generic", "voice", [["message", "vo/line.wav"]]),
 		_rec(6, "env_fire", "fire", [["StartDisabled", "1"], ["origin", "0 0 0"], ["firesize", "100"]]),
 		_rec(7, "env_sprite", "spr"),
+		_rec(8, "point_spotlight", "lamp", [["spawnflags", "0"]]),
 	])
 	var fx: Array = []
 	var ev: Array = []
@@ -469,6 +470,11 @@ func _test_effects_sounds() -> void:
 	_check(fx[fx.size() - 1] == ["steam", "steam", false], "TurnOff")
 	io.send("spr", "HideSprite")
 	_check(fx[fx.size() - 1] == ["sprite", "spr", false], "HideSprite")
+	_check(fx.has(["point_spotlight", "lamp", false]), "a spotlight without Start On starts dark")
+	io.send("lamp", "LightOn")
+	_check(fx[fx.size() - 1] == ["point_spotlight", "lamp", true], "LightOn")
+	io.send("lamp", "LightOff")
+	_check(fx[fx.size() - 1] == ["point_spotlight", "lamp", false], "LightOff")
 	io.send("shake", "StartShake")
 	_check(ev[0][0] == "shake", "StartShake is an event")
 	var bodies := [_body(1, Vector3(1, 0, 0)), _body(2, Vector3(50, 0, 0))]

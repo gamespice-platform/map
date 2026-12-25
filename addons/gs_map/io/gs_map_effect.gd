@@ -13,6 +13,9 @@ func _configure() -> void:
 	effect_kind = classname.to_lower().trim_prefix("env_")
 	if effect_kind == "info_particle_system":
 		effect_kind = "particles"
+	# A spotlight starts lit by its "Start On" flag, not by StartDisabled (GSMapFx draws the same set).
+	if classname.to_lower() == "point_spotlight":
+		enabled = has_spawnflag(1)
 
 
 func on_map_spawn(io: RefCounted) -> void:
@@ -26,12 +29,12 @@ func _enabled_changed(io: RefCounted, on: bool) -> void:
 
 func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
 	match name:
-		"showsprite", "start", "startfire", "startspark", "turnon", "enable", "startsteam", "startbeam":
+		"showsprite", "start", "startfire", "startspark", "turnon", "enable", "startsteam", "startbeam", "lighton":
 			if not ONE_SHOT.has(classname.to_lower()):
 				set_enabled(io, true)
 				return true
 			return false
-		"hidesprite", "stop", "extinguish", "stopspark", "turnoff", "disable", "stopsteam", "stopbeam":
+		"hidesprite", "stop", "extinguish", "stopspark", "turnoff", "disable", "stopsteam", "stopbeam", "lightoff":
 			if not ONE_SHOT.has(classname.to_lower()):
 				set_enabled(io, false)
 				return true
