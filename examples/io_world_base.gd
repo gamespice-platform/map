@@ -59,6 +59,8 @@ func _test_door_standin() -> void:
 	e.bind_node(door)
 	_check(door.position == Vector3(3, 0, 4) and is_equal_approx(door.rotation.y, deg_to_rad(90.0)), "the node sits at the hinge, yawed by the entity's angles")
 	_check(door.get_node_or_null("Panel") is MeshInstance3D and door.get_node_or_null("col_solid") is AnimatableBody3D, "with a drawn panel and a body of its own")
+	var wood := ((door.get_node("Panel") as MeshInstance3D).mesh.surface_get_material(0) as StandardMaterial3D).albedo_texture
+	_check(wood != null and wood.get_width() > 4, "and the panel is textured, not one flat colour")
 	_check((door.get_node("Panel") as Node3D).position.z < 0.0, "the panel lies along local +Y of the source entity")
 	io.start()
 	io.send("pd", "Open")

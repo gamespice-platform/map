@@ -2,7 +2,7 @@ extends "io_world_base.gd"
 
 ## Toggle brushes, breakables, movers and their replication on [GSMapIO] (work package 6).
 
-const CHECKS := 213
+const CHECKS := 214
 const SECTIONS := 17
 const TUNNEL := "res://examples/bsp_mesh/zm_4way_tunnel.entities.json"
 
