@@ -268,12 +268,18 @@ func _cone(at: Vector3, dir: Vector3, length: float, col: Color) -> MeshInstance
 	return m
 
 
+## Peak alpha of one cone wall; both walls are drawn and neighbouring cones add up, so it stays low.
+const CONE_ALPHA := 0.14
+## A CylinderMesh's side runs from UV.y 0 to 0.5 (the caps use the rest): the fade has to end there.
+const CONE_SIDE_V := 0.5
+
 const BEAM_SHADER := """shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform float side_v = 0.5;
 void fragment() {
 	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.0);
-	float along = pow(1.0 - clamp(UV.y, 0.0, 1.0), 1.5);
+	float along = pow(1.0 - clamp(UV.y / side_v, 0.0, 1.0), 1.5);
 	ALBEDO = tint.rgb;
 	ALPHA = tint.a * edge * along;
 }
@@ -281,7 +287,7 @@ void fragment() {
 
 
 func _cone_material(col: Color) -> ShaderMaterial:
-	var key := "cone_%d_%d_%d" % [int(col.r * 6.0), int(col.g * 6.0), int(col.b * 6.0)]
+	var key := "cone_%d_%d_%d_%d" % [int(col.r * 6.0), int(col.g * 6.0), int(col.b * 6.0), int(col.a * 4.0)]
 	if _mats.has(key):
 		return _mats[key]
 	if not _tex.has("beam_shader"):
@@ -290,7 +296,8 @@ func _cone_material(col: Color) -> ShaderMaterial:
 		_tex["beam_shader"] = sh
 	var m := ShaderMaterial.new()
 	m.shader = _tex["beam_shader"]
-	m.set_shader_parameter("tint", Color(col.r, col.g, col.b, 0.35))
+	m.set_shader_parameter("tint", Color(col.r, col.g, col.b, CONE_ALPHA * col.a))
+	m.set_shader_parameter("side_v", CONE_SIDE_V)
 	_mats[key] = m
 	return m
 

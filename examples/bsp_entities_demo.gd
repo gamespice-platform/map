@@ -2,10 +2,10 @@ extends Node3D
 
 ## [GSMapEntities] on a real converted map's entity data.
 
-const CHECKS := 53
+const CHECKS := 55
 ## The ribbon comparison, run only where gs-sim has the native trail.
 const NATIVE_CHECKS := 2
-const SECTIONS := 8
+const SECTIONS := 9
 const REAL := "res://examples/bsp_mesh/zm_4way_tunnel.entities.json"
 
 var _passed := 0
@@ -34,6 +34,7 @@ func _run() -> void:
 		_test_push()
 	_test_trails()
 	_test_decal_kinds()
+	_test_cones()
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])
 	for line in _failures:
@@ -181,6 +182,21 @@ func _test_decal_kinds() -> void:
 	var fx := GSMapFx.new()
 	_check(fx._kind_of("props/decal_prison01a").is_empty(), "an unknown name draws nothing")
 	_check(str(fx._kind_of("decals/blood3")[0]) == "blood" and str(fx._kind_of("decals/oilstain")[0]) == "stain", "known names keep their kind")
+	_done()
+
+
+func _test_cones() -> void:
+	_section("a point_spotlight cone is faint and has faded out at its wide end")
+	var fx := GSMapFx.new()
+	var cone := fx._cone(Vector3.ZERO, Vector3.DOWN, 6.0, Color.WHITE)
+	var side_v := 0.0
+	var arrays := (cone.mesh as CylinderMesh).get_mesh_arrays()
+	for uv: Vector2 in arrays[Mesh.ARRAY_TEX_UV]:
+		side_v = maxf(side_v, uv.y)
+	var mat := cone.material_override as ShaderMaterial
+	_check(is_equal_approx(side_v, float(mat.get_shader_parameter("side_v"))), "the fade ends where the cone's side does: %s" % side_v)
+	_check((mat.get_shader_parameter("tint") as Color).a <= 0.15, "one cone wall stays faint")
+	cone.free()
 	_done()
 
 
