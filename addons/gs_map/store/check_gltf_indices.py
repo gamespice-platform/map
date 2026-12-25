@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail if any glTF/GLB under the given folders has a primitive whose indices reach past its vertex count (the engine
+"""Fail if any glTF/GLB under the given folders cannot be read, is cut short, or has a primitive whose indices reach past its vertex count (the engine
 errors per read and names no file). Usage: check_gltf_indices.py DIR... ; exit 1 and one line per bad model."""
 import base64, json, os, struct, sys
 
@@ -38,6 +38,13 @@ def load(path):
 def check(path):
     js, bufs = load(path)
     acc, views = js.get("accessors", []), js.get("bufferViews", [])
+    if js.get("accessors") and not views:
+        return "no bufferViews"
+    for vi, view in enumerate(views):
+        buf = bufs[view.get("buffer", 0)]
+        end = view.get("byteOffset", 0) + view["byteLength"]
+        if buf is None or end > len(buf):
+            return "bufferView %d ends at byte %d of %d (cut short)" % (vi, end, len(buf or b""))
     for mi, mesh in enumerate(js.get("meshes", [])):
         for pi, prim in enumerate(mesh.get("primitives", [])):
             if "indices" not in prim or "POSITION" not in prim.get("attributes", {}):
