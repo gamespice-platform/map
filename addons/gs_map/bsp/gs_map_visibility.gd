@@ -12,6 +12,10 @@ const NATIVE_CLASS := &"GSSimMapVis"
 
 ## Off: a map set up from now on walks its clusters, items and lights in script, for a side by side check.
 static var native_walk := true
+## GameSpice Sim's filter of the nodes entering and leaving the tree, found by name.
+const WATCH_CLASS := &"GSSimTreeWatch"
+## What a subclass may replace; one that does hears of every node in script.
+const LIGHT_HOOKS: PackedStringArray = ["_on_light_added", "_on_light_removed"]
 
 enum Mode { OFF, PVS, OCCLUDERS, BOTH }
 enum Shadows { NONE, ALL, REACHING }
@@ -71,6 +75,7 @@ var _no_lights: Array[Dictionary] = []
 var _light_nodes: Array[Light3D] = []
 var _drawn_scratch: Array[AABB] = []   # reused by _gather_drawn so a camera jump allocates no list for it
 var _lights_tree: SceneTree = null
+var _light_watch: Object = null   # the native watch of the lights; null while the tree signals are connected instead
 # Sun instance id -> [signature of its receivers, their count, ReceiverGrid]; see _grid_for.
 var _grids := {}
 
@@ -673,13 +678,19 @@ func _watch_lights() -> void:
 		return
 	_unwatch_lights()
 	_lights_tree = tree
-	tree.node_added.connect(_on_light_added)
-	tree.node_removed.connect(_on_light_removed)
+	if native_walk and ClassDB.class_exists(WATCH_CLASS) and not GSNativeHooks.overridden(self, GSMapVisibility, LIGHT_HOOKS, "map lights"):
+		_light_watch = ClassDB.instantiate(WATCH_CLASS)
+		var none := PackedStringArray()
+		_light_watch.call(&"watch", tree, PackedStringArray(["Light3D"]), none, none, _on_light_added, _on_light_removed)
+	else:
+		tree.node_added.connect(_on_light_added)
+		tree.node_removed.connect(_on_light_removed)
 	_light_nodes.clear()
 	for l in tree.root.find_children("*", "Light3D", true, false):
 		_light_nodes.append(l as Light3D)
 
 
+# native-twin: GSSimTreeWatch.watch
 func _on_light_added(n: Node) -> void:
 	if n is Light3D and not _light_nodes.has(n):
 		_light_nodes.append(n as Light3D)
@@ -691,7 +702,10 @@ func _on_light_removed(n: Node) -> void:
 
 
 func _unwatch_lights() -> void:
-	if _lights_tree != null and is_instance_valid(_lights_tree):
+	if _light_watch != null:
+		_light_watch.call(&"stop")
+		_light_watch = null
+	elif _lights_tree != null and is_instance_valid(_lights_tree):
 		_lights_tree.node_added.disconnect(_on_light_added)
 		_lights_tree.node_removed.disconnect(_on_light_removed)
 	_lights_tree = null
