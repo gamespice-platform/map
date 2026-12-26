@@ -2,7 +2,7 @@ extends Node3D
 
 ## [GSMapEntities] on a real converted map's entity data.
 
-const CHECKS := 55
+const CHECKS := 56
 ## The ribbon comparison, run only where gs-sim has the native trail.
 const NATIVE_CHECKS := 2
 const SECTIONS := 9
@@ -197,6 +197,11 @@ func _test_cones() -> void:
 	_check(is_equal_approx(side_v, float(mat.get_shader_parameter("side_v"))), "the fade ends where the cone's side does: %s" % side_v)
 	_check((mat.get_shader_parameter("tint") as Color).a <= 0.15, "one cone wall stays faint")
 	cone.free()
+	fx.sky_room = [[-10, -10, 990], [10, 10, 1010]]
+	var spot := func(z: int) -> Dictionary: return {"classname": "point_spotlight", "pairs": [["origin", "0 0 %d" % z], ["spawnflags", "1"], ["angles", "90 0 0"]]}
+	var built := fx.build([spot.call(0), spot.call(1000)])
+	_check(int(fx.stats["cones"]) == 1, "a spotlight in the 3D skybox room draws no cone: %s" % fx.stats)
+	built.free()
 	_done()
 
 

@@ -24,6 +24,9 @@ var trail_target_fn := Callable()
 var view_range := 60.0
 var decal_range := 22.0
 var stats := {}
+## The world manifest's `sky3d.room` (two corners, source units). Effects inside the miniature
+## skybox are left out: at map scale they would hang in mid-air over the level.
+var sky_room: Array = []
 
 var _tex := {}
 var _mats := {}
@@ -42,6 +45,8 @@ func build(records: Array) -> Node3D:
 		if not r is Dictionary:
 			continue
 		var rec: Dictionary = r
+		if _in_sky_room(rec):
+			continue
 		match str(rec.get("classname", "")):
 			"env_sprite", "env_lightglow":
 				sprites.append(rec)
@@ -58,6 +63,18 @@ func build(records: Array) -> Node3D:
 	_trails(root, trails)
 	GSLog.info(CHANNEL, "drawn", stats)
 	return root
+
+
+func _in_sky_room(rec: Dictionary) -> bool:
+	if sky_room.size() < 2:
+		return false
+	var f: PackedFloat64Array = str(_keys(rec).get("origin", "")).split_floats(" ", false)
+	if f.size() < 3:
+		return false
+	for i in 3:
+		if f[i] < float(sky_room[0][i]) or f[i] > float(sky_room[1][i]):
+			return false
+	return true
 
 
 static func _keys(rec: Dictionary) -> Dictionary:
