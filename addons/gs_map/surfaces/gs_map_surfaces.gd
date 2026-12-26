@@ -45,6 +45,8 @@ func _warm_textures_async(world: RefCounted, sets: Dictionary, dir: String, slic
 		used[str(rec.get("free2", ""))] = true
 		if use_original_textures and str(rec.get("orig", "")) != "":
 			files.append(dir.path_join(str(rec["orig"])))
+			if str(rec.get("orig2", "")) != "":
+				files.append(dir.path_join(str(rec["orig2"])))
 	var lit: bool = use_lightmap and world.has_lightmap()
 	var library: Dictionary = sets["library"]
 	var generated: Dictionary = sets["generated"]
@@ -238,21 +240,33 @@ func _material_callable(world: RefCounted, generated: Dictionary, library: Dicti
 		return m
 
 
-## The material of a surface drawn with the map's own texture at the mesh UVs, or null when the pack has no such file. One per texture and lightmap page.
+## The material of a surface drawn with the map's own texture at the mesh UVs, or null when the pack has no such file. A terrain with a second texture (`orig2`) mixes to it by the vertex weight. One per texture pair and lightmap page.
 func _original_material(world: RefCounted, rec: Dictionary, dir: String, lit: bool, cache: Dictionary) -> Material:
 	var file := dir.path_join(str(rec["orig"]))
-	var key := "orig|%s|%s|%s" % [file, rec.get("lightmap_page", -1) if lit else -1, rec.get("emissive", false)]
+	var second := str(rec.get("orig2", ""))
+	var key := "orig|%s|%s|%s|%s" % [file, second, rec.get("lightmap_page", -1) if lit else -1, rec.get("emissive", false)]
 	if cache.has(key):
 		return cache[key]
 	var tex := _file_texture(file)
 	if tex == null:
 		return null
+	var tex2: Texture2D = null if second.is_empty() else _file_texture(dir.path_join(second))
 	var m: Material
 	if lit:
 		var sm := _lightmapped(world, rec, "orig", Color.WHITE, "", "", tex)
 		if sm is ShaderMaterial:
 			(sm as ShaderMaterial).set_shader_parameter("use_uv", true)
+			if tex2 != null:
+				(sm as ShaderMaterial).set_shader_parameter("albedo2_tex", tex2)
+				(sm as ShaderMaterial).set_shader_parameter("has_blend", true)
 		m = sm
+	elif tex2 != null:
+		var bm := ShaderMaterial.new()
+		bm.shader = BLENDED
+		bm.set_shader_parameter("albedo_tex", tex)
+		bm.set_shader_parameter("albedo2_tex", tex2)
+		bm.set_shader_parameter("use_uv", true)
+		m = bm
 	else:
 		var st := StandardMaterial3D.new()
 		st.albedo_texture = tex

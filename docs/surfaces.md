@@ -88,7 +88,7 @@ A box-document game without a converted pack gets baked light from `GSMapBoxBake
 
 ## The map's own textures (internal `_orig` packs)
 
-`GSMapSurfaces.use_original_textures` (default off) draws a surface with the map's own texture where its record has `orig` (a PNG beside the pack, written by `gs-map-convert` `bsp.py regen <map> --orig-textures --name <map>_orig`). The mesh UVs already are source coordinate over source texture size, so original tiling and alignment come out as authored: the unlit path is a plain `StandardMaterial3D`, the lit path is `lightmapped.gdshader` with `use_uv` on. A surface with no `orig`, or a missing file, keeps its free replacement. Such a pack is internal, never published, never committed.
+`GSMapSurfaces.use_original_textures` (default off) draws a surface with the map's own texture where its record has `orig` (a PNG beside the pack, written by `gs-map-convert` `bsp.py regen <map> --orig-textures --name <map>_orig`). The mesh UVs already are source coordinate over source texture size, so original tiling and alignment come out as authored: the unlit path is a plain `StandardMaterial3D`, the lit path is `lightmapped.gdshader` with `use_uv` on. A terrain record with `orig2` (its material's second texture) mixes linearly from `orig` to it by the vertex alpha, at the same UVs, lit and unlit. A surface with no `orig`, or a missing file, keeps its free replacement. Such a pack is internal, never published, never committed.
 
 ## Texture quality tiers
 

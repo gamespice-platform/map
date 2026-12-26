@@ -7,6 +7,7 @@ uniform sampler2D albedo2_tex : source_color, filter_linear_mipmap_anisotropic, 
 uniform vec3 tint : source_color = vec3(1.0);    // a map pin's tint, over both layers
 uniform float metres = 2.0;
 uniform float sharpness = 4.0;
+uniform bool use_uv = false;    // the author's own textures: mesh UV and a linear mix, as in lightmapped.gdshader
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -25,6 +26,10 @@ vec3 tri(sampler2D t, vec3 w) {
 void fragment() {
 	vec3 w = pow(abs(wnorm), vec3(sharpness));
 	w /= w.x + w.y + w.z;
-	ALBEDO = mix(tri(albedo_tex, w), tri(albedo2_tex, w), smoothstep(0.25, 0.75, blend_w)) * tint;
+	if (use_uv) {
+		ALBEDO = mix(texture(albedo_tex, UV).rgb, texture(albedo2_tex, UV).rgb, blend_w) * tint;
+	} else {
+		ALBEDO = mix(tri(albedo_tex, w), tri(albedo2_tex, w), smoothstep(0.25, 0.75, blend_w)) * tint;
+	}
 	ROUGHNESS = 0.9;
 }

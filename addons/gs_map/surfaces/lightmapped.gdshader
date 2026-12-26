@@ -99,7 +99,9 @@ void fragment() {
 	if (use_uv) {
 		s = texture(albedo_tex, UV).rgb * tint;
 	}
-	if (has_blend) {
+	if (has_blend && use_uv) {
+		s = mix(s, texture(albedo2_tex, UV).rgb * tint, blend_w);    // the author's own blend: linear in the vertex alpha
+	} else if (has_blend) {
 		vec3 s2 = (texture(albedo2_tex, wpos.zy / metres).rgb * w.x
 				+ texture(albedo2_tex, wpos.xz / metres).rgb * w.y
 				+ texture(albedo2_tex, wpos.xy / metres).rgb * w.z) * tint;

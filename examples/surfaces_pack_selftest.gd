@@ -6,6 +6,25 @@ extends Node
 const POOL := "res://gs_cloud/synth/1/surfaces"
 const MISSING_ROOT := "res://shell_without_surfaces"
 
+
+## What the lit material reads of a drawn world.
+class LitWorld extends RefCounted:
+	var floor_lift := 1.0
+	var lightmap_max_chroma_ratio := 0.0
+
+	func lightmap_page(_page: int) -> Texture2D:
+		return null
+
+	func lightmap_scale() -> float:
+		return 1.0
+
+	func light_floor() -> Color:
+		return Color.BLACK
+
+	func flat_shade() -> float:
+		return 0.0
+
+
 var _passed := 0
 var _failed := 0
 
@@ -87,9 +106,28 @@ func _run() -> void:
 	var fallback := grid._stand_in_material(RefCounted.new(), door, {"file": small}, {}) as StandardMaterial3D
 	_check(fallback != null and fallback.albedo_color.is_equal_approx(Color(0.55, 0.7, 0.42)), "a pack fallback albedo takes the pinned tint")
 
+	_check_second_layer(white)
+
 	GSMapSurfaces.fallback_roots = PackedStringArray()
 	print("RESULT %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## An internal pack's terrain draws both of its own textures, mixed by the vertex weight; one without a second stays plain.
+func _check_second_layer(img: Image) -> void:
+	var dir := ProjectSettings.globalize_path("user://")
+	for f: String in ["orig_a.png", "orig_b.png"]:
+		img.save_png(dir.path_join(f))
+	var own := GSMapSurfaces.new()
+	var two := {"orig": "orig_a.png", "orig2": "orig_b.png", "alpha_offset": 0}
+	var cache := {}
+	var unlit := own._original_material(RefCounted.new(), two, dir, false, cache) as ShaderMaterial
+	_check(unlit != null and unlit.get_shader_parameter("use_uv") == true and unlit.get_shader_parameter("albedo2_tex") != null, "an unlit original terrain draws its second texture")
+	_check(own._original_material(RefCounted.new(), {"orig": "orig_a.png"}, dir, false, cache) is StandardMaterial3D, "the same first texture without a second stays a plain material")
+	var world := LitWorld.new()
+	two["lightmap_page"] = 0
+	var lit := own._original_material(world, two, dir, true, cache) as ShaderMaterial
+	_check(lit != null and lit.get_shader_parameter("has_blend") == true and lit.get_shader_parameter("use_uv") == true and lit.get_shader_parameter("albedo2_tex") != null, "a lit original terrain draws its second texture")
 
 
 func _build_pack() -> String:
