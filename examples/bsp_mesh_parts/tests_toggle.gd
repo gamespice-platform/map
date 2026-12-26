@@ -1,6 +1,7 @@
 extends "tests_async.gd"
 
 const TOGGLE_FIXTURE := "res://examples/bsp_mesh/fixture"
+const _SurfaceWords := preload("res://addons/gs_map/bsp/gs_map_footing.gd")
 
 ## The toggled-brush collision section of the bsp mesh suite.
 
@@ -44,3 +45,37 @@ func _col_bodies(w: GSMapWorld, model: int) -> int:
 		if int(c.get_meta(&"model", -1)) == model:
 			n += c.find_children("col_*", "CollisionObject3D", true, false).size()
 	return n
+
+
+## The converter's surface words reach the shapes: hulls, collided surfaces and a legacy blob's hulls matched by bounds.
+func _test_surface_words() -> void:
+	_section("surface words reach the collision shapes")
+	var res := GSMapBspMesh.load_prefix(TOGGLE_FIXTURE)
+	_check(res.ok, "the fixture reads")
+	if not res.ok:
+		_done()
+		return
+	var m: GSMapBspMesh = res.value
+	var legacy: Array[CollisionShape3D] = []
+	for h: Dictionary in m.hull_shapes(0):
+		var cs := CollisionShape3D.new()
+		cs.shape = h["shape"].duplicate()
+		legacy.append(cs)
+	for r: Dictionary in m.hulls:
+		r["surface"] = "wood"
+	for r: Dictionary in m.surfaces:
+		if int(r["model"]) == 0:
+			r["collide"] = true
+			r["surface"] = "sand"
+	m._hull_cache.clear()
+	m._concave_cache.clear()
+	var node := CollisionShape3D.new()
+	node.shape = m.hull_shapes(0)[0]["shape"]
+	_check(_SurfaceWords.from_shape(node).get_meta(&"surface", "") == "wood", "a hull's word is on its shape node")
+	_check(m.concave_shapes(0)[0].get_meta(&"surface", "") == "sand", "a collided surface's word is on its shape")
+	_check(_SurfaceWords.tag_legacy(m, legacy) == legacy.size() and legacy[0].get_meta(&"surface", "") == "wood",
+			"every legacy hull is matched by its bounds")
+	for cs in legacy:
+		cs.free()
+	node.free()
+	_done()

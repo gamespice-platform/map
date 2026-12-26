@@ -8,6 +8,7 @@ extends Node3D
 const CHANNEL := "map.world"
 ## Preloaded so a checkout whose class cache predates the file still parses.
 const _TouchDoors := preload("gs_map_touch_doors.gd")
+const _Footing := preload("../bsp/gs_map_footing.gd")
 const HOOKS := ["damage_fn", "move_fn", "event_fn", "effect_fn", "actor_fn", "propdata_fn", "player_fn"]
 
 var mesh: GSMapBspMesh
@@ -585,6 +586,7 @@ func _collide(ctx: Dictionary, model: int, kind: String, moving: bool, layers: D
 	for h: Dictionary in shapes:
 		var cs := CollisionShape3D.new()
 		cs.shape = h["shape"]
+		_Footing.from_shape(cs)
 		if chunks != null:
 			chunks.add(cs)
 		else:
@@ -592,6 +594,7 @@ func _collide(ctx: Dictionary, model: int, kind: String, moving: bool, layers: D
 	for s in concave:
 		var cs2 := CollisionShape3D.new()
 		cs2.shape = s
+		_Footing.from_shape(cs2)
 		if chunks != null:
 			chunks.add(cs2)
 		else:

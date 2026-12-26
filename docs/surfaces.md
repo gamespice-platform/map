@@ -101,3 +101,7 @@ Every triplanar StandardMaterial3D the surfaces build (library set, generated fi
 `GSMapSurfaces.stand_in_texture` (default null) replaces the photo kinds that stand in for a missing PBR set with one texture of the game's own (FC passes its prototype grid, `options.stand_in_texture` of `GSMapDrawnWorld.attach`), tinted to each face's measured colour, so the map keeps its palette. A pack's own small albedo still wins.
 
 A converted map's pinned tint (record `tint` with `generic` = `pbr_X`) multiplies its library set, unless that would take the set away from the face's original `colour` (`GSMapSurfaces.pin_tint`; gs-map-convert's texture gate applies the same rule).
+
+## What a surface sounds like
+
+A collision shape of a converted map carries the converter's `surface` word (`concrete`, `wood`, `metal`, `grate`, `dirt`, `gravel`, `sand`, `grass`, `mud`, `snow`, `carpet`, `tile`, `water`) as meta `surface`, which GameSpice Audio's footstep ray reads. It comes from the manifest's hull and collided-surface records; a game that builds its static world from the legacy blob gets the same words through `split_legacy_hulls`. A shape without a word is the footstep default. Box documents and terrain set the same meta from their own materials.

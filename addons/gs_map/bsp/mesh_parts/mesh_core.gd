@@ -3,6 +3,7 @@ extends "mesh_glass.gd"
 ## The reading, caching, lightmap and mesh-building half of [GSMapBspMesh]; split out only to keep each file small.
 
 const CHANNEL := "gs_map.bsp_mesh"
+const Footing := preload("../gs_map_footing.gd")
 
 const FORMAT := "gs-bsp-mesh"
 ## Packs published before the Dot to GS rename carry the old id. Same layout; read with a deprecation warning
@@ -719,6 +720,7 @@ func _build_hull_shapes(model: int, kinds: PackedStringArray) -> Array[Dictionar
 	for i in recs.size():
 		var shape := ConvexPolygonShape3D.new()
 		shape.points = points[i]
+		Footing.set_word(shape, str(recs[i].get("surface", "")))
 		out.append({"shape": shape, "kind": str(recs[i]["kind"]), "brush": int(recs[i]["brush"])})
 	return out
 
@@ -730,6 +732,7 @@ func split_legacy_hulls(body: StaticBody3D, layers: Dictionary) -> Dictionary:
 	for child in body.get_children():
 		if child is CollisionShape3D and (child as CollisionShape3D).shape is ConvexPolygonShape3D:
 			solids.append(child)
+	Footing.tag_legacy(self, solids)
 	var moved := {}
 	for kind: String in layers:
 		var dest := StaticBody3D.new()
@@ -780,6 +783,7 @@ func _build_concave_shapes(model: int) -> Array[ConcavePolygonShape3D]:
 	for f: PackedVector3Array in faces:
 		out.append(ConcavePolygonShape3D.new())
 		out[-1].set_faces(f)
+		Footing.set_word(out[-1], str(recs[out.size() - 1].get("surface", "")))
 	return out
 
 
