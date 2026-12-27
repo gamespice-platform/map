@@ -75,16 +75,14 @@ static func apply(surfaces: GSMapSurfaces, quality: int, bytes_at_reference: int
 
 
 ## The tier folders to look for a set in, best first for [param quality]: its own, then each lower one, then each higher one. Empty for a value outside [constant ORDER] (the caller keeps the manifest's tier).
+# hot-script: rules which folder a map load reads for the player's setting
 static func tier_folders(quality: int) -> PackedStringArray:
-	var out := PackedStringArray()
 	var rank := ORDER.find(quality)
 	if rank < 0:
-		return out
-	for i in range(rank, -1, -1):
-		out.append(FOLDERS[i])
-	for i in range(rank + 1, FOLDERS.size()):
-		out.append(FOLDERS[i])
-	return out
+		return PackedStringArray()
+	var down := FOLDERS.slice(0, rank + 1)
+	down.reverse()
+	return PackedStringArray(down + FOLDERS.slice(rank + 1))
 
 
 ## Keeps [member current_quality] at [param store]'s `texture_quality` (duck-typed `get_value` and `changed`, as gs-settings and [GSMenuApplier] use) now and when it changes. A game calls this once with its settings; null does nothing. Surfaces built before a change keep their art, the next map picks the new tier up.

@@ -101,19 +101,13 @@ func _pbr_dir(dir: String, store: String, t: Dictionary) -> String:
 	var id := str(t["file"]).get_file()
 	if store.is_empty() and pbr_library.is_empty() and pbr_libraries.is_empty():
 		return dir.path_join(str(t["file"]))
-	var named := str(t.get("tier", "1k"))
+	var libs := Array(pbr_libraries) + [pbr_library if not pbr_library.is_empty() else dir.path_join(store).simplify_path()]
 	var tiers := GSMapTextureTier.tier_folders(tier_quality)
-	if tiers.is_empty():
-		tiers.append(named)
-	var root := pbr_library if not pbr_library.is_empty() else dir.path_join(store).simplify_path()
-	for tier in tiers:
-		for lib in pbr_libraries:
-			var cand := lib.path_join(id).path_join(tier)
-			if _has_set(cand):
-				return cand
-		if _has_set(root.path_join(id).path_join(tier)):
-			return root.path_join(id).path_join(tier)
-	return root.path_join(id).path_join(named)
+	for tier: String in (tiers if not tiers.is_empty() else PackedStringArray([str(t.get("tier", "1k"))])):
+		for lib: String in libs:
+			if _has_set(lib.path_join(id).path_join(tier)):
+				return lib.path_join(id).path_join(tier)
+	return str(libs[-1]).path_join(id).path_join(str(t.get("tier", "1k")))
 
 
 func _has_set(dir: String) -> bool:
