@@ -395,6 +395,8 @@ func _assemble_mid(_ents: GSMapEntities, options: Dictionary) -> Dictionary:
 			var suns := env.find_children("*", "DirectionalLight3D", true, false)
 			if not we.is_empty():
 				light_with((we[0] as WorldEnvironment).environment, [], suns[0] as DirectionalLight3D if not suns.is_empty() else null)
+	if options.has("phys_props"):
+		mesh.skip_props(options["phys_props"])
 	if bool(options.get("props", true)):
 		add_child(mesh.build_props())
 	if bool(options.get("sounds", true)):
