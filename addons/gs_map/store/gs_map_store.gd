@@ -6,6 +6,15 @@ const CHANNEL := "gs_map.store"
 ## What the one warning tells a developer to do; the steps are in docs/content.md#without-the-slices.
 const HOW_TO_GET := "run gs-map-convert/tools/stage_stores.sh, or point the game's gs-cloud at a server that publishes them (gs-map docs/content.md#without-the-slices)"
 
+## The optional per-tier prop packs, `{id, version, group}` with `{tier}` in the id standing for the tier folder (512, 2k, 4k): a game sets
+## it once (`{"id": "gamemann/common-props-{tier}", "version": "1.0.0", "group": "game-zombie-zone"}`), a map's `licence.store_pack.tiers`
+## overrides it. Empty (the default) uses none.
+static var tier_pack: Dictionary = {}
+## Whether a tier pack that is not on disk yet is downloaded. Off, only one the player already has is used: these packs are gigabytes.
+static var tier_download: bool = false
+## Whether a headless process (a server, a solo server child) takes tier packs too. It draws nothing, so it does not by default.
+static var tier_packs_headless: bool = false
+
 ## Root slice id to `{ids, why}` for every map whose slices could not be had, so [method notice] can say so.
 static var _unfetched: Dictionary = {}
 ## Whether [method ensure] works out the download size first and puts it on the load gate (a few KB of signed manifests, one request per slice).
@@ -50,6 +59,48 @@ static func mount_dir(licence: Dictionary, cloud: Object) -> String:
 		return ""
 	var prefix: String = cloud.call("dependency_prefix", StringName(str(p["id"])), str(p["version"]))
 	return prefix.trim_suffix("/")
+
+
+## The tier pack for the player's texture quality ([member GSMapTextureTier.current_quality]) as `{id, version, group}`, or {} when there is
+## none to fetch: no pack named, no quality set, or Medium, whose 1k art the map's own slice holds. Ultra takes the 4k pack (there is no 8k one).
+static func tier_pack_of(licence: Dictionary) -> Dictionary:
+	var spec: Variant = pack_of(licence).get("tiers", tier_pack)
+	if not spec is Dictionary or str(spec.get("id", "")).is_empty() or str(spec.get("version", "")).is_empty():
+		return {}
+	for folder in GSMapTextureTier.tier_folders(GSMapTextureTier.current_quality):
+		if folder == "8k":
+			continue
+		if folder == "1k":
+			break
+		return {"id": str(spec["id"]).replace("{tier}", folder), "version": str(spec["version"]), "group": str(spec.get("group", ""))}
+	return {}
+
+
+## Where [method tier_pack_of] is mounted on [param cloud], or "".
+static func tier_dir(licence: Dictionary, cloud: Object) -> String:
+	var p := tier_pack_of(licence)
+	if p.is_empty() or cloud == null:
+		return ""
+	var prefix: String = cloud.call("dependency_prefix", StringName(p["id"]), p["version"])
+	return prefix.trim_suffix("/")
+
+
+## Mounts the tier pack when the player has it, or downloads it under [member tier_download]. Never fails the map: without it the slice's own art is drawn.
+static func ensure_tier(licence: Dictionary, cloud: Object) -> void:
+	var p := tier_pack_of(licence)
+	if p.is_empty() or cloud == null or (not tier_packs_headless and DisplayServer.get_name() == "headless") or not tier_dir(licence, cloud).is_empty():
+		return
+	var id := StringName(p["id"])
+	var groups := PackedStringArray() if str(p["group"]).is_empty() else PackedStringArray([p["group"]])
+	if not tier_download:
+		if not cloud.has_method("resolve_manifest") or not cloud.has_method("plan_for"):
+			return
+		var got: GSResult = await cloud.call("resolve_manifest", id, p["version"])
+		if not got.ok or int((cloud.call("plan_for", got.value, groups) as Dictionary).get("missing_bytes", 1)) > 0:
+			return
+	var res: GSResult = await cloud.call("ensure", id, p["version"], groups, "")
+	if not res.ok:
+		GSLog.warn(CHANNEL, "texture tier pack not mounted, the map's own art is drawn", {"pack": "%s@%s" % [id, p["version"]], "why": res.error.message})
 
 
 ## Every folder a map's art is mounted at: its own slice first, then each shared slice it names (`store_pack.shared`) that is mounted.
@@ -113,6 +164,13 @@ static func reset() -> void:
 ## the map ships none. A pack acquired with `--depends` has it already, so this is for a map loaded from a folder.
 ## With no [param cloud], a [param folder] (the pack's own) whose `licence.pbr_store` holds the art counts as installed: a checkout with the raw stores staged beside it.
 static func ensure(licence: Dictionary, cloud: Object, manifest_url: String = "", folder: String = "") -> GSResult:
+	var res: GSResult = await _ensure_slice(licence, cloud, manifest_url, folder)
+	if res.ok and not pack_of(licence).is_empty():
+		await ensure_tier(licence, cloud)
+	return res
+
+
+static func _ensure_slice(licence: Dictionary, cloud: Object, manifest_url: String, folder: String) -> GSResult:
 	var p := pack_of(licence)
 	if p.is_empty():
 		return GSResult.success("")
@@ -263,11 +321,18 @@ static func apply(licence: Dictionary, cloud: Object, surfaces: Object, world: O
 	for d in dirs:
 		pbr.append(d.path_join("pbr"))
 		models.append(d.path_join("models"))
+	var own_pbr := pbr[0]
+	var own_models := models[0]
+	# First, so its copy of a model (with the tier siblings beside it) is the one found.
+	var tier := tier_dir(licence, cloud)
+	if not tier.is_empty():
+		pbr.insert(0, tier.path_join("pbr"))
+		models.insert(0, tier.path_join("models"))
 	if surfaces != null:
-		surfaces.set("pbr_library", pbr[0])
+		surfaces.set("pbr_library", own_pbr)
 		surfaces.set("pbr_libraries", pbr)
 	if world != null:
-		world.set("model_library", models[0])
+		world.set("model_library", own_models)
 		world.set("model_libraries", models)
 	return true
 

@@ -47,7 +47,9 @@ func _tiered_models() -> void:
 	for quality: int in expected:
 		var got := GSMapBspMesh.tiered_model_path(base, quality)
 		_check(got == dir.path_join(expected[quality]), "model quality %d reads %s, got %s" % [quality, expected[quality], got])
-	_check(GSMapBspMesh.tiered_model_path(dir.path_join("crate.glb"), 3) == dir.path_join("crate.glb"), "a glb has no tiers")
+	_check(GSMapBspMesh.tiered_model_path(dir.path_join("lamp.glb"), 3) == dir.path_join("lamp.glb"), "a glb without siblings stands")
+	_check(GSMapBspMesh.tiered_model_path(dir.path_join("crate.glb"), 2) == dir.path_join("crate.2k.gltf"), "a glb takes its glTF siblings")
+	_check(GSMapBspMesh.tiered_model_path(dir.path_join("crate.glb"), 1) == dir.path_join("crate.glb"), "medium keeps the glb")
 	_check(GSMapBspMesh.model_cap(dir.path_join("crate.4k.gltf")) == 4096, "a 4k sibling raises the default cap")
 	_check(GSMapBspMesh.model_cap(base) == GSMapBspMesh.model_texture_max, "the 1k file keeps the cap")
 	var saved := GSMapBspMesh.model_texture_max

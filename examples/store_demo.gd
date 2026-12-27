@@ -2,8 +2,8 @@ extends Node
 ## Proves GSMapCredits and GSMapStore on a hand-written manifest and a stand-in cloud client.
 ## godot --headless --path . res://examples/store_demo.tscn
 
-const CHECKS := 82
-const SECTIONS := 10
+const CHECKS := 91
+const SECTIONS := 11
 
 var _passed := 0
 var _failed := 0
@@ -138,6 +138,7 @@ func _run() -> void:
 	await _plan()
 	await _quota()
 	await _retry()
+	await _tier_pack()
 	_surfaces()
 	await _missing_slices()
 	_stand_ins()
@@ -177,6 +178,39 @@ func _store() -> void:
 	_check("ensure mounts it", res.ok and cloud.ensured == 1 and str(res.value).begins_with("res://gs_cloud/gamemann/store-x"))
 	await GSMapStore.ensure(lic, cloud, "https://x/manifest.json")
 	_check("a second ensure downloads nothing", cloud.ensured == 1)
+	_completed += 1
+
+
+func _tier_pack() -> void:
+	_entered += 1
+	var lic: Dictionary = MANIFEST["licence"]
+	var cloud := FakeCloud.new()
+	GSMapStore.tier_pack = {"id": "gamemann/props-{tier}", "version": "1.0.0", "group": "game-x"}
+	GSMapStore.tier_packs_headless = true
+	GSMapStore.tier_download = false
+	GSMapTextureTier.current_quality = 1
+	_check("medium takes no tier pack", GSMapStore.tier_pack_of(lic).is_empty())
+	GSMapTextureTier.current_quality = 3
+	_check("ultra takes the 4k pack", GSMapStore.tier_pack_of(lic)["id"] == "gamemann/props-4k")
+	GSMapTextureTier.current_quality = 0
+	_check("low takes the 512 pack", GSMapStore.tier_pack_of(lic)["id"] == "gamemann/props-512")
+	GSMapTextureTier.current_quality = 2
+	await GSMapStore.ensure_tier(lic, cloud)
+	_check("nothing is downloaded unasked", cloud.ensured == 0)
+	GSMapStore.tier_download = true
+	await GSMapStore.ensure(lic, cloud, "")
+	_check("ensure takes the slice and the tier pack", cloud.ensured == 2)
+	_check("the pack is mounted", GSMapStore.tier_dir(lic, cloud).ends_with("gamemann/props-2k/1.0.0"))
+	var surfaces := GSMapSurfaces.new()
+	var world := GSMapBspMesh.new()
+	GSMapStore.apply(lic, cloud, surfaces, world)
+	_check("its textures and models come first", surfaces.pbr_libraries[0].contains("props-2k") and world.model_libraries[0].contains("props-2k"))
+	_check("the slice stays the map's own library", not surfaces.pbr_library.contains("props-2k") and not world.model_library.contains("props-2k"))
+	GSMapTextureTier.current_quality = -1
+	_check("no quality set, no tier pack", GSMapStore.tier_pack_of(lic).is_empty())
+	GSMapStore.tier_pack = {}
+	GSMapStore.tier_packs_headless = false
+	GSMapStore.tier_download = false
 	_completed += 1
 
 

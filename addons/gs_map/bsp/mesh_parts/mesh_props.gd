@@ -465,11 +465,11 @@ func _library_path(id: String) -> String:
 	return tiered_model_path(path, GSMapTextureTier.current_quality)
 
 
-## The file of the library model at [param path] for texture [param quality]: a glTF's tiers sit beside it as
-## `<name>.<folder>.gltf` ([constant GSMapTextureTier.FOLDERS]; `<name>.gltf` itself is the 1k), tried in
+## The file of the library model at [param path] for texture [param quality]: a glTF's or glb's tiers sit beside it as
+## `<name>.<folder>.gltf` ([constant GSMapTextureTier.FOLDERS]; [param path] itself is the 1k), tried in
 ## [method GSMapTextureTier.tier_folders] order. [param path] when the quality is unset or no sibling is there.
 static func tiered_model_path(path: String, quality: int) -> String:
-	if path.get_extension().to_lower() != "gltf":
+	if not path.get_extension().to_lower() in ["gltf", "glb"]:
 		return path
 	for folder in GSMapTextureTier.tier_folders(quality):
 		if folder == "1k":
