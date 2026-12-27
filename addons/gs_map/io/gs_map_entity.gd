@@ -9,6 +9,8 @@ extends RefCounted
 ## Counts every change of any entity's parent, keys, links, enabled or alive state (and a soundscape's), so what is
 ## read from them once ([GSMapVolumes]) is read again only then. Whoever writes [member keys] or [member links] adds one.
 static var state_rev := 0
+## Counts every change of any mover's motion, box or model, so gs-sim asks each mover for its own count only then.
+static var moves_rev := 0
 
 var index := -1
 var classname := ""

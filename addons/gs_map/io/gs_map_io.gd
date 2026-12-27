@@ -7,8 +7,7 @@ extends RefCounted
 
 const CHANNEL := "map.io"
 const CODE_SOURCE_FORMAT := "gs-bsp-source"
-## Preloaded so a checkout whose class cache predates the file still parses.
-const _MoverSet := preload("gs_map_mover_set.gd")
+const NativeClass := preload("../core/gs_map_native.gd")
 
 ## An entity changed: [code]key[/code] is "enabled", "color" or a logic class's own value.
 signal state_changed(entity: GSMapEntity, key: String, value: Variant, tick: int)
@@ -83,7 +82,9 @@ var loop_trips := 0
 var unresolved: Dictionary = {}
 
 var _animated: Array = []
-var _view_set := _MoverSet.new()
+## gs-sim's placing of the movers' models, made when the map has any, and how many of [member _animated] it holds.
+var _mover_views: Object = null
+var _viewed := 0
 var _queue: Array = []
 var _seq := 0
 var _running := false
@@ -152,7 +153,8 @@ func load_records(records: Array) -> GSResult:
 	_by_name = {}
 	_by_index = {}
 	_animated = []
-	_view_set.clear()
+	_viewed = 0
+	_mover_views = null
 	_queue = []
 	globals = {}
 	for r: Variant in records:
@@ -731,12 +733,28 @@ func _settle() -> void:
 	settled.emit(now)
 
 
+# native-twin: GSSimMapMovers.view
 func _views() -> void:
-	if _view_set.take(_animated):
-		_view_set.view(self)
-		return
-	for e: GSMapEntity in _animated:
-		e.tick_view(self)
+	if _viewed != _animated.size():
+		_bind_views()
+	if _mover_views != null:
+		_mover_views.view(self)
+
+
+## Hands gs-sim the entities that show themselves, again whenever there are more.
+func _bind_views() -> void:
+	_viewed = _animated.size()
+	if _mover_views == null and _viewed > 0:
+		_mover_views = NativeClass.make(&"GSSimMapMovers", &"view", 210)
+	if _mover_views != null:
+		_mover_views.set_movers(_animated, GSMapEntity, GSMapMoverNode)
+
+
+## Puts the model of mover [param m] where it is now (a map just bound, a state just loaded).
+# native-twin: GSSimMapMovers.show
+func show_mover(m: GSMapEntity) -> void:
+	if _mover_views != null:
+		_mover_views.show(self, m)
 
 
 func _deliver(ev: Dictionary) -> void:

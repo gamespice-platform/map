@@ -70,7 +70,6 @@ addons/gs_map/io/gs_map_io.gd::_missing::hot_gdscript	1
 addons/gs_map/io/gs_map_io.gd::_next_index::hot_gdscript	4
 addons/gs_map/io/gs_map_io.gd::_settle::hot_gdscript	3
 addons/gs_map/io/gs_map_io.gd::_to_entity::hot_gdscript	6
-addons/gs_map/io/gs_map_io.gd::_views::hot_gdscript	5
 addons/gs_map/io/gs_map_io.gd::active_uis::hot_gdscript	1
 addons/gs_map/io/gs_map_io.gd::advance::hot_gdscript	8
 addons/gs_map/io/gs_map_io.gd::cancel_pending::hot_gdscript	7
@@ -115,7 +114,6 @@ addons/gs_map/io/gs_map_mover_node.gd::_bound::hot_gdscript	4
 addons/gs_map/io/gs_map_mover_node.gd::_close::hot_gdscript	4
 addons/gs_map/io/gs_map_mover_node.gd::_corner_distance::hot_gdscript	4
 addons/gs_map/io/gs_map_mover_node.gd::_drive::hot_gdscript	8
-addons/gs_map/io/gs_map_mover_node.gd::_forget_inside::hot_gdscript	3
 addons/gs_map/io/gs_map_mover_node.gd::_input::hot_gdscript	40
 addons/gs_map/io/gs_map_mover_node.gd::_max_speed::hot_gdscript	1
 addons/gs_map/io/gs_map_mover_node.gd::_move_to::hot_gdscript	1
@@ -129,12 +127,11 @@ addons/gs_map/io/gs_map_mover_node.gd::_schedule_pass::hot_gdscript	16
 addons/gs_map/io/gs_map_mover_node.gd::_seg_heading::hot_gdscript	2
 addons/gs_map/io/gs_map_mover_node.gd::_set_locked::hot_gdscript	3
 addons/gs_map/io/gs_map_mover_node.gd::_set_speed::hot_gdscript	9
-addons/gs_map/io/gs_map_mover_node.gd::_shove::hot_gdscript	11
 addons/gs_map/io/gs_map_mover_node.gd::_spin::hot_gdscript	5
 addons/gs_map/io/gs_map_mover_node.gd::_spin_input::hot_gdscript	16
 addons/gs_map/io/gs_map_mover_node.gd::_start_move::hot_gdscript	9
 addons/gs_map/io/gs_map_mover_node.gd::_travel_at::hot_gdscript	6
-addons/gs_map/io/gs_map_mover_node.gd::_view::hot_gdscript	23
+addons/gs_map/io/gs_map_mover_node.gd::_view::hot_gdscript	1
 addons/gs_map/io/gs_map_mover_node.gd::_wrap::hot_gdscript	3
 addons/gs_map/io/gs_map_mover_node.gd::angle_at::hot_gdscript	8
 addons/gs_map/io/gs_map_mover_node.gd::fraction_at::hot_gdscript	7
@@ -143,9 +140,8 @@ addons/gs_map/io/gs_map_mover_node.gd::path_at::hot_gdscript	1
 addons/gs_map/io/gs_map_mover_node.gd::path_point::hot_gdscript	15
 addons/gs_map/io/gs_map_mover_node.gd::path_yaw::hot_gdscript	21
 addons/gs_map/io/gs_map_mover_node.gd::pose_delta::hot_gdscript	17
-addons/gs_map/io/gs_map_mover_node.gd::push_bodies::hot_gdscript	66
-addons/gs_map/io/gs_map_mover_node.gd::set_hit_box::hot_gdscript	3
-addons/gs_map/io/gs_map_mover_node.gd::set_mover::hot_gdscript	23
+addons/gs_map/io/gs_map_mover_node.gd::set_hit_box::hot_gdscript	2
+addons/gs_map/io/gs_map_mover_node.gd::set_mover::hot_gdscript	22
 addons/gs_map/io/gs_map_mover_node.gd::shot::hot_gdscript	6
 addons/gs_map/io/gs_map_mover_node.gd::spin_velocity_at::hot_gdscript	3
 addons/gs_map/io/gs_map_mover_node.gd::state::hot_gdscript	7
@@ -153,12 +149,6 @@ addons/gs_map/io/gs_map_mover_node.gd::tick_view::hot_gdscript	1
 addons/gs_map/io/gs_map_mover_node.gd::touched::hot_gdscript	12
 addons/gs_map/io/gs_map_mover_node.gd::turns_with_path::hot_gdscript	1
 addons/gs_map/io/gs_map_mover_node.gd::use_state::hot_gdscript	7
-addons/gs_map/io/gs_map_mover_set.gd::_overridden::hot_gdscript	5
-addons/gs_map/io/gs_map_mover_set.gd::_ready_native::hot_gdscript	5
-addons/gs_map/io/gs_map_mover_set.gd::_write::hot_gdscript	30
-addons/gs_map/io/gs_map_mover_set.gd::push::hot_gdscript	17
-addons/gs_map/io/gs_map_mover_set.gd::take::hot_gdscript	9
-addons/gs_map/io/gs_map_mover_set.gd::view::hot_gdscript	11
 addons/gs_map/io/gs_map_physbox.gd::_pose_array::hot_gdscript	2
 addons/gs_map/io/gs_map_physbox.gd::tick_view::hot_gdscript	13
 addons/gs_map/io/gs_map_touch_doors.gd::_read_doors::hot_gdscript	10
@@ -183,7 +173,6 @@ addons/gs_map/io/gs_map_volumes.gd::_blasts::hot_gdscript	8
 addons/gs_map/io/gs_map_volumes.gd::_boxes::hot_gdscript	6
 addons/gs_map/io/gs_map_volumes.gd::_fires::hot_gdscript	15
 addons/gs_map/io/gs_map_volumes.gd::_gather::hot_gdscript	5
-addons/gs_map/io/gs_map_volumes.gd::_movers::hot_gdscript	12
 addons/gs_map/io/gs_map_volumes.gd::_native_ready::hot_gdscript	7
 addons/gs_map/io/gs_map_volumes.gd::_scapes_wired::hot_gdscript	5
 addons/gs_map/io/gs_map_volumes.gd::current::hot_gdscript	9

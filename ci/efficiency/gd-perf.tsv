@@ -108,7 +108,6 @@ addons/gs_map/io/gs_map_mover_node.gd::_schedule_pass::string_build	1
 addons/gs_map/io/gs_map_mover_node.gd::_spin::alloc	1
 addons/gs_map/io/gs_map_mover_node.gd::_start_move::alloc	1
 addons/gs_map/io/gs_map_mover_node.gd::_start_move::string_build	1
-addons/gs_map/io/gs_map_mover_node.gd::push_bodies::untyped_array	1
 addons/gs_map/io/gs_map_mover_node.gd::state::alloc	2
 addons/gs_map/io/gs_map_mover_node.gd::state::untyped_array	1
 addons/gs_map/io/gs_map_volume_node.gd::<members>::untyped_array	1

@@ -97,10 +97,6 @@ addons/gs_map/io/gs_map_filter.gd::passes::unported_gdscript	39
 addons/gs_map/io/gs_map_filter.gd::team_based::unported_gdscript	14
 addons/gs_map/io/gs_map_game_ui.gd::feed::unported_gdscript	17
 addons/gs_map/io/gs_map_game_ui.gd::release::unported_gdscript	6
-addons/gs_map/io/gs_map_mover_sweep.gd::any_near::unported_gdscript	13
-addons/gs_map/io/gs_map_mover_sweep.gd::bound::unported_gdscript	19
-addons/gs_map/io/gs_map_mover_sweep.gd::invalidate::unported_gdscript	1
-addons/gs_map/io/gs_map_mover_sweep.gd::stretch_of::unported_gdscript	3
 addons/gs_map/io/gs_map_push.gd::velocity::unported_gdscript	1
 addons/gs_map/io/gs_map_script.gd::valid_op::unported_gdscript	20
 addons/gs_map/io/gs_map_soundscape.gd::positions::unported_gdscript	14

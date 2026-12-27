@@ -4,7 +4,6 @@ addons/gs_map/io/gs_map_world.gd
 addons/gs_map/io/gs_map_io.gd
 addons/gs_map/io/gs_map_volume*.gd
 addons/gs_map/io/gs_map_mover_node.gd
-addons/gs_map/io/gs_map_mover_set.gd
 addons/gs_map/io/gs_map_touch_doors.gd
 addons/gs_map/io/gs_map_entity.gd
 addons/gs_map/bsp/gs_map_mover.gd

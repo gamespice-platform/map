@@ -34,11 +34,11 @@ func _rec(index: int, cls: String, tname: String, pairs: Array = [], outs: Array
 	return {"index": index, "classname": cls, "targetname": tname, "parentname": "", "pairs": pairs, "outputs": outputs}
 
 
-## Whether GameSpice Sim's volumes are missing; it then says so and quits, as an error where the library is required.
+## Whether GameSpice Sim's volumes or movers are missing; it then says so and quits, as an error where the library is required.
 func _without_sim() -> bool:
-	if GSNativeParity.available(&"GSSimMapVolumes"):
+	if GSNativeParity.available(&"GSSimMapVolumes") and GSNativeParity.available(&"GSSimMapMovers"):
 		return false
-	print("SKIPPED: the GameSpice Sim library is not here, and volumes only run in it.")
+	print("SKIPPED: the GameSpice Sim library is not here or too old, and volumes and movers only run in it.")
 	get_tree().quit(1 if GSNativeParity.required() else 0)
 	return true
 

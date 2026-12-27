@@ -5,9 +5,6 @@ extends RefCounted
 ## Ladders and water are boxes for the controller ([method ladder_boxes], [method water_boxes]), not areas, so a client replaying prediction gets the server's answer.
 ## Everything else reaches the game through [GSMapIO]'s callables: [member GSMapIO.damage_fn], [member GSMapIO.move_fn], [member GSMapIO.event_fn].
 
-## Preloaded so a checkout whose class cache predates the file still parses.
-const _MoverSet := preload("gs_map_mover_set.gd")
-
 ## gs-sim's tick of the volumes and soundscapes: it calls a node only when somebody touches it or is inside.
 const NATIVE_CLASS := &"GSSimMapVolumes"
 const NativeClass := preload("../core/gs_map_native.gd")
@@ -20,7 +17,8 @@ var fire_radius_units := 64.0
 
 var _mover_nodes: Array[GSMapMoverNode] = []
 var _movers_checked := false
-var _mover_set := _MoverSet.new()
+## gs-sim's push of the bodies in the movers' way: it calls a mover only for a body it cannot move.
+var _mover_push: Object = NativeClass.make(&"GSSimMapMovers", &"push", 210)
 ## The step's bodies as columns (feet, height, radius), written by gs-sim for every mover.
 var _feet := PackedVector3Array()
 var _heights := PackedFloat32Array()
@@ -100,19 +98,21 @@ func _boxes(kind: String) -> Array[AABB]:
 
 
 ## Bodies in the way of a moving door, lift or spinner are pushed, then hurt and turned back.
+# native-twin: GSSimMapMovers.push
 func _movers(bodies: Array) -> void:
 	if not _movers_checked:
-		_movers_checked = true
-		for e: GSMapEntity in io.entities:
-			if e is GSMapMoverNode:
-				_mover_nodes.append(e)
-	if _mover_nodes.is_empty():
-		return
-	if _mover_set.take(_mover_nodes):
-		_mover_set.push(io, bodies, _feet, _heights, _radii)
-		return
-	for m: GSMapMoverNode in _mover_nodes:
-		m.push_bodies(io, bodies, _feet, _heights, _radii)
+		_bind_movers()
+	if _mover_push != null and not _mover_nodes.is_empty():
+		_mover_push.push(io, bodies, _feet, _heights, _radii)
+
+
+func _bind_movers() -> void:
+	_movers_checked = true
+	for e: GSMapEntity in io.entities:
+		if e is GSMapMoverNode:
+			_mover_nodes.append(e)
+	if _mover_push != null:
+		_mover_push.set_movers(_mover_nodes, GSMapEntity, GSMapMoverNode)
 
 
 ## The body of [param info] hears another soundscape, [param best], or none; gs-sim calls it on a change.

@@ -223,9 +223,9 @@ func _test_native_touched() -> void:
 	_done()
 
 
-## Four doors, two of them sent on their way, with one body in the way, one riding and one far off; what each did.
-func _movers_run(native: bool) -> Array:
-	GSMapMoverSet.native = native
+## Four doors, two of them sent on their way, with one body in the way, one riding and one far off.
+func _test_native_movers() -> void:
+	_section("gs-sim pushes, carries and shows the movers where their own pose has them")
 	var records: Array = []
 	for i in 4:
 		records.append(_rec(i, "func_door", "slab%d" % i, []))
@@ -250,27 +250,21 @@ func _movers_run(native: bool) -> Array:
 	io.send("slab0", "Open")
 	io.send("slab2", "Open")
 	var bodies := [_body(1, Vector3(1.5, 0, 0)), _body(2, Vector3(20, 2.0, 0)), _body(3, Vector3(90, 0, 0))]
+	var astray := 0
+	var opened := false
 	for i in 400:
 		_run_ticks(io, vols, 1, func(_t: int) -> Array: return bodies)
-		log.append(nodes.map(func(n: Node3D) -> Transform3D: return n.transform))
+		for k in 4:
+			var pose := (io.find("slab%d" % k)[0] as GSMapMoverNode).pose_delta(io.now, io.rate)
+			opened = opened or pose.origin.x > 1.9
+			if not nodes[k].transform.is_equal_approx(pose):
+				astray += 1
 	io.move_fn = Callable()
 	for n in nodes:
 		n.free()
-	return log
-
-
-func _test_native_movers() -> void:
-	_section("the native mover set pushes, carries and shows the same as the script")
-	var was := GSMapMoverSet.native
-	var script := _movers_run(false)
-	var before := GSMapMoverSet.answers
-	var sim := _movers_run(true)
-	GSMapMoverSet.native = was
-	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
-	_check(GSMapMoverSet.answers > before or OS.has_environment("CI"), "gs-sim answers for the movers")
-	print("  ", GSMapMoverSet.describe_native())
-	_check(script.size() > 410, "bodies were moved on the way: %d entries" % script.size())
-	_check(script == sim, "and every move and pose is the same")
+	_check(vols._mover_push != null, "gs-sim answers for the movers")
+	_check(log.size() > 10 and log.all(func(e: Array) -> bool: return e[1] != 3), "the near bodies were moved, never the far one: %d moves" % log.size())
+	_check(opened and astray == 0, "a door opened and every model stood at its pose each tick: %d astray" % astray)
 	_done()
 
 
