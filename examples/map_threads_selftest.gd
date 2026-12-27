@@ -2,7 +2,7 @@ extends Node
 
 ## [GSMapParallelBuild]: the threaded load stages give byte-identical output to the inline ones.
 
-const CHECKS := 60
+const CHECKS := 64
 const SECTIONS := 7
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const COPIES := 40
@@ -443,6 +443,16 @@ func _test_props_async() -> void:
 	c.load_threads = 0
 	var inline_root: Node3D = await c.build_props_async(GSFrameSlice.new(0))
 	_check(inline_root.get_child_count() == props.size(), "without workers the sliced build still places every prop")
+	# A model parsed ahead on a worker must be drawn: an ImporterMeshInstance3D is in the tree and draws nothing.
+	for pair: Array in [["blocking", sync_root], ["sliced", async_root]]:
+		var root := pair[1] as Node3D
+		var undrawn := root.find_children("*", "ImporterMeshInstance3D", true, false).size()
+		var drawn := root.find_children("*", "MeshInstance3D", true, false).size()
+		_check(undrawn == 0 and drawn == props.size(), "%s prefetch: every model is a drawn mesh (%d drawn, %d undrawn)" % [pair[0], drawn, undrawn])
+		var like_inline := root.get_child_count() == inline_root.get_child_count()
+		for i in mini(root.get_child_count(), inline_root.get_child_count()):
+			like_inline = like_inline and _aabb_of(root.get_child(i) as Node3D).is_equal_approx(_aabb_of(inline_root.get_child(i) as Node3D))
+		_check(like_inline, "%s prefetch: the same model bounds as a build with no workers" % pair[0])
 	for r: Node in [sync_root, async_root, inline_root]:
 		r.free()
 	_remove_tree(dir)

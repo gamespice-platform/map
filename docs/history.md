@@ -21,3 +21,4 @@ The sync protocol first ran over a real network in game-airdrift (GameSpice Net,
 - **A missing `await` on a coroutine is a parse error, and the scene then hangs** rather than exiting. It looks like an infinite loop in the test and it is a typo; run the check-only pass first.
 - **`map` was refused for operators with the right flag** when typed in chat, because the old default marked it console-only; `sv_chat_commands` now decides.
 - **`map` meant `changelevel` in GameSpice Server** before this addon existed, so an operator typing `map <name>` on a one-game, many-map server got a refusal naming games.
+- **Prefetched library models were not drawn**: the worker parsed the glTF with one `GLTFDocument` and `generate_scene` ran on another, which leaves `ImporterMeshInstance3D` nodes (they render nothing). The document that parsed a file builds its scene.
