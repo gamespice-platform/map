@@ -27,8 +27,6 @@ addons/gs_map/bsp/gs_map_parallel_build.gd::sky_mean::unported_gdscript	5
 addons/gs_map/bsp/gs_map_parallel_build.gd::textures::unported_gdscript	14
 addons/gs_map/bsp/gs_map_parallel_build.gd::textures_async::unported_gdscript	36
 addons/gs_map/bsp/gs_map_terrain.gd::faces::unported_gdscript	36
-addons/gs_map/bsp/gs_map_visibility.gd::_index::unported_gdscript	3
-addons/gs_map/bsp/gs_map_visibility.gd::touches::unported_gdscript	15
 addons/gs_map/bsp/gs_map_volume.gd::_inside::unported_gdscript	4
 addons/gs_map/bsp/gs_map_volume.gd::bounds::unported_gdscript	16
 addons/gs_map/bsp/gs_map_volume.gd::brush_boxes::unported_gdscript	19
