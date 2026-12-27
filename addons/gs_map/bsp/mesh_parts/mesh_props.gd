@@ -432,8 +432,9 @@ func _read_gltf_file(path: String, parsed: GLTFState = null) -> Node3D:
 	var model := doc.generate_scene(state) as Node3D
 	if model != null:
 		add_mesh_lods(model, model_lod_min_tris, model_max_tris)
-		if model_texture_max >= 0:
-			slim_model_textures(model, model_texture_max)
+		var cap := model_cap(path)
+		if cap >= 0:
+			slim_model_textures(model, cap)
 	return model
 
 
@@ -452,7 +453,29 @@ func _library_path(id: String) -> String:
 		if ResourceLoader.exists(cand) or FileAccess.file_exists(cand):
 			path = cand
 			break
+	return tiered_model_path(path, GSMapTextureTier.current_quality)
+
+
+## The file of the library model at [param path] for texture [param quality]: a glTF's tiers sit beside it as
+## `<name>.<folder>.gltf` ([constant GSMapTextureTier.FOLDERS]; `<name>.gltf` itself is the 1k), tried in
+## [method GSMapTextureTier.tier_folders] order. [param path] when the quality is unset or no sibling is there.
+static func tiered_model_path(path: String, quality: int) -> String:
+	if path.get_extension().to_lower() != "gltf":
+		return path
+	for folder in GSMapTextureTier.tier_folders(quality):
+		if folder == "1k":
+			break
+		var cand := "%s.%s.gltf" % [path.get_basename(), folder]
+		if ResourceLoader.exists(cand) or FileAccess.file_exists(cand):
+			return cand
 	return path
+
+
+## [member model_texture_max] for the model file at [param path]: a 4k or 8k tier sibling raises the untouched default
+## to its own size, so the cap does not undo the tier; a cap a game or operator set stands.
+static func model_cap(path: String) -> int:
+	var side := {"4k": 4096, "8k": 8192}.get(path.get_basename().get_extension(), 0) as int
+	return side if side > 0 and model_texture_max == 2048 else model_texture_max
 
 
 ## The licence's `model_store` beside the mesh. `simplify_path` is lexical, so a mesh reached through a linked `worlds/` folder
