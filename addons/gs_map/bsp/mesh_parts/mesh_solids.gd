@@ -232,11 +232,14 @@ func _solid_shape(rec: Dictionary, n: Node3D) -> Dictionary:
 			xf = thin["transform"]
 	if size.x <= 0.001 or size.y <= 0.001 or size.z <= 0.001:
 		return {}
-	if maxf(size.x, maxf(size.y, size.z)) < SOLID_MIN_SIDE or maxf(size.x, size.z) > solid_max_side:
+	if maxf(size.x, maxf(size.y, size.z)) < SOLID_MIN_SIDE:
 		return {}
+	# Before the width cap: a big tree's crown is over it, and its trunk is what stops a body.
 	if is_tree(rec):
 		var w := clampf(minf(size.x, size.z) * TRUNK_SHARE, TRUNK_MIN, TRUNK_MAX)
 		size = Vector3(w, size.y, w)
+	elif maxf(size.x, size.z) > solid_max_side:
+		return {}
 	return {"size": size, "transform": xf}
 
 

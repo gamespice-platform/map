@@ -61,11 +61,9 @@ func phys_props() -> Array:
 		return rec.get("phys") is Dictionary and not rec.get("sky3d", false))
 
 
-## What to hang on a body of the game's own, per row of [param rows] and in their order: {node, boxes}. `node` is the drawn
-## stand-in alone, not in a tree, where the map drew it (null when nothing can be drawn, or [param drawn] is off, as on a
-## server); `boxes` are its solid parts as {size, transform}. Both are in the map's space. A row is drawn by the manifest
-## record it matches (model and place), which has the measured box a game's row leaves out, else by the row itself.
-## Call [method skip_props] with the same rows or the map draws them a second time. The caller owns the nodes.
+## What to hang on a body of the game's own, per row of [param rows] and in their order, in the map's space: `node`, the
+## drawn stand-in, not in a tree and the caller's to free (null for nothing to draw, or [param drawn] off), and `boxes`, its
+## solid parts as {size, transform}. Call [method skip_props] with the same rows too. See docs/content.md.
 func prop_stand_ins(rows: Array, scene_for: Callable = Callable(), drawn: bool = true) -> Array[Dictionary]:
 	var recs := _records_of(rows)
 	var build := _props_build(null, {}, scene_for, Callable())
@@ -104,6 +102,11 @@ func _records_of(rows: Array) -> Array:
 			if prop_at(rec).distance_to(at) <= SAME_PROP:
 				found = rec
 				break
+		if found.get("size") is Array:
+			# A game's row has all three sides, a manifest's record the longest.
+			found = found.duplicate()
+			found["sides"] = found["size"]
+			found["size"] = (found["sides"] as Array).max()
 		out.append(found)
 	return out
 
@@ -118,6 +121,9 @@ func _stand_in(build: Dictionary, rec: Dictionary, drawn: bool) -> Dictionary:
 		n = _place_prop(rec, build["scene_for"], build["cache"], build["longest_of"])
 		boxes = _solid_boxes(rec, n)
 		if n == null:
+			if rec.has("sides") and not rec.has("collide") and not rec.has("bounds"):
+				var at := prop_at(rec) + Vector3.UP * float(rec["sides"][1]) * 0.5
+				rec["collide"] = {"box": rec["sides"], "at": [at.x, at.y, at.z], "yaw": rec.get("yaw", 0.0)}
 			n = _proxy_for(rec)
 	if boxes.is_empty() or boxes[0].is_empty():
 		boxes = _whole_box(rec, n)
