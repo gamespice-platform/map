@@ -80,6 +80,18 @@ vec3 world_normal(vec3 wn, vec3 w) {
 	return normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
 }
 
+// The weather, time of day and level brightness over the baked light (GSSimSkyLight); the defaults change nothing.
+uniform float gs_sky_flat = 0.0;
+uniform vec3 gs_sky_mul = vec3(1.0);
+uniform float gs_sky_lamps = 0.0;
+
+// Flattens the baked sun shadows toward one shade, then tints and dims; a lamp's texels stay lit.
+vec3 gs_sky_light(vec3 light, vec3 baked) {
+	float y = max(dot(light, vec3(0.299, 0.587, 0.114)), 0.001);
+	float lamp = gs_sky_lamps * smoothstep(0.85, 0.98, dot(baked, vec3(0.299, 0.587, 0.114)));
+	return light * ((y + (0.5 - y) * gs_sky_flat) / y) * mix(gs_sky_mul, vec3(1.0), lamp);
+}
+
 void fragment() {
 	vec3 gn = wnorm;
 	if (terrain) {
@@ -125,6 +137,9 @@ void fragment() {
 		float bleach = clamp((peak - 1.0) / 3.0, 0.0, 0.6);
 		light *= (1.0 + 0.5 * (1.0 - exp(-(peak - 1.0) / 0.5))) / peak;
 		light = mix(light, vec3(dot(light, vec3(0.3333))), bleach);
+	}
+	if (emissive <= 0.0) {
+		light = gs_sky_light(light, baked);
 	}
 	if (flat_shade > 0.0) {
 		light *= 1.0 - flat_shade * (1.0 - clamp(0.5 + 0.5 * dot(wnorm, normalize(vec3(0.4, 0.8, 0.3))), 0.0, 1.0));
