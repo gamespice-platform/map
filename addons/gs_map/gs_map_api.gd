@@ -44,6 +44,9 @@ extends RefCounted
 # 55: decal kind decal_arrow: a painted direction plate (yellow, black arrow toward +u) drawn in code.
 # 56: GSMapTouchDoors (GSMapWorld.touch_doors as a class of its own, native off for the script walk); it asks gs-sim's GSSimVolumes, and GSMapVolumes asks GSSimCovering for the soundscape each player hears.
 # 57: GSMapBoxWorld.prop_table / props_moved / native_props and GSMapPropQuery.fill: which prop a shot landed on is asked of gs-sim's GSSimPropBoxes, the script query without it.
-# 58: props with physics: GSMapBspMesh.skip_props(rows) leaves them out of the drawn world and the static bodies (GSMapDrawnWorld and GSMapWorld option phys_props does it), prop_stand_ins / prop_stand_ins_async return each one's stand-in and boxes for a body of the game's own, phys_props() lists the manifest's.
-const LEVEL := 58
+# 58: GSMapVolumes.step, GSMapVolumeNode, the soundscapes and GSMapTouchDoors run whole in gs-sim (needs its API 209): their `native` switches and script walks are gone.
+# 59: movers push, carry and show their models whole in gs-sim (GSSimMapMovers, API 210); GSMapMoverSet, GSMapMoverSweep and GSMapMoverNode.push_bodies are gone; GSMapIO.show_mover(m), GSMapEntity.moves_rev.
+# 60: GSMapStore.tier_pack (tier_download, tier_packs_headless, tier_pack_of, tier_dir, ensure_tier): an optional per-tier prop pack for the player's texture quality, drawn over the map's slice; tiered_model_path takes a glb's siblings too.
+# 61: props with physics: GSMapBspMesh.skip_props(rows) leaves them out of the drawn world and the static bodies (GSMapDrawnWorld and GSMapWorld option phys_props does it), prop_stand_ins / prop_stand_ins_async return each one's stand-in and boxes for a body of the game's own, phys_props() lists the manifest's.
+const LEVEL := 61
 const OLDEST := 1

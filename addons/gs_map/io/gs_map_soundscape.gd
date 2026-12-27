@@ -5,13 +5,22 @@ extends GSMapEntity
 ## hears.
 
 ## Source units; -1 covers the whole map.
-var radius := 128.0
+var radius := 128.0:
+	set(v):
+		if v != radius:
+			radius = v
+			state_rev += 1
 var scape := ""
 ## True for env_soundscape_triggerable, which a player must be told to hear (inputs only).
 var triggerable := false
 ## Body ids a [GSMapTriggerSoundscape] has put inside, which hear a triggerable scape wherever they stand.
+## Whoever writes it adds one to [member GSMapEntity.state_rev].
 var listeners: Dictionary = {}
-var _heard := false
+var _heard := false:
+	set(v):
+		if v != _heard:
+			_heard = v
+			state_rev += 1
 
 
 func _configure() -> void:

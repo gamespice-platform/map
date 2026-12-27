@@ -6,6 +6,8 @@ extends RefCounted
 var _textures: Dictionary = {}
 ## Longest side of a decoded texture file; larger ones are halved until they fit (0 keeps them). Store slices are imported, never touched.
 var max_texture_size: int = 2048
+## The player's texture quality, which picks a PBR set's tier folder ([method GSMapTextureTier.tier_folders]); -1 takes the tier the manifest names. [method GSMapTextureTier.apply] sets it.
+var tier_quality: int = -1
 ## The filter every triplanar world material here uses. Anisotropic keeps a ramp or a wall seen at a grazing angle sharp; its level is the viewport's ([method set_anisotropy]).
 var texture_filter: BaseMaterial3D.TextureFilter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 ## Roughness and AO maps keep half their size (a quarter of the memory) when true, decoded, imported or baked alike (the top mip is sliced off, nothing re-encoded). On by default: a frame diff on a manor map is at most 5 of 255.
@@ -94,18 +96,18 @@ static func set_anisotropy(viewport: Viewport, level: int = 16) -> void:
 	viewport.anisotropic_filtering_level = {0: Viewport.ANISOTROPY_DISABLED, 2: Viewport.ANISOTROPY_2X, 4: Viewport.ANISOTROPY_4X, 8: Viewport.ANISOTROPY_8X}.get(level, Viewport.ANISOTROPY_16X)
 
 
-## The folder of the PBR set [param t] names: `<library>/<id>/<tier>` for a shared store, the pack's own `pbr/<id>` for an older one.
+## The folder of the PBR set [param t] names: `<library>/<id>/<tier>` for a shared store, the pack's own `pbr/<id>` for an older one. The tier is the best one present for [member tier_quality] in any of the folders; with none set, or none present, the manifest's.
 func _pbr_dir(dir: String, store: String, t: Dictionary) -> String:
 	var id := str(t["file"]).get_file()
 	if store.is_empty() and pbr_library.is_empty() and pbr_libraries.is_empty():
 		return dir.path_join(str(t["file"]))
-	var tier := str(t.get("tier", "1k"))
-	for lib in pbr_libraries:
-		var cand := lib.path_join(id).path_join(tier)
-		if _has_set(cand):
-			return cand
-	var root := pbr_library if not pbr_library.is_empty() else dir.path_join(store).simplify_path()
-	return root.path_join(id).path_join(tier)
+	var libs := Array(pbr_libraries) + [pbr_library if not pbr_library.is_empty() else dir.path_join(store).simplify_path()]
+	var tiers := GSMapTextureTier.tier_folders(tier_quality)
+	for tier: String in (tiers if not tiers.is_empty() else PackedStringArray([str(t.get("tier", "1k"))])):
+		for lib: String in libs:
+			if _has_set(lib.path_join(id).path_join(tier)):
+				return lib.path_join(id).path_join(tier)
+	return str(libs[-1]).path_join(id).path_join(str(t.get("tier", "1k")))
 
 
 func _has_set(dir: String) -> bool:

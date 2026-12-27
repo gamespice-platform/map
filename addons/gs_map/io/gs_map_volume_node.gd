@@ -24,10 +24,6 @@ var _inv := Transform3D.IDENTITY
 var _now_in: Dictionary[Variant, Dictionary] = {}
 ## Whether [method GSMapVolume.culls_columns] holds (-1 until asked: the brushes do not change after load).
 var _culls := -1
-## [method GSMapVolume.column_box] corners, cached with [member _culls].
-var _lo := Vector3.ZERO
-var _hi := Vector3.ZERO
-
 
 func _init(v: GSMapVolume, e: GSMapEntity) -> void:
 	volume = v
@@ -44,52 +40,18 @@ func active() -> bool:
 	return not volume.disabled
 
 
-## One step: [param bodies] are dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code].
-## [param feet] and [param heights] are the same bodies as columns, packed once by [GSMapVolumes] for every volume;
-## left empty each body's dictionary is read instead.
-func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := PackedFloat32Array(),
-		near := PackedInt32Array(), narrowed := false) -> void:
+## One step, from [code]GSSimMapVolumes[/code]: [param who] are the bodies touching a brush, as indices into
+## [param bodies], dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code]. The volume's filter
+## says who of them counts; the entity is told who came in, left and stayed.
+func step(io: GSMapIO, bodies: Array, who: PackedInt32Array) -> void:  # perf-lint: allow untyped_array the list GSMapVolumes.step is handed, passed on
 	if not active():
 		inside.clear()
 		return
-	_follow(io)
 	var now_in := _now_in
 	now_in.clear()
-	var turned := not _frame.basis.is_equal_approx(Basis.IDENTITY)
-	if _culls < 0:
-		_cache_box()
-	# A body whose column lies outside the volume's box touches none of it: most volumes of a map are far from most
-	# bodies, and the exact test below costs a call per brush plane. A turned volume (hung from a spinner or a door)
-	# boxes the column as its own frame sees it, the same segment [method _touches] then tests.
-	var culls := _culls == 1
-	var n := bodies.size()
-	var packed := feet.size() == n and heights.size() == n
-	var lo := _lo
-	var hi := _hi
-	var origin := _frame.origin
-	# [param near] (with [param narrowed]) is the native answer to the cull below: the bodies whose columns touch the
-	# box. It holds for a volume that hangs from nothing; one on a mover looks at every body from its own frame.
-	var picked := narrowed and culls and packed and _chain.is_empty()
-	for k in (near.size() if picked else n):
-		var i := near[k] if picked else k
-		var info: Variant = bodies[i]
-		if culls and not picked:
-			var at: Vector3 = feet[i] if packed else info["position"]
-			var h: float = heights[i] if packed else float(info.get("height", 1.8))
-			if not turned:
-				at -= origin
-				if at.x < lo.x or at.x > hi.x or at.z < lo.z or at.z > hi.z or at.y > hi.y or at.y + h < lo.y:
-					continue
-			else:
-				var a := _inv * (at - Vector3(0.0, GSMapVolume.COLUMN_SLACK, 0.0))
-				var b := a + _inv.basis * Vector3(0.0, h + GSMapVolume.COLUMN_SLACK, 0.0)
-				if minf(a.x, b.x) > hi.x or maxf(a.x, b.x) < lo.x or minf(a.y, b.y) > hi.y or maxf(a.y, b.y) < lo.y \
-						or minf(a.z, b.z) > hi.z or maxf(a.z, b.z) < lo.z:
-					continue
-		if _admits(io, info) and _touches(info):
-			now_in[info["id"]] = info
-	if now_in.is_empty() and inside.is_empty():
-		return
+	for i in who:
+		if _admits(io, bodies[i]):
+			now_in[bodies[i]["id"]] = bodies[i]
 	for id: Variant in now_in:
 		if not inside.has(id):
 			inside[id] = now_in[id]
@@ -107,34 +69,11 @@ func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := P
 		_stay(io, now_in[id])
 
 
-## True when this step would do nothing for bodies whose columns all lie in [param lo]..[param hi] (feet to head):
-## nobody is inside, the volume hangs from nothing and its parent did not change, and its box misses that span.
-## [GSMapVolumes] then skips the call; the answer is the one [method step] would reach after its cull.
-func idle_outside(lo: Vector3, hi: Vector3) -> bool:
-	if awake():
-		return false
-	return _hi.x < lo.x or _lo.x > hi.x or _hi.z < lo.z or _lo.z > hi.z or _hi.y < lo.y or _lo.y > hi.y
-
-
-## True when [method step] must run even with no body's column in the box: somebody is inside, the volume hangs from
-## a mover, its parent changed, or its brushes have no box to cull by.
-func awake() -> bool:
-	return _culls != 1 or not inside.is_empty() or not _chain.is_empty() \
-			or (entity != null and entity.parentname != _parent_of)
-
-
-## The box [method step] culls columns by, for a native set of every volume's.
+## The box around the brushes, for [code]GSSimMapVolumes[/code]; it holds every brush when [member _culls] is 1.
 func cull_box() -> AABB:
 	if _culls < 0:
-		_cache_box()
+		_culls = 1 if volume.culls_columns() else 0
 	return volume.column_box()
-
-
-func _cache_box() -> void:
-	_culls = 1 if volume.culls_columns() else 0
-	var box := volume.column_box()
-	_lo = box.position
-	_hi = box.end
 
 
 ## True when every body in [param now_in] is already in [member inside] (then with equal sizes nobody left).
@@ -145,6 +84,7 @@ func _all_in(now_in: Dictionary[Variant, Dictionary]) -> bool:
 	return true
 
 
+## Whether a body touches a brush now, for a check of one body: a tick asks gs-sim.
 func _touches(info: Dictionary) -> bool:
 	if _frame == Transform3D.IDENTITY:
 		return volume.touches_column(info["position"], float(info.get("height", 1.8)))

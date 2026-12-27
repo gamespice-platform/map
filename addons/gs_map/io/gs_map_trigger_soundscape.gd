@@ -19,6 +19,7 @@ func _enabled_changed(_io: RefCounted, on: bool) -> void:
 	if not on:
 		for e: GSMapEntity in _targets(_io):
 			(e as GSMapSoundscape).listeners.clear()
+		state_rev += 1
 
 
 func _targets(io: RefCounted) -> Array:
@@ -30,6 +31,7 @@ func _targets(io: RefCounted) -> Array:
 
 
 func _listen(io: RefCounted, info: Dictionary, on: bool) -> void:
+	state_rev += 1
 	for e: GSMapSoundscape in _targets(io):
 		if on:
 			e.listeners[info["id"]] = true

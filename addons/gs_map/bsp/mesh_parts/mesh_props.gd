@@ -462,18 +462,28 @@ func _read_gltf_file(path: String, parsed: GLTFState = null) -> Node3D:
 	if defect != "":
 		_note_defect(path, defect)
 		return null
-	var state := parsed
-	var doc := GLTFDocument.new()
+	var state := parsed if parsed != null else _parse_gltf(path)
 	if state == null:
-		state = GLTFState.new()
-		if doc.append_from_file(path, state) != OK:
-			return null
+		return null
+	var doc: GLTFDocument = state.get_meta(&"doc")
 	var model := doc.generate_scene(state) as Node3D
 	if model != null:
 		add_mesh_lods(model, model_lod_min_tris, model_max_tris)
-		if model_texture_max >= 0:
-			slim_model_textures(model, model_texture_max)
+		var cap := model_cap(path)
+		if cap >= 0:
+			slim_model_textures(model, cap)
 	return model
+
+
+## The parsed state of the glTF at [param path], null when it cannot be read. Safe on a worker. The parsing [GLTFDocument]
+## rides on the state: only that one turns the ImporterMesh nodes into drawn meshes in [method GLTFDocument.generate_scene].
+static func _parse_gltf(path: String) -> GLTFState:
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(path, state) != OK:
+		return null
+	state.set_meta(&"doc", doc)
+	return state
 
 
 ## Where library model [param id] is on disk ("" when the pack does not list it).
@@ -491,7 +501,29 @@ func _library_path(id: String) -> String:
 		if ResourceLoader.exists(cand) or FileAccess.file_exists(cand):
 			path = cand
 			break
+	return tiered_model_path(path, GSMapTextureTier.current_quality)
+
+
+## The file of the library model at [param path] for texture [param quality]: a glTF's or glb's tiers sit beside it as
+## `<name>.<folder>.gltf` ([constant GSMapTextureTier.FOLDERS]; [param path] itself is the 1k), tried in
+## [method GSMapTextureTier.tier_folders] order. [param path] when the quality is unset or no sibling is there.
+static func tiered_model_path(path: String, quality: int) -> String:
+	if not path.get_extension().to_lower() in ["gltf", "glb"]:
+		return path
+	for folder in GSMapTextureTier.tier_folders(quality):
+		if folder == "1k":
+			break
+		var cand := "%s.%s.gltf" % [path.get_basename(), folder]
+		if ResourceLoader.exists(cand) or FileAccess.file_exists(cand):
+			return cand
 	return path
+
+
+## [member model_texture_max] for the model file at [param path]: a 4k or 8k tier sibling raises the untouched default
+## to its own size, so the cap does not undo the tier; a cap a game or operator set stands.
+static func model_cap(path: String) -> int:
+	var side := {"4k": 4096, "8k": 8192}.get(path.get_basename().get_extension(), 0) as int
+	return side if side > 0 and model_texture_max == 2048 else model_texture_max
 
 
 ## The licence's `model_store` beside the mesh. `simplify_path` is lexical, so a mesh reached through a linked `worlds/` folder
@@ -556,9 +588,7 @@ func _preload_library_models(ids: Array, scene_for: Callable, cache: Dictionary)
 	var step := GSMapParallelBuild.batch_size(load_threads)
 	for from in range(0, todo.size(), step):
 		var n := mini(step, todo.size() - from)
-		var states := GSParallel.run(func(i: int) -> Variant:
-			var st := GLTFState.new()
-			return st if GLTFDocument.new().append_from_file(todo[from + i][1], st) == OK else null, n, &"map.gltf", load_threads)
+		var states := GSParallel.run(func(i: int) -> Variant: return _parse_gltf(todo[from + i][1]), n, &"map.gltf", load_threads)
 		for i in n:
 			_keep_library_model(cache, todo[from + i][0], states[i])
 	cache["__ms"] = int(cache.get("__ms", 0)) + Time.get_ticks_msec() - started
@@ -579,9 +609,7 @@ func _preload_library_models_async(ids: Array, scene_for: Callable, cache: Dicti
 	parsed.resize(todo.size())
 	var group := -1
 	if not todo.is_empty():
-		group = WorkerThreadPool.add_group_task(func(i: int) -> void:
-			var st := GLTFState.new()
-			parsed[i] = st if GLTFDocument.new().append_from_file(todo[i][1], st) == OK else null,
+		group = WorkerThreadPool.add_group_task(func(i: int) -> void: parsed[i] = _parse_gltf(todo[i][1]),
 			todo.size(), GSParallel.resolve_workers(load_threads), false, "gs_map.gltf")
 	spent += Time.get_ticks_msec() - t0
 	for path: String in imported:  # request order, as the synchronous read

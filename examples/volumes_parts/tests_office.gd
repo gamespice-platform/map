@@ -193,43 +193,39 @@ func _world(records: Array, vols: Array, rate: int = 60) -> Array:
 	return [io, GSMapVolumes.build(ents, io)]
 
 
-## Bodies walking through a row of hurt volumes with GameSpice Sim finding who touches which, and without: the same hits.
+## Bodies walking through a row of hurt volumes: each volume on the way hurts its walker for its own amount.
 func _test_native_touched() -> void:
-	_section("the native touch query acts on the same volumes as the script")
-	var was := GSMapVolumes.native
-	var runs: Array = []
-	var held := false
-	for native: bool in [false, true]:
-		GSMapVolumes.native = native
-		var records: Array = []
-		var boxes: Array = []
-		for i in 12:
-			records.append(_rec(i, "trigger_hurt", "h%d" % i, [["damage", str(10 + i)], ["damagetype", "1"]]))
-			var at := Vector3(6.0 * i, 0.0, 3.0 * (i % 3))
-			boxes.append(_vol(i, "hurt", "trigger_hurt", at, at + Vector3(4, 3, 4), {"targetname": "h%d" % i}))
-		var w := _world(records, boxes)
-		var io: GSMapIO = w[0]
-		var vols: GSMapVolumes = w[1]
-		var hits: Array = []
-		io.damage_fn = func(body: Variant, amount: float, _kind: String, attacker: Variant) -> void:
-			hits.append([io.now, body, amount, (attacker as GSMapEntity).targetname])
-		var provider := func(t: int) -> Array:
-			return [_body(1, Vector3(0.3 * t, 0, 1)), _body(2, Vector3(70.0 - 0.3 * t, 0, 4)), _body(3, Vector3(20, 40, 0))]
-		_run_ticks(io, vols, 240, provider)
-		held = vols._native != null
-		runs.append(hits)
-		io.damage_fn = Callable()
-	GSMapVolumes.native = was
-	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
-	_check(held or OS.has_environment("CI"), "gs-sim answers who touches which volume")
-	_check(runs[0].size() > 10, "the walkers are hurt on the way: %d hits" % runs[0].size())
-	_check(runs[0] == runs[1], "and every hit is the same, tick, body, amount and volume")
+	_section("walkers are hurt by exactly the volumes they walk through")
+	var records: Array = []
+	var boxes: Array = []
+	for i in 12:
+		records.append(_rec(i, "trigger_hurt", "h%d" % i, [["damage", str(10 + i)], ["damagetype", "1"]]))
+		var at := Vector3(6.0 * i, 0.0, 3.0 * (i % 3))
+		boxes.append(_vol(i, "hurt", "trigger_hurt", at, at + Vector3(4, 3, 4), {"targetname": "h%d" % i}))
+	var w := _world(records, boxes)
+	var io: GSMapIO = w[0]
+	var vols: GSMapVolumes = w[1]
+	var hits: Array = []
+	io.damage_fn = func(body: Variant, _amount: float, _kind: String, attacker: Variant) -> void:
+		var hurt := attacker as GSMapEntity
+		var x := 0.3 * io.now if body == 1 else 70.0 - 0.3 * io.now
+		var at := 6.0 * hurt.key_float("damage", 0.0) - 60.0
+		# Half a metre and one tick of slack around the volume for the body's own width.
+		hits.append([body, hurt.targetname, x > at - 1.0 and x < at + 5.0])
+	var provider := func(t: int) -> Array:
+		return [_body(1, Vector3(0.3 * t, 0, 1)), _body(2, Vector3(70.0 - 0.3 * t, 0, 4)), _body(3, Vector3(20, 40, 0))]
+	_run_ticks(io, vols, 240, provider)
+	io.damage_fn = Callable()
+	_check(vols._native != null, "gs-sim answers who touches which volume")
+	_check(hits.size() > 10, "the walkers are hurt on the way: %d hits" % hits.size())
+	_check(hits.all(func(h: Array) -> bool: return h[2]), "every hit is from a volume the walker stood in")
+	_check(hits.all(func(h: Array) -> bool: return h[0] != 3), "the body far above is never hurt")
 	_done()
 
 
-## Four doors, two of them sent on their way, with one body in the way, one riding and one far off; what each did.
-func _movers_run(native: bool) -> Array:
-	GSMapMoverSet.native = native
+## Four doors, two of them sent on their way, with one body in the way, one riding and one far off.
+func _test_native_movers() -> void:
+	_section("gs-sim pushes, carries and shows the movers where their own pose has them")
 	var records: Array = []
 	for i in 4:
 		records.append(_rec(i, "func_door", "slab%d" % i, []))
@@ -254,27 +250,21 @@ func _movers_run(native: bool) -> Array:
 	io.send("slab0", "Open")
 	io.send("slab2", "Open")
 	var bodies := [_body(1, Vector3(1.5, 0, 0)), _body(2, Vector3(20, 2.0, 0)), _body(3, Vector3(90, 0, 0))]
+	var astray := 0
+	var opened := false
 	for i in 400:
 		_run_ticks(io, vols, 1, func(_t: int) -> Array: return bodies)
-		log.append(nodes.map(func(n: Node3D) -> Transform3D: return n.transform))
+		for k in 4:
+			var pose := (io.find("slab%d" % k)[0] as GSMapMoverNode).pose_delta(io.now, io.rate)
+			opened = opened or pose.origin.x > 1.9
+			if not nodes[k].transform.is_equal_approx(pose):
+				astray += 1
 	io.move_fn = Callable()
 	for n in nodes:
 		n.free()
-	return log
-
-
-func _test_native_movers() -> void:
-	_section("the native mover set pushes, carries and shows the same as the script")
-	var was := GSMapMoverSet.native
-	var script := _movers_run(false)
-	var before := GSMapMoverSet.answers
-	var sim := _movers_run(true)
-	GSMapMoverSet.native = was
-	# CI has no gs-sim; anywhere else a missing class is a failure, not script against script.
-	_check(GSMapMoverSet.answers > before or OS.has_environment("CI"), "gs-sim answers for the movers")
-	print("  ", GSMapMoverSet.describe_native())
-	_check(script.size() > 410, "bodies were moved on the way: %d entries" % script.size())
-	_check(script == sim, "and every move and pose is the same")
+	_check(vols._mover_push != null, "gs-sim answers for the movers")
+	_check(log.size() > 10 and log.all(func(e: Array) -> bool: return e[1] != 3), "the near bodies were moved, never the far one: %d moves" % log.size())
+	_check(opened and astray == 0, "a door opened and every model stood at its pose each tick: %d astray" % astray)
 	_done()
 
 

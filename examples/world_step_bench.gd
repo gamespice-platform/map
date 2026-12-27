@@ -107,28 +107,15 @@ func _step_parts(world: GSMapWorld, bodies: Array, t: int) -> void:
 	t = _lap("io.views", t)
 	io.settled.emit(io.now)
 	t = _lap("io.settled (sync+transport)", t)
-	var n := bodies.size()
-	vol._feet.resize(n)
-	vol._heights.resize(n)
-	var j := 0
-	for info: Dictionary in bodies:
-		vol._feet[j] = info["position"]
-		vol._heights[j] = float(info.get("height", 1.8))
-		j += 1
-	var lo := Vector3.INF
-	var hi := -Vector3.INF
-	for i in n:
-		lo = lo.min(vol._feet[i])
-		hi = hi.max(vol._feet[i] + Vector3(0.0, vol._heights[i], 0.0))
+	if vol._given != vol.nodes.size():
+		vol._native_ready()
 	t = _lap("vol.pack", t)
-	for node in vol.nodes:
-		if not node.idle_outside(lo, hi):
-			node.step(io, bodies, vol._feet, vol._heights)
+	vol._native.touch(vol, bodies, GSMapEntity)
 	t = _lap("vol.nodes", t)
 	vol._fires(bodies)
 	t = _lap("vol.fires", t)
 	vol._blasts(bodies)
-	vol._soundscapes(bodies)
+	vol._native.hear(vol, bodies, GSMapEntity)
 	t = _lap("vol.blasts+scapes", t)
 	vol._movers(bodies)
 	t = _lap("vol.movers", t)

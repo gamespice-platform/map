@@ -4,8 +4,6 @@ extends GSMapEntity
 ## Doors, lifts, buttons, spinners and trains as entities of the I/O runtime, driving the converter's
 ## [GSMapMover] record from inputs. Motion is a function of the tick.
 
-## Preloaded so a checkout whose class cache predates the file still parses.
-const _MoverSweep := preload("gs_map_mover_sweep.gd")
 ## Ticks a body may stay inside a moving mover before it counts as blocked.
 const BLOCK_TICKS := 3
 ## Metres either side of a corner over which a tank train turns.
@@ -19,20 +17,11 @@ var hit_frame := Transform3D.IDENTITY:
 	set(v): hit_frame = v; motion_rev += 1
 var hit_half := Vector3.ZERO:
 	set(v): hit_half = v; motion_rev += 1
-## Goes up whenever the motion or the box changes; [GSMapMoverSet] reads both again then.
-var motion_rev := 0
-## Bodies the box overlapped last step, by id: their feet, the push they got and the steps in a row it moved them
-## less than half of it (typed columns instead of a record per body per step).
-var _inside: Dictionary[Variant, Vector3] = {}
-var _inside_push: Dictionary[Variant, float] = {}
-var _inside_n: Dictionary[Variant, int] = {}
-## Heights above the feet push_bodies probes (low, middle, high), refilled per body instead of a literal per body.
-var _probe_y: PackedFloat64Array = PackedFloat64Array([0.05, 0.0, 0.0])
+## Goes up whenever the motion, the box or the model changes; gs-sim's GSSimMapMovers reads them again then.
+var motion_rev := 0:
+	set(v): motion_rev = v; moves_rev += 1
+## When each blocked body was last hit, by id.
 var _hurt_at: Dictionary = {}
-## Ids push_bodies found in the box this step, cleared per call instead of a literal per call.
-var _seen: Dictionary[Variant, bool] = {}
-## Where the push box can be over the whole travel: [method push_bodies] skips the mover when nobody is near.
-var _sweep := _MoverSweep.new()
 var locked := false
 ## Slide, hinge and button: fraction at the move's start, its target, the start tick, and seconds a full travel takes.
 var _from := 0.0
@@ -42,22 +31,24 @@ var _t0 := 0:
 var _tt := 1.0
 var _in := false
 ## A hinge's turn direction, 1 or -1 times the record's degrees; a door that opens away from its opener picks it on opening.
-var _side := 1.0
+var _side := 1.0:
+	set(v): _side = v; motion_rev += 1
 var _gen := 0
 ## Spin: angle (radians) at the start tick and the signed turn rate; a train: distance along its path and signed speed.
 var _a0 := 0.0:
 	set(v): _a0 = v; motion_rev += 1
-var _v := 0.0
+var _v := 0.0:
+	set(v): _v = v; motion_rev += 1
 var _last_dir := 1.0
 ## A spinner's velocity at [code]_t0[/code] and its acceleration (rad/s^2, 0 for none); it ramps from one to [code]_v[/code].
 var _vf := 0.0
 var _acc := 0.0
-var _base := Transform3D.IDENTITY
+var _base := Transform3D.IDENTITY:
+	set(v): _base = v; motion_rev += 1
 var _cum: PackedFloat64Array = PackedFloat64Array()
 var _corners: Array = []
 var _ring := false
 var _length := 0.0
-var _shown := -1.0e30
 ## The last two poses [method pose_delta] worked out, keyed by travel, side and path: the volumes hung from a
 ## mover, its push and the game's carry ask for the same pose or the one a tick before, several times a tick.
 ## [member _pose_gen] changes when the path or the record does, so a key never outlives what the pose came from.
@@ -77,7 +68,6 @@ func set_mover(m: GSMapMover) -> void:
 	mover = m
 	motion_rev += 1
 	_pose_gen += 1
-	_sweep.invalidate()
 	animated = true
 	locked = m.locked
 	_tt = m.travel_time if m.travel_time > 0.0 else 0.0
@@ -104,7 +94,6 @@ func set_mover(m: GSMapMover) -> void:
 func set_hit_box(frame: Transform3D, half: Vector3) -> void:
 	hit_frame = frame
 	hit_half = half
-	_sweep.invalidate()
 
 
 func is_bound() -> bool:
@@ -621,113 +610,6 @@ static func _about(pivot: Vector3, b: Basis) -> Transform3D:
 	return Transform3D(b, pivot - b * pivot)
 
 
-## Pushes the bodies in the mover's way and deals with the ones it cannot move. [param bodies]
-## are [GSMapVolumes] body dictionaries (feet [code]position[/code], [code]height[/code], optional [code]radius[/code]);
-## [param feet_of], [param height_of] and [param radius_of] are the same bodies' columns, which [GSMapVolumes] packs
-## once per step for every mover.
-func push_bodies(io: RefCounted, bodies: Array, feet_of: PackedVector3Array, height_of: PackedFloat32Array,
-		radius_of: PackedFloat32Array) -> void:
-	if mover == null or not alive or not mover.solid or hit_half == Vector3.ZERO:
-		return
-	var tick: int = io.now
-	var rate: int = io.rate
-	# The pose is a function of one number per kind: the same number a tick apart is the same pose.
-	if _travel_at(tick, rate) == _travel_at(tick - 1, rate):
-		_forget_inside()
-		return
-	_sweep.bound(mover, hit_frame)
-	var ride: float = io.mover_ride
-	var pushes: bool = io.mover_push
-	var reach := hit_half.length()
-	# Nobody within reach of anywhere the box can be, and nobody left over from the last step: nothing below would
-	# do anything, so the poses are not worked out.
-	if _inside.is_empty() and not _sweep.any_near(feet_of, height_of, radius_of, reach, ride, pushes):
-		return
-	var now := pose_delta(tick, rate)
-	var before := pose_delta(tick - 1, rate)
-	if now.is_equal_approx(before):
-		_forget_inside()
-		return
-	var step := now * before.affine_inverse()
-	var inv_now := now.affine_inverse()
-	var inv_before := before.affine_inverse()
-	var inv_box := hit_frame.affine_inverse()
-	var upright := (before.basis * hit_frame.basis * Vector3.UP).y > 0.5
-	var rides := ride > 0.0 and upright
-	# The poses are rigid, so a point's distance from the box centre is the same in the world as in the box's frame (up
-	# to the frame's own stretch): a body whose distance alone rules out the exact tests below is skipped unread. A
-	# point of the box's top-face ride slab lies within reach + r + ride (+ 0.05 below the face) of the centre, a probe
-	# point inside the grown box within reach + r * sqrt(2), and the probes stand at most h above the feet.
-	var centre_before := before * hit_frame.origin
-	var centre_now := now * hit_frame.origin
-	var rate_f := float(rate)
-	_seen.clear()
-	var i := -1
-	for info: Dictionary in bodies:
-		i += 1
-		var feet := feet_of[i]
-		var h := height_of[i]
-		var r := radius_of[i]
-		if rides:
-			var ride_r := _sweep.stretch * (reach + r + ride + 0.06)
-			if feet.distance_squared_to(centre_before) <= ride_r * ride_r \
-					and _on_top(inv_box * (inv_before * feet), r, ride):
-				# Standing on the top face: it travels with the mover, and is never "blocked" by it.
-				io.carry_body(info.get("body"), (step * feet - feet) * rate_f, self)
-				continue
-		if not pushes:
-			continue
-		# Far from the brush (its bounding sphere grown by the body's reach): none of the three probes can be inside.
-		var push_r := _sweep.stretch * (reach + r * 1.415 + 0.01) + h + 0.05
-		if feet.distance_squared_to(centre_now) > push_r * push_r:
-			continue
-		var hit := false
-		_probe_y[1] = h * 0.5
-		_probe_y[2] = h - 0.05
-		for y: float in _probe_y:
-			var p: Vector3 = feet + Vector3(0.0, y, 0.0)
-			var q: Vector3 = inv_box * (inv_now * p)
-			if absf(q.x) < hit_half.x + r - 0.02 and absf(q.y) < hit_half.y - 0.02 and absf(q.z) < hit_half.z + r - 0.02:
-				hit = true
-				break
-		if not hit:
-			continue
-		var n := _shove(io, info["id"], info.get("body"), feet, h, step, rate_f)
-		if n >= BLOCK_TICKS:
-			_blocked(io, info, n)
-	if _inside.size() > _seen.size():
-		for id: Variant in _inside.keys():
-			if not _seen.has(id):
-				_inside.erase(id)
-				_inside_push.erase(id)
-				_inside_n.erase(id)
-				_hurt_at.erase(id)
-
-
-## Pushes a body the box overlaps by the box's motion this step and returns how many steps in a row the push has
-## moved it less than half of it: blocked at [constant BLOCK_TICKS] (a carried body is overlapped every tick but
-## travels).
-func _shove(io: RefCounted, id: Variant, body: Variant, feet: Vector3, h: float, step: Transform3D,
-		rate_f: float) -> int:
-	_seen[id] = true
-	var mid := feet + Vector3(0.0, h * 0.5, 0.0)
-	var push := step * mid - mid
-	io.carry_body(body, push * rate_f, self)
-	var n: int = 0
-	if _inside.has(id) and feet.distance_to(_inside[id]) < 0.5 * _inside_push[id]:
-		n = _inside_n[id] + 1
-	_inside[id] = feet
-	_inside_push[id] = push.length()
-	_inside_n[id] = n
-	return n
-
-
-func _forget_inside() -> void:
-	_inside.clear()
-	_inside_push.clear()
-	_inside_n.clear()
-
-
 ## The one number the pose at [param tick] follows: a spinner's angle, a train's distance, otherwise the fraction open.
 func _travel_at(tick: int, rate: int) -> float:
 	match mover.kind:
@@ -738,12 +620,7 @@ func _travel_at(tick: int, rate: int) -> float:
 	return fraction_at(tick, rate)
 
 
-## True when a body's feet, in the brush's frame, rest on its top face (within [param reach] metres above it).
-func _on_top(q: Vector3, radius: float, reach: float) -> bool:
-	return absf(q.x) < hit_half.x + radius * 0.5 and absf(q.z) < hit_half.z + radius * 0.5 \
-			and q.y > hit_half.y - 0.05 and q.y < hit_half.y + reach
-
-
+## gs-sim found body [param info] in the way for the [param n]th step in a row that it did not move.
 func _blocked(io: RefCounted, info: Dictionary, n: int) -> void:
 	var id: Variant = info["id"]
 	var dmg := key_float("dmg")
@@ -759,34 +636,18 @@ func _blocked(io: RefCounted, info: Dictionary, n: int) -> void:
 		_move_to(io, 0.0 if opening else 1.0)
 
 
+## A body that was blocked is out of the box again.
+# hot-script: rules forgets who it hurt, once per body that gets free
+func _freed(id: Variant) -> void:
+	_hurt_at.erase(id)
+
+
 func tick_view(io: RefCounted) -> void:
 	_view(io)
 
 
 func _view(io: RefCounted) -> void:
-	if node == null or mover == null or not alive:
-		return
-	var f := _travel_at(io.now, io.rate)
-	if f == _shown:
-		return
-	var pose: Transform3D
-	match mover.kind:
-		GSMapMover.KIND_SPIN:
-			pose = Transform3D(Basis(mover.axis.normalized(), f) * _base.basis, _base.origin)
-		GSMapMover.KIND_PATH:
-			if turns_with_path():
-				var c0: Vector3 = _corners[0]
-				var rest := Transform3D(_base.basis, _base.origin + c0)
-				pose = Transform3D(Basis.IDENTITY, path_point(f)) * Transform3D(Basis(Vector3.UP, path_yaw(f)), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -c0) * rest
-			else:
-				pose = Transform3D(_base.basis, _base.origin + path_point(f))
-		_:
-			if not mover.is_animatable():
-				return
-			var t := mover.transform_at(f, _side)
-			pose = Transform3D(t.basis * _base.basis, _base.origin + t.origin)
-	_shown = f
-	node.transform = pose
+	io.show_mover(self)
 
 
 func state() -> Dictionary:
