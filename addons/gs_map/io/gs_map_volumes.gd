@@ -47,6 +47,7 @@ var _fires_seen := -1
 ## [code]GSSimVolumes[/code] holding every node's box ([member _boxed] nodes of them), or null; asked for once.
 var _native: Object = null
 var _native_asked := false
+var _columns := false    ## The native set names the bodies of each touched box.
 var _boxed := -1
 ## The ladder and water brushes' boxes by kind, and the node count they were gathered at.
 var _box_kinds: Dictionary[String, BoxKind] = {}
@@ -89,15 +90,22 @@ func step(bodies: Array) -> void:
 ## The nodes some body's column touches, found in one native call, and the ones that must run anyway
 ## ([method GSMapVolumeNode.awake]), in map order. The same nodes act as in [method _step_all].
 func _step_touched(bodies: Array) -> void:  # perf-lint: allow untyped_array the list step() is handed, passed on
-	var near: PackedInt32Array = _native.touched(_feet, _heights)
+	# With touched_columns the same call also says which bodies touch each box: [box, count, body indices...].
+	var near: PackedInt32Array = _native.touched_columns(_feet, _heights) if _columns else _native.touched(_feet, _heights)
 	var at := 0
 	var last := near.size()
 	for i in nodes.size():
 		var hit := at < last and near[at] == i
+		var columns := PackedInt32Array()
 		if hit:
-			at += 1
+			if _columns:
+				var end := at + 2 + near[at + 1]
+				columns = near.slice(at + 2, end)  # perf-lint: allow alloc only for a box some body touches
+				at = end
+			else:
+				at += 1
 		if hit or nodes[i].awake():
-			nodes[i].step(io, bodies, _feet, _heights)
+			nodes[i].step(io, bodies, _feet, _heights, columns, _columns)
 
 
 func _step_all(bodies: Array) -> void:  # perf-lint: allow untyped_array the list step() is handed, passed on
@@ -123,6 +131,7 @@ func _native_ready() -> bool:
 			var made: Object = ClassDB.instantiate(&"GSSimVolumes")
 			if made != null and made.has_method(&"touched"):  # perf-lint: allow dynamic_call once a map, an older library lacks it
 				_native = made
+				_columns = made.has_method(&"touched_columns")  # perf-lint: allow dynamic_call once a map, an older library lacks it
 	if _native == null:
 		return false
 	if _boxed != nodes.size():

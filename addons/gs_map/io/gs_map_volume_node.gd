@@ -47,7 +47,8 @@ func active() -> bool:
 ## One step: [param bodies] are dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code].
 ## [param feet] and [param heights] are the same bodies as columns, packed once by [GSMapVolumes] for every volume;
 ## left empty each body's dictionary is read instead.
-func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := PackedFloat32Array()) -> void:
+func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := PackedFloat32Array(),
+		near := PackedInt32Array(), narrowed := false) -> void:
 	if not active():
 		inside.clear()
 		return
@@ -66,10 +67,13 @@ func step(io: GSMapIO, bodies: Array, feet := PackedVector3Array(), heights := P
 	var lo := _lo
 	var hi := _hi
 	var origin := _frame.origin
-	var i := -1
-	for info: Dictionary in bodies:
-		i += 1
-		if culls:
+	# [param near] (with [param narrowed]) is the native answer to the cull below: the bodies whose columns touch the
+	# box. It holds for a volume that hangs from nothing; one on a mover looks at every body from its own frame.
+	var picked := narrowed and culls and packed and _chain.is_empty()
+	for k in (near.size() if picked else n):
+		var i := near[k] if picked else k
+		var info: Variant = bodies[i]
+		if culls and not picked:
 			var at: Vector3 = feet[i] if packed else info["position"]
 			var h: float = heights[i] if packed else float(info.get("height", 1.8))
 			if not turned:
