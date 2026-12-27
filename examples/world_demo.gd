@@ -30,6 +30,10 @@ func _run() -> void:
 		print("SKIP: no converted worlds in " + _dir)
 		get_tree().quit(0)
 		return
+	if not GSNativeParity.available(&"GSSimMapVolumes"):
+		print("SKIP: the GameSpice Sim library is not here, and volumes only run in it.")
+		get_tree().quit(1 if GSNativeParity.required() else 0)
+		return
 	await _test_office_build()
 	await _test_office_hurt_room()
 	await _test_replication()

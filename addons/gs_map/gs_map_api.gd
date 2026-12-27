@@ -44,5 +44,6 @@ extends RefCounted
 # 55: decal kind decal_arrow: a painted direction plate (yellow, black arrow toward +u) drawn in code.
 # 56: GSMapTouchDoors (GSMapWorld.touch_doors as a class of its own, native off for the script walk); it asks gs-sim's GSSimVolumes, and GSMapVolumes asks GSSimCovering for the soundscape each player hears.
 # 57: GSMapBoxWorld.prop_table / props_moved / native_props and GSMapPropQuery.fill: which prop a shot landed on is asked of gs-sim's GSSimPropBoxes, the script query without it.
-const LEVEL := 57
+# 58: GSMapVolumes.step, GSMapVolumeNode, the soundscapes and GSMapTouchDoors run whole in gs-sim (needs its API 209): their `native` switches and script walks are gone.
+const LEVEL := 58
 const OLDEST := 1

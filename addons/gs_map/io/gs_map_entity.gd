@@ -6,16 +6,32 @@ extends RefCounted
 ## One entity of the map's input/output runtime: a name, its keys, its output links and the inputs
 ## every class has. A class with more behaviour extends this and overrides [method _input].
 
+## Counts every change of any entity's parent, keys, links, enabled or alive state (and a soundscape's), so what is
+## read from them once ([GSMapVolumes]) is read again only then. Whoever writes [member keys] or [member links] adds one.
+static var state_rev := 0
+
 var index := -1
 var classname := ""
 var targetname := ""
-var parentname := ""
+var parentname := "":
+	set(v):
+		if v != parentname:
+			parentname = v
+			state_rev += 1
 ## Lower-cased key to its last written value; output keys are not here, they are [member links].
 var keys: Dictionary = {}
 ## Outputs as written: [code]{output (lower case), target, input, param, delay, times}[/code].
 var links: Array = []
-var enabled := true
-var alive := true
+var enabled := true:
+	set(v):
+		if v != enabled:
+			enabled = v
+			state_rev += 1
+var alive := true:
+	set(v):
+		if v != alive:
+			alive = v
+			state_rev += 1
 var color := ""
 ## The record this was built from, so a template can make a copy.
 var record: Dictionary = {}
@@ -50,6 +66,7 @@ func load_record(rec: Dictionary) -> void:
 		var k := str((p as Array)[0]).to_lower()
 		if not out_names.has(k):
 			keys[k] = str((p as Array)[1])
+	state_rev += 1
 	enabled = not (flag("startdisabled") or flag("disabled"))
 	_configure()
 
@@ -156,12 +173,12 @@ func set_enabled(io: RefCounted, on: bool) -> void:
 
 ## [code]AddOutput[/code]: "key value" sets a key, "OnX target:input:param:delay:times" adds a link.
 func add_output(io: RefCounted, param: String) -> void:
-	var text := param.strip_edges()
-	var sp := text.find(" ")
-	if sp < 0:
+	var parts := param.strip_edges().split(" ", true, 1)
+	if parts.size() < 2:
 		return
-	var k := text.substr(0, sp)
-	var v := text.substr(sp + 1).strip_edges()
+	var k := parts[0]
+	var v := parts[1].strip_edges()
+	state_rev += 1
 	if k.to_lower().begins_with("on") and (v.count(":") >= 4 or v.count(",") >= 4):
 		var f := v.split(":" if v.count(":") >= 4 else ",")
 		links.append({"output": k.to_lower(), "target": f[0], "input": f[1], "param": f[2],

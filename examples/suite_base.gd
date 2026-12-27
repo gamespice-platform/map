@@ -34,6 +34,15 @@ func _rec(index: int, cls: String, tname: String, pairs: Array = [], outs: Array
 	return {"index": index, "classname": cls, "targetname": tname, "parentname": "", "pairs": pairs, "outputs": outputs}
 
 
+## Whether GameSpice Sim's volumes are missing; it then says so and quits, as an error where the library is required.
+func _without_sim() -> bool:
+	if GSNativeParity.available(&"GSSimMapVolumes"):
+		return false
+	print("SKIPPED: the GameSpice Sim library is not here, and volumes only run in it.")
+	get_tree().quit(1 if GSNativeParity.required() else 0)
+	return true
+
+
 ## Prints the totals and quits non-zero when a check failed, a section aborted or the counts differ from the declared ones.
 func _finish(checks: int, sections: int) -> void:
 	print("")

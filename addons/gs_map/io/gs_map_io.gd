@@ -468,10 +468,8 @@ func fire(source: GSMapEntity, output: String, activator: Variant, param: String
 	var count := 0
 	var spent: Array = []
 	for link: Dictionary in source.links:
-		if link["output"] != lo:
-			continue
 		var times: int = link["times"]
-		if times == 0:
+		if link["output"] != lo or times == 0:
 			continue
 		var depth := 0
 		var due := now + ticks_for(link["delay"])
@@ -491,6 +489,7 @@ func fire(source: GSMapEntity, output: String, activator: Variant, param: String
 				spent.append(link)
 	for link: Dictionary in spent:
 		source.links.erase(link)
+		GSMapEntity.state_rev += 1
 	return count
 
 
