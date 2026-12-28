@@ -2,7 +2,7 @@ extends "io_world_base.gd"
 
 ## Rounds on a map: the restart, the map's own timers with their setup phase, and the outputs of captures, wins and flags.
 
-const CHECKS := 100
+const CHECKS := 108
 const SECTIONS := 11
 
 const _Barriers := preload("../addons/gs_map/io/gs_map_barriers.gd")
@@ -488,6 +488,41 @@ func _test_spawn_stages() -> void:
 	_check(_sides(stages) == [3, 2, 0, 2], "the map's wiring holds during a stage: %s" % [_sides(stages)])
 	stages.captured(io, {0: 3})
 	_check(stages.stage() == "second" and _sides(stages) == [0, 3, 2, 0], "a won stage moves both sides on: %s %s" % [stages.stage(), _sides(stages)])
+	stages.captured(io, {0: 2})
+	_check(stages.stage() == "second", "a won stage is not played again: %s" % stages.stage())
 	stages.captured(io, {0: 3, 1: 3})
 	_check(stages.stage() == "second" and _sides(stages) == [0, 3, 2, 0], "the last stage stays: %s" % [_sides(stages)])
+	_test_stage_gates()
 	_done()
+
+
+## The two stages of a map whose setup opens the gates of the stage being played, and the relays that take turns.
+func _staged() -> GSMapIO:
+	var held := [["cpr_restrict_team_cap_win", "2"]]
+	var io := _io([_point_rec(0, "a", 1, 2), _point_rec(1, "b", 2, 2),
+			_rec(2, "team_control_point_round", "first", [["cpr_cp_names", "a"], ["cpr_priority", "5"]] + held, [["OnWonByTeam2", "log", "Add", "100"]]),
+			_rec(3, "team_control_point_round", "second", [["cpr_cp_names", "b"], ["cpr_priority", "1"]] + held, [["OnStart", "log", "Add", "1000"]]),
+			_rec(4, "team_round_timer", "timer", [["setup_length", "10"], ["timer_length", "60"]], [["OnSetupFinished", "one", "Trigger"], ["OnSetupFinished", "two", "Trigger"]]),
+			_rec(5, "logic_relay", "one", [], [["OnTrigger", "two", "Enable"], ["OnTrigger", "log", "Add", "1"], ["OnTrigger", "one", "Disable", "", 1.0]]),
+			_rec(6, "logic_relay", "two", [["startdisabled", "1"]], [["OnTrigger", "log", "Add", "10"]]), _log_rec(7)])
+	io.start()
+	return io
+
+
+func _test_stage_gates() -> void:
+	var io := _staged()
+	var stages := GSMapSpawnStages.new(io)
+	stages.open(io)
+	GSMapRound.begin(io, -1.0, false)
+	io.advance(12 * io.rate)
+	_check(_count(io, 7) == 1, "the first setup opens the first stage's gates only: %d" % _count(io, 7))
+	stages.captured(io, {0: 3})
+	_check(GSMapRound.setup_seconds(io) == 10.0 and _count(io, 7) == 1101, "a won stage is heard and the next begins: %d" % _count(io, 7))
+	io.advance(5 * io.rate)
+	_check(_count(io, 7) == 1101, "its gates wait for a setup of their own: %d" % _count(io, 7))
+	io.advance(7 * io.rate)
+	_check(_count(io, 7) == 1111, "and open after it: %d" % _count(io, 7))
+	io = _staged()
+	GSMapRound.open(io)
+	io.advance(15 * io.rate)
+	_check(_count(io, 7) == 11, "a mode without the objectives has the gates of every stage open: %d" % _count(io, 7))

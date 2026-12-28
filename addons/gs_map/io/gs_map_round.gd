@@ -76,6 +76,37 @@ static func begin(io: GSMapIO, setup: float = -1.0, clock: bool = true, all: boo
 	io._settle()
 
 
+## Seconds between the stages of [method open]: a map's relays enable the next stage's within ten.
+const STAGE_GAP := 11.0
+
+
+## Plays the whole map at once, for a mode without its objectives: every setup phase is over, and on a map in stages the timer runs once more for each further stage, so the gates of the later ones open as well.
+static func open(io: GSMapIO) -> void:
+	begin(io, 0.0, false, true)
+	if not io.authoritative:
+		return
+	var stages := 0
+	for e: GSMapEntity in io.entities:
+		if e.alive and e.classname.to_lower() == "team_control_point_round":
+			stages += 1
+	for e: GSMapEntity in io.entities:
+		if e is GSMapRoundTimer and e.alive and e.enabled:
+			for k in range(1, stages):
+				io.schedule_self(e, "restart", "", STAGE_GAP * k)
+
+
+## [param team] won stage [param was] and [param next] is played now: the outputs of both run, and every timer in use starts over with its setup phase, which is what opens the next stage's gates.
+static func stage_won(io: GSMapIO, was: GSMapEntity, next: GSMapEntity, team: int) -> void:
+	if not io.authoritative:
+		return
+	_raise(io, was.index, ["OnWonByTeam%d" % (1 if team == RED else 2), "OnEnd"], null)
+	_raise(io, next.index, ["OnStart"], null)
+	for e: GSMapEntity in io.entities.duplicate():
+		if e is GSMapRoundTimer and e.alive and e.enabled:
+			(e as GSMapRoundTimer).again(io)
+	io._settle()
+
+
 ## Point [param index] now belongs to [param team] ([constant RED], [constant BLUE] or 0 for nobody): runs the outputs of the point and of the areas that capture it.
 static func point_captured(io: GSMapIO, index: int, team: int, activator: Variant = null) -> void:
 	var point := io.entity_of(index)
@@ -103,14 +134,16 @@ static func _area_event(io: GSMapIO, index: int, team: int, what: String, activa
 		_raise(io, a.index, ["On%sCap" % what, "On%s%sCap" % ["Allies" if team == RED else "Axis", what]], activator)
 
 
-## [param team] won the round: the masters' outputs.
-static func round_won(io: GSMapIO, team: int) -> void:
+## [param team] won the round: the masters' outputs. On a map in stages only [param stage] is won with it ([method GSMapSpawnStages.stage_index]), the earlier ones have been.
+static func round_won(io: GSMapIO, team: int, stage: int = -1) -> void:
 	if not io.authoritative:
 		return
 	var outs: Array[String] = ["OnWonByTeam1", "OnAlliesWin"]
 	if team != RED:
 		outs = ["OnWonByTeam2", "OnAxisWin"]
 	for e: GSMapEntity in io.entities.duplicate():
+		if stage >= 0 and e.index != stage and e.classname.to_lower() == "team_control_point_round":
+			continue
 		if e.alive and e.enabled and MASTERS.has(StringName(e.classname.to_lower())):
 			_raise(io, e.index, outs, null)
 

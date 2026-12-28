@@ -45,6 +45,12 @@ func begin(io: RefCounted, setup: float, clock: bool, all: bool) -> void:
 		fire(io, "OnRoundStart", null)
 
 
+## The next stage of the map: the same clock from the top. Nothing before the round has begun.
+func again(io: RefCounted) -> void:
+	if _begun:
+		_first(io)
+
+
 ## Seconds left in the phase, or -1 when it is untimed or not running.
 func seconds_left(io: RefCounted) -> float:
 	if ends < 0 or phase == PHASE_NONE or phase == PHASE_DONE:
@@ -149,8 +155,7 @@ func _input(io: RefCounted, name: String, param: String, activator: Variant, _ca
 			if phase == PHASE_SETUP and setup_length > 0.0:
 				_run(io, setup_length)
 		"restart":
-			if _begun:
-				_first(io)
+			again(io)
 		"autocountdown", "showinhud":
 			pass
 		_:

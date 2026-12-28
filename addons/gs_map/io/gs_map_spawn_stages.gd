@@ -40,6 +40,11 @@ func stage() -> String:
 	return _stage.targetname if _stage != null else ""
 
 
+## The entity of the stage being played, -1 on a map without stages.
+func stage_index() -> int:
+	return _stage.index if _stage != null else -1
+
+
 ## Sets every spawn for a round that starts. [param owners] is point entity -> team, a point it leaves out has its default owner.
 func open(io: GSMapIO, owners: Dictionary[int, int] = {}) -> void:
 	_stage = null
@@ -51,7 +56,7 @@ func open(io: GSMapIO, owners: Dictionary[int, int] = {}) -> void:
 	captured(io, owners)
 
 
-## A point changed hands. In a map with stages nothing moves until the stage is won, as its own Enable and Disable wiring is in charge meanwhile.
+## A point changed hands. In a map with stages nothing moves until the stage is won, as its own Enable and Disable wiring is in charge meanwhile; then both sides move on for good and the map hears it ([method GSMapRound.stage_won]).
 func captured(io: GSMapIO, owners: Dictionary[int, int]) -> void:
 	if not io.authoritative:
 		return
@@ -59,9 +64,13 @@ func captured(io: GSMapIO, owners: Dictionary[int, int]) -> void:
 		_follow_line(io, owners)
 		return
 	var now := _stage_now(owners)
-	if now != _stage:
-		_stage = now
-		_follow_stage(io, owners)
+	var was := _stage
+	if was != null and _stages.find(now) <= _stages.find(was):
+		return
+	_stage = now
+	_follow_stage(io, owners)
+	if was != null:
+		GSMapRound.stage_won(io, was, now, _owner(_stage_points(was)[0], owners) if not _stage_points(was).is_empty() else 0)
 
 
 func _follow_line(io: GSMapIO, owners: Dictionary[int, int]) -> void:
