@@ -477,12 +477,12 @@ func _path_input(io: RefCounted, name: String, param: String, activator: Variant
 			_drive(io, 1.0, top)
 		"startbackward":
 			_drive(io, -1.0, top)
-		"stop":
-			_drive(io, _last_dir, 0.0)
-		"toggle":
-			_drive(io, _last_dir, 0.0 if _v != 0.0 else top)
+		"stop", "toggle":
+			_drive(io, _last_dir, 0.0 if name == "stop" or _v != 0.0 else top)
 		"setspeed":
 			_drive(io, _last_dir, top * clampf(param.to_float(), 0.0, 1.0))
+		"setspeeddir", "setspeeddiraccel":
+			_drive(io, signf(param.to_float()) if param.to_float() != 0.0 else _last_dir, top * minf(absf(param.to_float()), 1.0))
 		"setspeedreal":
 			_drive(io, _last_dir, maxf(param.to_float() * 0.0254, 0.0))
 		"teleporttopathtrack":
