@@ -25,12 +25,14 @@ var _inv := Transform3D.IDENTITY
 var _now_in: Dictionary[Variant, Dictionary] = {}
 ## Whether [method GSMapVolume.culls_columns] holds (-1 until asked: the brushes do not change after load).
 var _culls := -1
-## gs-sim's class for [method _touches], made at the first call.
+## gs-sim's class for [method _touches], made with the first volume.
 static var _one: Object = null
 
 func _init(v: GSMapVolume, e: GSMapEntity) -> void:
 	volume = v
 	entity = e
+	if _one == null:
+		_one = NativeClass.make(&"GSSimMapVolumes", &"touches", 239)
 	if e is GSMapPush:
 		(e as GSMapPush).direction = v.direction
 		(e as GSMapPush).speed = v.speed
@@ -90,8 +92,6 @@ func _all_in(now_in: Dictionary[Variant, Dictionary]) -> bool:
 ## Whether a body touches a brush now, by gs-sim's own test, for a check of one body: a tick asks it for all of them.
 # native-twin: GSSimMapVolumes.touches
 func _touches(info: Dictionary) -> bool:
-	if _one == null:
-		_one = NativeClass.make(&"GSSimMapVolumes", &"touches", 239)
 	return _one != null and _one.touches(self, info)
 
 

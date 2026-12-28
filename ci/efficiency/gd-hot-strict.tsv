@@ -21,7 +21,6 @@ addons/gs_map/bsp/gs_map_entities.gd::mover_for_model::unported_gdscript	1
 addons/gs_map/bsp/gs_map_footing.gd::_cell::unported_gdscript	1
 addons/gs_map/bsp/gs_map_fx.gd::_origin::unported_gdscript	4
 addons/gs_map/bsp/gs_map_links.gd::unresolved::unported_gdscript	5
-addons/gs_map/bsp/gs_map_lit_world.gd::wanted::unported_gdscript	1
 addons/gs_map/bsp/gs_map_parallel_build.gd::batch_size::unported_gdscript	1
 addons/gs_map/bsp/gs_map_parallel_build.gd::sky_mean::unported_gdscript	5
 addons/gs_map/bsp/gs_map_parallel_build.gd::textures::unported_gdscript	14
@@ -36,8 +35,6 @@ addons/gs_map/bsp/gs_map_volume.gd::column_box::unported_gdscript	4
 addons/gs_map/bsp/gs_map_volume.gd::contains::unported_gdscript	9
 addons/gs_map/bsp/gs_map_volume.gd::culls_columns::unported_gdscript	1
 addons/gs_map/bsp/gs_map_volume.gd::push_velocity::unported_gdscript	1
-addons/gs_map/bsp/gs_map_volume.gd::touches_column::unported_gdscript	1
-addons/gs_map/bsp/gs_map_volume.gd::touches_segment::unported_gdscript	17
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_ambient_count::unported_gdscript	10
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_limit_tint::unported_gdscript	3
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::ambient_at::unported_gdscript	17
@@ -71,7 +68,6 @@ addons/gs_map/core/gs_map_def.gd::effective_content_version::unported_gdscript	1
 addons/gs_map/core/gs_map_def.gd::is_local::unported_gdscript	1
 addons/gs_map/core/gs_map_def.gd::label::unported_gdscript	3
 addons/gs_map/core/gs_map_def.gd::name_or_id::unported_gdscript	1
-addons/gs_map/core/gs_map_doc_cache.gd::count::unported_gdscript	1
 addons/gs_map/core/gs_map_doc_cache.gd::stamp::unported_gdscript	7
 addons/gs_map/core/gs_map_doc_cache.gd::store::unported_gdscript	6
 addons/gs_map/core/gs_map_import.gd::_draw::unported_gdscript	13

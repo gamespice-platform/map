@@ -147,16 +147,19 @@ func release(user: Variant) -> void:
 
 
 ## Seconds the key is held for [param state]; 0 for what one press does.
+# hot-script: rules how long a key press lasts
 func hold_time(state: StringName) -> float:
 	return plant_time if state == &"plant" else (defuse_time if state == &"defuse" else 0.0)
 
 
+# hot-script: hud the prompt text
 func _label(e: GSMapEntity, state: StringName) -> String:
 	var text := label_for(e, state)
 	return "Hold to " + text.to_lower() if hold_time(state) > 0.0 else text
 
 
 ## "Use", "Open" or the like for the prompt, by what the entity is.
+# hot-script: hud the prompt text
 static func label_for(e: GSMapEntity, state: StringName) -> String:
 	if state == &"plant":
 		return "Plant the charge"

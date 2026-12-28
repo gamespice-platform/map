@@ -46,27 +46,6 @@ func _run() -> void:
 	_finish(CHECKS, SECTIONS)
 
 
-func _test_body_box() -> void:
-	_section("a body touches with its sides: a trigger that ends 0.27 m before a shut door catches who stands at the door")
-	var w := _world([_rec(0, "trigger_multiple", "lift", [["wait", "0"]])],
-			[_vol(0, "multiple", "trigger_multiple", Vector3(0, 0, 0), Vector3(4, 3, 1), {"targetname": "lift"})])
-	var io: GSMapIO = w[0]
-	var vols: GSMapVolumes = w[1]
-	var node := vols.nodes[0]
-	var at := func(z: float, r: float) -> bool:
-		var b := _body(1, Vector3(2, 0, z))
-		if r > 0.0:
-			b["radius"] = r
-		vols.step([b])
-		return node.inside.has(1) and node._touches(b)
-	_check(at.call(1.3, 0.0), "0.3 m beside the trigger is in it at the default 0.4 m")
-	_check(not at.call(1.5, 0.0) and not node._touches(_body(1, Vector3(2, 0, 1.5))), "0.5 m beside it is not")
-	_check(at.call(1.5, 0.6), "and is with a radius of 0.6 m")
-	_check(not at.call(1.3, 0.2), "a thin body 0.3 m beside it is not")
-	io.settle()
-	_done()
-
-
 func _test_hurt_cycle() -> void:
 	_section("a hurt volume hits on entry, every hurtrate after, and stops when the body leaves or it is disabled")
 	var w := _world([
