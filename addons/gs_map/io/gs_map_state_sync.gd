@@ -63,11 +63,14 @@ func _on_state(e: GSMapEntity, key: String, value: Variant, _tick: int) -> void:
 func _on_settled(tick: int) -> void:
 	if _pending.is_empty():
 		return
-	var msg := {"type": TYPE_STATE, "tick": tick, "changes": _pending}
+	var all := _pending
 	_pending = []
-	if send_fn.is_valid():
-		for p: Variant in peers:
-			send_fn.call(p, msg)
+	# A round restart on a large map can change more than one message may hold.
+	for from in range(0, all.size(), MAX_CHANGES):
+		var msg := {"type": TYPE_STATE, "tick": tick, "changes": all if all.size() <= MAX_CHANGES else all.slice(from, from + MAX_CHANGES)}
+		if send_fn.is_valid():
+			for p: Variant in peers:
+				send_fn.call(p, msg)
 
 
 ## A client takes one message from the host into [param io] (built with [member GSMapIO.authoritative]

@@ -88,7 +88,7 @@ Work package 6. `bind_world(world_root, manifest)` joins each entity to the draw
 
 Replication: the server is authoritative (`io.authoritative`), a client runs no logic and refuses `send`, `raise` and `touch`. `GSMapStateSync` batches every `state_changed` on the `settled` signal into one `io_state` message (`tick`, `[index, key, value]` changes), sends it through each peer's `send_fn`, and `add_peer` sends an `io_snapshot` of every entity first (join in progress). `apply()` on the client sets its clock, applies the changes and counts unknown entities in `refused` and unknown keys in `ignored`.
 
-`examples/io_world_demo.tscn` (headless) covers all of it, including a two-peer exchange and a determinism run.
+`examples/io_world_demo.tscn` (headless) covers all of it, including a two-peer exchange and a determinism run. `examples/io_round_demo.tscn` covers rounds.
 
 Movers push bodies in gs-sim (`GSSimMapMovers.push`, called by `GSMapVolumes.step` once for every mover, through `move_fn`; a mover whose pose did not change this tick, or with nobody near anywhere its box can travel, does no per-body work), and `GSSimMapMovers.view` places their models; a body pushed that does not move at least half the push is blocked: the `dmg` key is applied as `crush` damage every 0.25 s, `OnBlockedOpening` / `OnBlockedClosing` fire, and a slide, hinge or plat with `wait >= 0` reverses. `func_physbox` is `GSMapPhysbox` (a `RigidBody3D`; `damagetoenablemotion` / `forcetoenablemotion`, `EnableMotion` and the other inputs, `OnMotionEnabled`).
 
@@ -97,6 +97,25 @@ A `func_rotating` with a `fanfriction` (the converter writes `fan_friction` only
 `GSMapStateTransport` is the reference `send_fn`: `sync.attach_host(io, t.send)` (or the world's `send_fn` hook) queues each peer's messages, `t.flush_on(io)` sends them when a tick settles, as one `io_batch` per peer up to `max_bytes` (1100) of JSON; a bigger message, a snapshot say, goes alone. It names no net addon: `t.raw_send(peer, payload)` is the game's reliable channel, and on the client `GSMapStateTransport.is_state_payload(payload)` then `t.receive(io, sync, payload)` unpacks it. The payloads are plain dictionaries, so the channel only has to carry one of those.
 
 A `func_tanktrain` also turns to face its path (`path_yaw`, a corner turned over 1 m either side; `pose_delta` and the node pose carry it); a `func_tracktrain` keeps its orientation.
+
+## Rounds: restart, setup time and objectives
+
+`GSMapRound` (static, authority only) is what a game with rounds calls. Nothing in it runs per tick: a timer's end and its marks are queued events.
+
+| Call | Does |
+| --- | --- |
+| `restart(io, volumes)` | Drops queued events and entities a map spawned, reads every entity again from its record (doors shut, breakables whole, loose boxes back, fire-once relays ready), then runs the spawn again (`OnMapSpawn`, `OnMultiNewRound`). Only state that differs is sent. `io.globals` (`env_global`) stay |
+| `setup_seconds(io)` | The longest setup of the timers that run from the start, 0 when the map has none |
+| `begin(io, setup, clock, all)` | Starts the `team_round_timer`s. `setup` -1 is the map's own time, 0 opens the gates at once, N replaces it on timers that have one. `clock` false leaves the round untimed. `all` also runs the timers that start disabled, for a mode that plays the whole map at once |
+| `capture_started`, `capture_broken`, `point_captured(io, point, team)` | The outputs of the point (its entity index) and of the areas whose `area_cap_point` names it: `OnStartCap`, `OnBreakCap`, `OnCapTeam1/2`, `OnEndCap`, `OnOwnerChangedToTeam1/2`, `OnCapReset`, `OnAlliesCap`, `OnAxisCap` |
+| `round_won(io, team)` | `OnWonByTeam1/2`, `OnAlliesWin`, `OnAxisWin` on the masters |
+| `flag_event(io, team, what)` | `pickup`, `drop`, `return` and `capture` on that team's `item_teamflag`; a capture also runs the other side's `func_capturezone` |
+
+Teams are Source numbers: 2 (red, allies, `Team1` in an output) and 3 (blue, axis, `Team2`). A round is `restart`, `begin`, then the calls above as things happen. A game that never calls `begin` has inert timers, so its setup gates stay shut: call `begin(io, 0.0, false, true)` to play such a map without a setup.
+
+`GSMapRoundTimer` is the timer (`Pause`, `Resume`, `SetTime`, `AddTime`, `AddTeamTime`, `SetMaxTime`, `SetSetupTime`, `Restart`, `Enable`, `Disable`; `seconds_left(io)` for a HUD, also on a client). Every change of its phase or end is the event `round_phase` `{entity, phase, ends, left}`, on the authority and on a client, so a game can hold its objectives and draw a setup clock without asking per tick. `GSMapGameRules` turns `RoundWin`, `SetWinner`, `SetOwner` and `SetLocked` into the `round_win`, `point_owner` and `point_locked` events.
+
+An entity class with state that must outlive a restart (what it is bound to) lists it in `reset_keeps()`; everything else is reset for it.
 
 ## Correction: the Office lava room
 

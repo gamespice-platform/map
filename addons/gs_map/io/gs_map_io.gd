@@ -85,6 +85,7 @@ var _animated: Array = []
 ## gs-sim's placing of the movers' models, made when the map has any, and how many of [member _animated] it holds.
 var _mover_views: Object = null
 var _viewed := 0
+var _loaded := 0  # how many of `entities` came with the map; a round restart drops the rest
 var _queue: Array = []
 var _seq := 0
 var _running := false
@@ -111,7 +112,7 @@ func _init() -> void:
 		"prop_physics_override": GSMapBreakable,
 		"math_colorblend": GSMapColorBlend, "logic_measure_movement": GSMapMeasureMovement,
 		"env_global": GSMapGlobal, "point_template": GSMapTemplate,
-		"logic_beats": GSMapBeats, "logic_winlose": GSMapWinLose, "game_score": GSMapGameScore, "game_player_equip": GSMapPlayerEquip, "env_entity_maker": GSMapEntityMaker, "player_weaponstrip": GSMapWeaponStrip, "env_hudhint": GSMapHudHint, "point_viewcontrol": GSMapViewControl, "game_ui": GSMapGameUi, "logic_collision_pair": GSMapCollisionPair,
+		"logic_beats": GSMapBeats, "team_round_timer": GSMapRoundTimer, "game_round_win": GSMapGameRules, "team_control_point": GSMapGameRules, "team_control_point_master": GSMapGameRules, "team_control_point_round": GSMapGameRules, "dod_control_point": GSMapGameRules, "dod_control_point_master": GSMapGameRules, "logic_winlose": GSMapWinLose, "game_score": GSMapGameScore, "game_player_equip": GSMapPlayerEquip, "env_entity_maker": GSMapEntityMaker, "player_weaponstrip": GSMapWeaponStrip, "env_hudhint": GSMapHudHint, "point_viewcontrol": GSMapViewControl, "game_ui": GSMapGameUi, "logic_collision_pair": GSMapCollisionPair,
 		"func_physbox": GSMapPhysbox, "func_physbox_multiplayer": GSMapPhysbox,
 		"env_soundscape": GSMapSoundscape, "env_soundscape_proxy": GSMapSoundscape,
 		"env_soundscape_triggerable": GSMapSoundscape, "trigger_soundscape": GSMapTriggerSoundscape, "trigger_hurt": GSMapHurt, "trigger_push": GSMapPush, "ambient_generic": GSMapSound,
@@ -146,8 +147,7 @@ func load_document(doc: Dictionary) -> GSResult:
 	return load_records(recs)
 
 
-## Builds from entity records ([code]index, classname, targetname, parentname, pairs, outputs[/code]);
-## the interface any other source of a map's entities satisfies.
+## Builds from entity records ([code]index, classname, targetname, parentname, pairs, outputs[/code]); the interface any other source of a map's entities satisfies.
 func load_records(records: Array) -> GSResult:
 	entities = []
 	_by_name = {}
@@ -164,8 +164,9 @@ func load_records(records: Array) -> GSResult:
 		if not rec.has("classname"):
 			return GSResult.fail(GSError.CODE_PARSE, "entity record without a classname")
 		_make(rec)
-	GSLog.debug(CHANNEL, "loaded", {"entities": entities.size()})
-	return GSResult.success(entities.size())
+	_loaded = entities.size()
+	GSLog.debug(CHANNEL, "loaded", {"entities": _loaded})
+	return GSResult.success(_loaded)
 
 
 ## Adds one more entity from a record at run time (a template's copy); its index is the next free one.
@@ -205,8 +206,7 @@ func register_class(classname: String, script: Script) -> GSResult:
 
 
 ## A game's meaning for inputs on [param classname]:
-## [code]handler(entity, input, param, activator, caller) -> bool[/code], asked before the built-in
-## inputs; true means handled.
+## [code]handler(entity, input, param, activator, caller) -> bool[/code], asked before the built-in inputs; true means handled.
 func register_handler(classname: String, handler: Callable) -> GSResult:
 	if classname.is_empty() or not handler.is_valid():
 		return GSResult.fail(GSError.CODE_INVALID, "register_handler needs a class name and a valid callable")

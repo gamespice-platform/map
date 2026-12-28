@@ -198,6 +198,31 @@ func on_map_spawn(io: RefCounted) -> void:
 	_view(io)
 
 
+func reset_keeps() -> PackedStringArray:
+	return super.reset_keeps() + PackedStringArray(["mover", "hit_frame", "hit_half", "motion_rev", "_base", "_cum", "_corners", "_ring",
+			"_length", "_pose_gen", "_memo_g0", "_memo_g1"])
+
+
+func reset_round(io: RefCounted) -> void:
+	var was := [_from, _to, _tt, _v, _vf]
+	var t0 := _t0
+	var a0 := _a0
+	var dir := _last_dir
+	var frame := hit_frame
+	var half := hit_half
+	super.reset_round(io)
+	if mover == null:
+		return
+	set_mover(mover)
+	set_hit_box(frame, half)
+	# One that already rests (or turns) as it should keeps its clock, so nothing is sent for it.
+	var same: bool = was == [_from, _to, _tt, _v, _vf]
+	_t0 = t0 if same else int(io.now)
+	if same:
+		_a0 = a0
+		_last_dir = dir
+
+
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
 	if mover == null:
 		return false
