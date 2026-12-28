@@ -2,7 +2,7 @@ extends "io_world_base.gd"
 
 ## Toggle brushes, breakables, movers and their replication on [GSMapIO] (work package 6).
 
-const CHECKS := 223
+const CHECKS := 226
 const SECTIONS := 17
 const TUNNEL := "res://examples/bsp_mesh/zm_4way_tunnel.entities.json"
 
@@ -293,6 +293,23 @@ func _test_spinner() -> void:
 	_done()
 
 
+func _test_shut_track(path: Array) -> void:
+	var io := _io([_rec(0, "func_tracktrain", "train"), _rec(1, "path_track", "a"), _rec(2, "path_track", "b"),
+			_rec(3, "path_track", "c", [["spawnflags", "1"]])])
+	io.bind_movers([GSMapMover.from_record({"entity": 0, "model": 0, "kind": "path", "classname": "func_tracktrain", "speed": 4.0, "path": path})])
+	var tr := io.entity_of(0) as GSMapMoverNode
+	io.start()
+	io.send("train", "StartForward")
+	io.advance(200)
+	io.send("train", "StartForward")
+	io.advance(20)
+	_check(is_equal_approx(tr.path_at(io.now, 20), 4.0) and tr.state()["spin"][1] == 0.0, "a train stops before a disabled path_track: %s" % tr.path_at(io.now, 20))
+	io.send("c", "EnablePath")
+	io.send("train", "StartForward")
+	io.advance(200)
+	_check(is_equal_approx(tr.path_at(io.now, 20), 8.0), "EnablePath lets it go on")
+
+
 func _test_train() -> void:
 	_section("a train follows its stored path_track corners and fires OnPass")
 	var path := [{"name": "a", "at": [0, 0, 0]}, {"name": "b", "at": [4, 0, 0], "speed": 2.0}, {"name": "c", "at": [4, 0, 4]}]
@@ -326,6 +343,7 @@ func _test_train() -> void:
 	_check(is_equal_approx(tr.state()["spin"][1], -4.0), "SetSpeedDirAccel -1 turns it round at the top speed")
 	io.send("train", "SetSpeedDir", "0")
 	_check(tr.state()["spin"][1] == 0.0 and tr.state()["spin"][3] == -1.0, "SetSpeedDir 0 stops it, its direction kept")
+	_test_shut_track(path)
 	var ring := path.duplicate()
 	ring.append({"loop": "a"})
 	var io2 := _io([_rec(0, "func_tracktrain", "t2")])

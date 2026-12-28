@@ -57,5 +57,6 @@ extends RefCounted
 # 68: a brush entity parented to a mover rides it, mesh and body (io/gs_map_hung.gd): its node is under the mover's, not a child of GSMapWorld.visual, so look models up with find_children.
 # 69: a map in stages runs its timers again for each stage (GSMapRound.stage_won, open): the setup gates of the next stage
 # 70: a touch opens a door and never shuts it (GSMapWorld.touch_doors)
-const LEVEL := 70
+# 71: a disabled path_track ends a train's path (GSMapPathTrack)
+const LEVEL := 71
 const OLDEST := 1

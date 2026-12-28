@@ -510,7 +510,7 @@ func _drive(io: RefCounted, dir: float, speed: float) -> void:
 	_t0 = io.now
 	if speed > 0.0:
 		_last_dir = dir
-	_v = dir * speed
+	_v = 0.0 if GSMapPathTrack.shut_from(io, mover, _cum, _a0, dir) else dir * speed
 	_gen += 1
 	_schedule_pass(io)
 	io.report_state(self, "spin", [_a0, _v, _t0, _last_dir])
@@ -544,9 +544,9 @@ func _passed(io: RefCounted, k: int, activator: Variant) -> void:
 		e.fire(io, "OnPass", self)
 		break
 	var at_end := not _ring and ((_v > 0.0 and k == n - 1) or (_v < 0.0 and k == 0))
-	if at_end:
+	if at_end or GSMapPathTrack.shut_after(io, mover, k, _v):
+		_a0 = _length if k >= n else _cum[k]
 		_v = 0.0
-		_gen += 1
 		io.report_state(self, "spin", [_a0, _v, _t0, _last_dir])
 		return
 	if corner.has("speed") and float(corner["speed"]) > 0.0:
