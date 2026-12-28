@@ -58,5 +58,6 @@ extends RefCounted
 # 69: a map in stages runs its timers again for each stage (GSMapRound.stage_won, open): the setup gates of the next stage
 # 70: a touch opens a door and never shuts it (GSMapWorld.touch_doors)
 # 71: a disabled path_track ends a train's path (GSMapPathTrack)
-const LEVEL := 71
+# 72: a charge is set and taken off by holding the use key: GSMapUse.release / hold_time / hold_fn / plant_time / defuse_time, GSMapBombTarget.hold / let_go
+const LEVEL := 72
 const OLDEST := 1

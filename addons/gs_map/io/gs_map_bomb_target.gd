@@ -3,7 +3,8 @@ extends GSMapEntity
 
 ## dod_bomb_target: the bombing side sets a charge on it with the use key, the other side takes it off again, and when
 ## its fuse runs out it goes off: OnBombExploded, a blast around it, and the target is spent until the next round (or Enable).
-## The charge goes on and comes off at one press (Day of Defeat: Source holds the key), and nobody has to fetch it first.
+## [GSMapUse] has the key held for `sv_bomb_plant_time` and `sv_bomb_defuse_time` seconds ([method hold], [method let_go]);
+## a plain [method GSMapIO.use] does it at once. Nobody has to fetch the charge first.
 
 ## Seconds from the plant to the blast.
 const FUSE := 20.0
@@ -20,6 +21,10 @@ var spent := false
 var planted_by := 0
 ## Counts plants, so a fuse that was cut off is not heard.
 var _fuse := 0
+## Who holds the key on it now: user to {n, team, still, activator}.
+var _holds := {}
+## Counts holds, so one let go of early is not heard when its time comes.
+var _hold := 0
 
 
 ## Source team number that may set a charge here; 0 for either side.
@@ -64,8 +69,43 @@ func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
 	return true
 
 
+## [param user] of side [param team] starts holding the key: after [param seconds] the charge goes on or comes off, unless
+## [method let_go] came first, the target changed under it, or [param still] ([code]() -> bool[/code]) says the user cannot go on.
+func hold(io: RefCounted, user: Variant, activator: Variant, team: int, seconds: float, still: Callable = Callable()) -> void:
+	_hold += 1
+	_holds[user] = {"n": _hold, "team": team, "still": still, "activator": activator, "state": use_state_for(team), "fuse": _fuse}
+	io.schedule_self(self, "__held", str(_hold), seconds)
+
+
+## [param user] let go of the key; true when a hold ended early by it.
+func let_go(user: Variant) -> bool:
+	return _holds.erase(user)
+
+
+func holding(user: Variant) -> bool:
+	return _holds.has(user)
+
+
+func _held(io: RefCounted, n: int) -> void:
+	for user: Variant in _holds:
+		var h: Dictionary = _holds[user]
+		if int(h["n"]) != n:
+			continue
+		_holds.erase(user)
+		var still: Callable = h["still"]
+		# A target planted, defused or blown meanwhile is another job than the one begun.
+		if use_state_for(int(h["team"])) != h["state"] or _fuse != int(h["fuse"]) or (still.is_valid() and not still.call()):
+			return
+		io.user_team = int(h["team"])
+		var _done := touched(io, h["activator"], true)
+		io.user_team = 0
+		return
+
+
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
 	match name:
+		"__held":
+			_held(io, int(param))
 		"__fuse":
 			if armed and enabled and int(param) == _fuse:
 				_explode(io, activator)
@@ -90,15 +130,18 @@ func _explode(io: RefCounted, activator: Variant) -> void:
 			"kind": "blast", "source": self, "activator": activator})
 
 
-## What a game is told: the control point the blast wins (its map entity, -1 for none) and the seconds it adds to the round.
-func _data(io: RefCounted, activator: Variant) -> Dictionary:
-	var point := -1
+## The map entity of the control point its blast wins, -1 for none.
+func wins(io: RefCounted) -> int:
 	var target := key("target_control_point")
 	if not target.is_empty():
 		for e: GSMapEntity in io.find(target):
-			point = e.index
-			break
-	return {"entity": index, "name": targetname, "origin": origin(io), "team": planted_by, "point": point,
+			return e.index
+	return -1
+
+
+## What a game is told: the control point the blast wins (its map entity, -1 for none) and the seconds it adds to the round.
+func _data(io: RefCounted, activator: Variant) -> Dictionary:
+	return {"entity": index, "name": targetname, "origin": origin(io), "team": planted_by, "point": wins(io),
 			"add_seconds": key_float("add_timer_seconds"), "fuse": FUSE, "by": activator}
 
 
@@ -115,9 +158,9 @@ func _set_spent(io: RefCounted, on: bool) -> void:
 		io.report_state(self, "spent", on)
 
 
-## The fuse's number goes on over a round restart, so no old fuse can match a new one.
+## The fuse's and the hold's numbers go on over a round restart, so no old one can match a new one.
 func reset_keeps() -> PackedStringArray:
-	return super.reset_keeps() + PackedStringArray(["_fuse"])
+	return super.reset_keeps() + PackedStringArray(["_fuse", "_hold"])
 
 
 func state() -> Dictionary:

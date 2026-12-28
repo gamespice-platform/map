@@ -2,7 +2,7 @@ extends "io_world_base.gd"
 
 ## Bomb targets, and the shots of a game's own guns reaching the map: planted and defused by the right side, a shot-only button, panes the game built.
 
-const CHECKS := 37
+const CHECKS := 44
 const SECTIONS := 4
 
 
@@ -145,10 +145,32 @@ func _test_bomb_use() -> void:
 	var from := Vector3(0, 0, 1.5)
 	_check(use.aim(space, from, Vector3.FORWARD, [], 3).is_empty(), "no prompt for the defenders")
 	var info := use.aim(space, from, Vector3.FORWARD, [], 2)
-	_check(info.get("label", "") == "Plant the charge", "the bombing side is asked to plant")
+	_check(info.get("label", "") == "Hold to plant the charge", "the bombing side is asked to plant")
 	_check(not use.press(space, from, Vector3.FORWARD, 3, null, [], 3).ok, "a defender's press does nothing")
-	_check(use.press(space, from, Vector3.FORWARD, 2, null, [], 2).ok and (w.io.entity_of(0) as GSMapBombTarget).armed, "a press plants")
+	var target := w.io.entity_of(0) as GSMapBombTarget
+	_check(use.press(space, from, Vector3.FORWARD, 2, null, [], 2).ok and not target.armed, "a press only begins it")
+	w.io.advance(w.io.ticks_for(1.0))
+	use.release(2)
+	w.io.advance(w.io.ticks_for(3.0))
+	_check(not target.armed, "a key let go of early plants nothing")
+	use.hold_fn = func(_user: Variant, _e: GSMapEntity) -> bool: return false
+	var _far := use.press_entity(0, 2, null, Vector3.ZERO, 2)
+	w.io.advance(w.io.ticks_for(3.0))
+	_check(not target.armed, "nor does one who died or walked off")
+	use.hold_fn = Callable()
+	var _held := use.press_entity(0, 2, null, Vector3.ZERO, 2)
+	w.io.advance(w.io.ticks_for(1.9))
+	_check(not target.armed, "not before its two seconds")
+	w.io.advance(w.io.ticks_for(0.2))
+	_check(target.armed, "held for two seconds it plants")
 	_check(use.aim(space, from, Vector3.FORWARD, [], 3).get("state", &"") == &"defuse", "then the defenders are asked to defuse")
+	var _off := use.press_entity(0, 3, null, Vector3.ZERO, 3)
+	w.io.advance(w.io.ticks_for(2.5))
+	_check(target.armed, "taking it off is slower")
+	w.io.advance(w.io.ticks_for(0.6))
+	_check(not target.armed, "three seconds take it off")
+	var _on := use.set_cvar("sv_bomb_plant_time", "0")
+	_check(use.press_entity(0, 2, null, Vector3.ZERO, 2).ok and target.armed, "with 0 seconds one press plants")
 	w.queue_free()
 	_done()
 
