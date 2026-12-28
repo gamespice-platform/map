@@ -7,11 +7,10 @@ extends Node
 
 const CHANNEL := "gs_map.visibility"
 
-## GameSpice Sim's visibility walk, optional: it owns the arrays, the items and the portals, and lists the items that change.
+## GameSpice Sim's visibility walk: it owns the arrays, the items and the portals, and lists the items that change. Without it
+## every chunk stays drawn (the occluders still work).
 const NATIVE_CLASS := &"GSSimMapVis"
 
-## Off: a map set up from now on walks its clusters, items and lights in script, for a side by side check.
-static var native_walk := true
 ## GameSpice Sim's filter of the nodes entering and leaving the tree, found by name.
 const WATCH_CLASS := &"GSSimTreeWatch"
 ## What a subclass may replace; one that does hears of every node in script.
@@ -20,8 +19,6 @@ const LIGHT_HOOKS: PackedStringArray = ["_on_light_added", "_on_light_removed"]
 enum Mode { OFF, PVS, OCCLUDERS, BOTH }
 enum Shadows { NONE, ALL, REACHING }
 
-## Metres a chunk is assumed to throw a sun shadow.
-const SUN_SWEEP := 2000.0
 const MODE_NAMES := {"off": Mode.OFF, "pvs": Mode.PVS, "occluders": Mode.OCCLUDERS, "both": Mode.BOTH}
 
 signal clusters_changed(camera_clusters: PackedInt32Array)
@@ -52,7 +49,6 @@ var _pvs_offsets := PackedInt32Array()
 var _pvs := PackedByteArray()
 var _head: int = -1
 var _clusters: int = 0
-var _row_bytes: int = 0
 ## [{node, clusters: PackedInt32Array, shown: bool}]
 var _items: Array[Dictionary] = []
 var _portals: Array = []
@@ -62,99 +58,13 @@ var _occluder: OccluderInstance3D = null
 var _viewport_had_occlusion: bool = false
 var _last_pos := Vector3.INF
 var _camera_clusters := PackedInt32Array()
-var _visible_bits := PackedByteArray()
 var _updates: int = 0
 var _native: RefCounted = null
 var _light_rows := PackedFloat32Array()   # 8 floats a light for the native walk, reused by _light_row
 var _dirty: bool = true
-# Scratch buffers reused by the per-update walks; each is cleared on entry and never escapes.
-var _reach := {}
-var _todo: Array[int] = []
-var _box_clusters := {}
-var _no_lights: Array[Dictionary] = []
 var _light_nodes: Array[Light3D] = []
-var _drawn_scratch: Array[AABB] = []   # reused by _gather_drawn so a camera jump allocates no list for it
 var _lights_tree: SceneTree = null
 var _light_watch: Object = null   # the native watch of the lights; null while the tree signals are connected instead
-# Sun instance id -> [signature of its receivers, their count, ReceiverGrid]; see _grid_for.
-var _grids := {}
-
-
-## The drawn chunks a sun shades, as a coarse occupancy grid: whether a swept box touches any is four reads and a mask.
-## Conservative to a cell: a box near a receiver counts as touching it, so a shadow is never lost.
-## Each (y, z) row of cells is a 16-bit mask of the occupied x cells, and a sparse table ORs power-of-two blocks of rows
-## in y and z, so a query ORs four blocks and the build is one row write per receiver plus about 3000 ORs; the summed-volume
-## table this replaced needed two three-axis prefix passes over 4913 cells (about 2 ms in script on the first camera jump).
-class ReceiverGrid:
-	const CELLS := 16
-	const LEVELS := 5   # block heights 1, 2, 4, 8, 16
-	const _LOG := [0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 4]
-	var bounds := AABB()
-	var _table := PackedInt32Array()
-	var _cell := Vector3.ONE
-
-	func _init(receivers: Array[AABB]) -> void:
-		if receivers.is_empty():
-			return
-		bounds = receivers[0]
-		for r in receivers:
-			bounds = bounds.merge(r)
-		_cell = (bounds.size / CELLS).max(Vector3.ONE * 0.001)
-		var t := PackedInt32Array()
-		t.resize(LEVELS * LEVELS * CELLS * CELLS)
-		for r in receivers:
-			var a := _index(r.position, 0)
-			var b := _index(r.end, 1)
-			if b.x <= a.x:
-				continue
-			var mask := ((1 << (b.x - a.x)) - 1) << a.x
-			for z in range(a.z, b.z):
-				var row := z * CELLS
-				for y in range(a.y, b.y):
-					t[row + y] |= mask
-		# Level (ky, kz) at (y, z) is the OR of 2^ky rows in y by 2^kz in z starting there; only entries that fit are written.
-		for ky in LEVELS:
-			var hy := 1 << ky
-			if ky > 0:
-				var half := hy >> 1
-				var from := (ky - 1) * LEVELS * CELLS * CELLS
-				var to := ky * LEVELS * CELLS * CELLS
-				for z in CELLS:
-					for y in range(0, CELLS - hy + 1):
-						t[to + z * CELLS + y] = t[from + z * CELLS + y] | t[from + z * CELLS + y + half]
-			for kz in range(1, LEVELS):
-				var hz := 1 << kz
-				var half_z := hz >> 1
-				var base := (ky * LEVELS + kz) * CELLS * CELLS
-				var below := (ky * LEVELS + kz - 1) * CELLS * CELLS
-				for z in range(0, CELLS - hz + 1):
-					for y in range(0, CELLS - (1 << ky) + 1):
-						t[base + z * CELLS + y] = t[below + z * CELLS + y] | t[below + (z + half_z) * CELLS + y]
-		_table = t
-
-	## Cell coordinate of [param p], clamped; [param round_up] 1 gives the first cell past it (an exclusive end).
-	func _index(p: Vector3, round_up: int) -> Vector3i:
-		var f := (p - bounds.position) / _cell
-		var v := Vector3i(floori(f.x), floori(f.y), floori(f.z)) + Vector3i.ONE * round_up
-		return v.clamp(Vector3i.ZERO, Vector3i.ONE * (CELLS - 1 + round_up))
-
-	## Whether [param box] overlaps a cell any receiver covers.
-	func touches(box: AABB) -> bool:
-		if _table.is_empty() or not box.intersects(bounds.grow(0.001)):
-			return false
-		var a := _index(box.position, 0)
-		var b := _index(box.end, 1)
-		if b.x <= a.x or b.y <= a.y or b.z <= a.z:
-			return false
-		var mask := ((1 << (b.x - a.x)) - 1) << a.x
-		var ky: int = _LOG[b.y - a.y]
-		var kz: int = _LOG[b.z - a.z]
-		var base := (ky * LEVELS + kz) * CELLS * CELLS
-		var y2 := b.y - (1 << ky)
-		var z2 := b.z - (1 << kz)
-		var rows := _table[base + a.z * CELLS + a.y] | _table[base + a.z * CELLS + y2] \
-				| _table[base + z2 * CELLS + a.y] | _table[base + z2 * CELLS + y2]
-		return (rows & mask) != 0
 
 
 static func parse_mode(text: String) -> Mode:
@@ -179,7 +89,6 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 		_head = int(info.get("head", 0))
 		if _pvs_offsets.size() != _clusters or _nodes.is_empty() or _leaf_cluster.is_empty():
 			_clusters = 0
-	_row_bytes = (_clusters + 7) / 8
 	_portals = info.get("portals", [])
 	for e: Dictionary in info.get("portal_entities", []):
 		var t := str(e.get("target", ""))
@@ -188,6 +97,8 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 				_portal_targets[t] = []
 			(_portal_targets[t] as Array).append(int(e["key"]))
 	_native = _make_native()
+	if _native == null:
+		_clusters = 0
 	_collect(drawn)
 	_push_items()
 	_build_occluder(mesh)
@@ -201,14 +112,16 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 	return GSResult.success(self)
 
 
-## The native walk holding this map's arrays; null (the script walks) without the class or with the switch off.
+## The native walk holding this map's arrays; null (everything stays drawn) for a map without the data or a build without the class.
 func _make_native() -> RefCounted:
-	if _clusters == 0 or not native_walk or not ClassDB.class_exists(NATIVE_CLASS):
+	if _clusters == 0:
+		return null
+	var walk := GSNativeHooks.make(NATIVE_CLASS, "every chunk of a map stays drawn")
+	if walk == null:
 		return null
 	var flat := PackedInt32Array()
 	for p: Array in _portals:
 		flat.append_array(PackedInt32Array([int(p[0]), int(p[1]), int(p[2])]))
-	var walk := ClassDB.instantiate(NATIVE_CLASS) as RefCounted
 	var held: bool = walk.call(&"load_map", {"planes": _planes, "nodes": _nodes, "leaf_cluster": _leaf_cluster, "cluster_area": _cluster_area,
 			"pvs_offsets": _pvs_offsets, "pvs": _pvs, "head": _head, "portals": flat})
 	if not held:
@@ -231,6 +144,7 @@ func _push_items() -> void:
 		bounds.append_array(PackedFloat32Array([b.position.x, b.position.y, b.position.z, b.size.x, b.size.y, b.size.z]))
 	if not _native.call(&"set_items", ends, clusters, bounds):
 		_native = null
+		_clusters = 0
 
 
 func set_mode(m: Mode) -> void:
@@ -310,7 +224,6 @@ func _apply_mode() -> void:
 
 func _collect(drawn: Node3D) -> void:
 	_items.clear()
-	_grids.clear()
 	if _clusters == 0:
 		return
 	var stack: Array[Node] = [drawn]
@@ -397,36 +310,10 @@ func update_from(local: Vector3) -> void:
 	if not _pvs_on() or local.distance_to(_last_pos) < move_step:
 		return
 	_last_pos = local
-	if _native != null:
-		_look_native(local)
-		return
-	var cams := clusters_in_box(AABB(local - Vector3.ONE * margin, Vector3.ONE * margin * 2.0))
-	if cams == _camera_clusters and not _dirty:
-		return
-	_dirty = false
-	_camera_clusters = cams
-	_updates += 1
-	if cams.is_empty():
-		_show_all()
-		clusters_changed.emit(cams)
-		return
-	_visible_bits = PackedByteArray()
-	_visible_bits.resize(_row_bytes)
-	for c in cams:
-		_or_row(c)
-	_mask_areas(cams)
-	for item in _items:
-		var show := false
-		for c: int in item["clusters"]:
-			if c < 0 or (_visible_bits[c >> 3] & (1 << (c & 7))) != 0:
-				show = true
-				break
-		item["want"] = show
-	_apply_shown(local)
-	clusters_changed.emit(cams)
+	_look_native(local)
 
 
-## [method update_from] past its gate, walked in gs-sim: the lights are read here once, and only the items that change come back.
+## [method update_from] past its gate, walked in gs-sim. The lights are read here once, and only the items that change come back.
 func _look_native(local: Vector3) -> void:
 	var found: int = _native.call(&"look", local, margin, _dirty)  # perf-lint: allow dynamic_call optional native class, once a camera step
 	if found == 0:
@@ -450,7 +337,7 @@ func _look_native(local: Vector3) -> void:
 	clusters_changed.emit(_camera_clusters)
 
 
-## Appends [param light] as [method _active_lights] reads it: position, reach, 1 for a sun, the way it points.
+## Appends [param light] for the native walk: position, reach, 1 for a sun, the way it points.
 func _light_row(light: Light3D, local: Vector3, inv: Transform3D) -> void:
 	var at := local
 	var reach := INF
@@ -482,57 +369,7 @@ func _light_row(light: Light3D, local: Vector3, inv: Transform3D) -> void:
 func is_cluster_visible(c: int) -> bool:
 	if not _pvs_on() or _camera_clusters.is_empty() or c < 0 or c >= _clusters:
 		return true
-	if _native != null:
-		return _native.call(&"sees", c)
-	return (_visible_bits[c >> 3] & (1 << (c & 7))) != 0
-
-
-func _or_row(c: int) -> void:
-	var at := _pvs_offsets[c]
-	if at < 0 or at >= _pvs.size():
-		_visible_bits.fill(255)
-		return
-	var o := 0
-	while o < _row_bytes and at < _pvs.size():
-		var b := _pvs[at]
-		if b != 0:
-			_visible_bits[o] |= b
-			o += 1
-			at += 1
-		else:
-			o += _pvs[at + 1] if at + 1 < _pvs.size() else _row_bytes
-			at += 2
-
-
-## Clears the clusters of areas the camera cannot reach through an open portal.
-func _mask_areas(cams: PackedInt32Array) -> void:
-	if _portals.is_empty() or not _portal_open.values().has(false):
-		return
-	var reach := _reach
-	var todo := _todo
-	reach.clear()
-	todo.clear()
-	for c in cams:
-		var a := _cluster_area[c]
-		if not reach.has(a):
-			reach[a] = true
-			todo.append(a)
-	while not todo.is_empty():
-		var a: int = todo.pop_back()
-		for p: Array in _portals:
-			if not bool(_portal_open.get(int(p[0]), true)):
-				continue
-			var other := -1
-			if int(p[1]) == a:
-				other = int(p[2])
-			elif int(p[2]) == a:
-				other = int(p[1])
-			if other >= 0 and not reach.has(other):
-				reach[other] = true
-				todo.append(other)
-	for c in _clusters:
-		if not reach.has(_cluster_area[c]):
-			_visible_bits[c >> 3] &= ~(1 << (c & 7))
+	return _native.call(&"sees", c)
 
 
 ## The leaf a point (the drawn tree's space) is in.
@@ -549,113 +386,7 @@ func leaf_at(p: Vector3) -> int:
 func clusters_in_box(box: AABB) -> PackedInt32Array:
 	if _clusters == 0:
 		return PackedInt32Array()
-	if _native != null:
-		return _native.call(&"clusters_in_box", box)
-	var out := _box_clusters
-	out.clear()
-	var c := box.get_center()
-	var h := box.size * 0.5
-	var stack := PackedInt32Array([_head])
-	while not stack.is_empty():
-		var node := stack[stack.size() - 1]
-		stack.resize(stack.size() - 1)
-		if node < 0:
-			var leaf := -1 - node
-			if leaf < _leaf_cluster.size() and _leaf_cluster[leaf] >= 0:
-				out[_leaf_cluster[leaf]] = true
-			continue
-		var pl := _nodes[node * 3] * 4
-		var nx := _planes[pl]
-		var ny := _planes[pl + 1]
-		var nz := _planes[pl + 2]
-		var d := nx * c.x + ny * c.y + nz * c.z - _planes[pl + 3]
-		var r := absf(nx) * h.x + absf(ny) * h.y + absf(nz) * h.z
-		if d > -r:
-			stack.append(_nodes[node * 3 + 1])
-		if d < r:
-			stack.append(_nodes[node * 3 + 2])
-	var keys := PackedInt32Array(out.keys())
-	keys.sort()
-	return keys
-
-
-## Applies each item's "want" (drawn or not), then lets hidden ones keep casting shadows per [member shadows].
-func _apply_shown(local: Vector3) -> void:
-	var lights := _no_lights
-	if shadows == Shadows.REACHING:
-		lights = _active_lights(local)
-	for item in _items:
-		var show: bool = item["want"]
-		var cast := false
-		if not show:
-			cast = shadows == Shadows.ALL or (shadows == Shadows.REACHING and _reached(item["box"], lights))
-		_set_shown(item, show, cast)
-
-
-## Shadow-casting lights, in the drawn tree's space, whose reach touches a drawn chunk: only those can put a hidden chunk's shadow on screen.
-func _active_lights(local: Vector3) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if root == null or not root.is_inside_tree():
-		return out
-	if _all_lights().is_empty():
-		return out
-	var inv := root.global_transform.affine_inverse()
-	_gather_drawn()   # what the camera's clusters draw, once for every light
-	for light in _all_lights():
-		if not light.shadow_enabled or not light.is_visible_in_tree():
-			continue
-		var reach := INF
-		var at := local
-		if light is OmniLight3D:
-			reach = (light as OmniLight3D).omni_range
-			at = inv * light.global_position
-		elif light is SpotLight3D:
-			reach = (light as SpotLight3D).spot_range
-			at = inv * light.global_position
-		elif light is DirectionalLight3D:
-			reach = (light as DirectionalLight3D).directional_shadow_max_distance
-		var directional := light is DirectionalLight3D
-		if not directional and not _reaches_drawn(at, reach):
-			continue
-		var entry := {"at": at, "reach": reach}
-		if directional:
-			var receivers: Array[AABB] = []   # only a sun needs them all, for its grid
-			for box in _drawn_scratch:
-				if at.distance_to(at.clamp(box.position, box.end)) <= reach:
-					receivers.append(box)
-			if receivers.is_empty():
-				continue
-			entry["dir"] = (inv.basis * -light.global_basis.z).normalized()
-			entry["grid"] = ReceiverGrid.new(receivers)
-		out.append(entry)
-	return out
-
-
-## Fills the scratch list with the boxes of the chunks and props the camera's clusters draw.
-func _gather_drawn() -> void:
-	_drawn_scratch.clear()
-	for item in _items:
-		if item["want"]:
-			_drawn_scratch.append(item["box"])
-
-
-## Whether a light at [param at] with [param reach] touches any drawn box: all a point or spot light needs.
-func _reaches_drawn(at: Vector3, reach: float) -> bool:
-	for box in _drawn_scratch:
-		if at.distance_to(at.clamp(box.position, box.end)) <= reach:
-			return true
-	return false
-
-
-## The [ReceiverGrid] of [param receivers], reused while the same chunks (by [param sig], their indices folded) receive the
-## same sun: building one is a few thousand cell visits, and a camera that crosses a cluster border without changing which chunks are drawn asked for it again.
-func _grid_for(light_id: int, sig: int, receivers: Array[AABB]) -> ReceiverGrid:
-	var kept: Array = _grids.get(light_id, [])
-	if kept.size() == 3 and kept[0] == sig and kept[1] == receivers.size():
-		return kept[2]
-	var grid := ReceiverGrid.new(receivers)
-	_grids[light_id] = [sig, receivers.size(), grid]
-	return grid
+	return _native.call(&"clusters_in_box", box)
 
 
 ## Every Light3D in the tree, kept current by the tree's node_added and node_removed signals.
@@ -678,7 +409,7 @@ func _watch_lights() -> void:
 		return
 	_unwatch_lights()
 	_lights_tree = tree
-	if native_walk and ClassDB.class_exists(WATCH_CLASS) and not GSNativeHooks.overridden(self, GSMapVisibility, LIGHT_HOOKS, "map lights"):
+	if ClassDB.class_exists(WATCH_CLASS) and not GSNativeHooks.overridden(self, GSMapVisibility, LIGHT_HOOKS, "map lights"):
 		_light_watch = ClassDB.instantiate(WATCH_CLASS)
 		var none := PackedStringArray()
 		_light_watch.call(&"watch", tree, PackedStringArray(["Light3D"]), none, none, _on_light_added, _on_light_removed)
@@ -710,23 +441,6 @@ func _unwatch_lights() -> void:
 		_lights_tree.node_removed.disconnect(_on_light_removed)
 	_lights_tree = null
 	_light_nodes.clear()
-
-
-static func _box_distance(box: AABB, p: Vector3) -> float:
-	var q := p.clamp(box.position, box.end)
-	return p.distance_to(q)
-
-
-func _reached(box: AABB, lights: Array[Dictionary]) -> bool:
-	for l in lights:
-		if l.has("dir"):
-			# A sun's shadow falls along its direction from anywhere up-sun, however far: sweep the box and ask what it can land on.
-			var swept := box.merge(AABB(box.position + (l["dir"] as Vector3) * SUN_SWEEP, box.size))
-			if (l["grid"] as ReceiverGrid).touches(swept):
-				return true
-		elif _box_distance(box, l["at"]) <= float(l["reach"]):
-			return true
-	return false
 
 
 func _set_shown(item: Dictionary, show: bool, cast: bool = false) -> void:

@@ -30,6 +30,8 @@ __pycache__/
 addons/maps/
 /addons/gs_profile
 /addons/gs_spawn
+# gs-sim: the native library this addon calls (built by its ci/install.sh).
+/addons/gs_sim
 
 # Maps copied in for examples/world_step_bench.tscn
 /bench_maps/

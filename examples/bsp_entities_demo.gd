@@ -3,8 +3,6 @@ extends Node3D
 ## [GSMapEntities] on a real converted map's entity data.
 
 const CHECKS := 56
-## The ribbon comparison, run only where gs-sim has the native trail.
-const NATIVE_CHECKS := 2
 const SECTIONS := 9
 const REAL := "res://examples/bsp_mesh/zm_4way_tunnel.entities.json"
 
@@ -44,7 +42,7 @@ func _run() -> void:
 		print("ERROR: %d sections entered and %d completed, %d expected." % [_entered, _completed, SECTIONS])
 		get_tree().quit(1)
 		return
-	var expected := CHECKS + (NATIVE_CHECKS if ClassDB.class_exists(GSMapTrail.NATIVE_CLASS) else 0)
+	var expected := CHECKS
 	if _passed + _failed != expected:
 		print("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, expected])
 		get_tree().quit(1)
@@ -231,51 +229,7 @@ func _test_trails() -> void:
 	_check(n == 0, "old samples expire past the lifetime (%d)" % n)
 	root.free()
 	mover.free()
-	_test_trail_native()
 	_done()
-
-
-## The native ribbon against the script's: the same samples, eyes and look give the same vertices and colours.
-func _test_trail_native() -> void:
-	if not ClassDB.class_exists(GSMapTrail.NATIVE_CLASS):
-		print("  (no %s here: the script ribbon is the only one)" % GSMapTrail.NATIVE_CLASS)
-		return
-	var was := GSMapTrail.native_trail
-	var pair: Array[GSMapTrail] = []
-	for on: bool in [true, false]:
-		GSMapTrail.native_trail = on
-		var t := GSMapTrail.new()
-		t.lifetime = 0.4
-		t.start_width = 0.3
-		t.end_width = 0.05
-		t.colour = Color(1.0, 0.47, 0.1, 0.8)
-		t.max_samples = 12
-		pair.append(t)
-	GSMapTrail.native_trail = was
-	_check(pair[0]._native != null and pair[1]._native == null, "the switch picks native and script")
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var at := Vector3.ZERO
-	var differ := 0
-	for i in 200:
-		if i % 5 != 0:
-			at += Vector3(rng.randf_range(-0.2, 0.4), rng.randf_range(-0.1, 0.1), rng.randf_range(-0.2, 0.2))
-		var eye := at + Vector3(rng.randf_range(-5.0, 5.0), 3.0, rng.randf_range(-5.0, 5.0))
-		var delta := 0.6 if i == 120 else rng.randf_range(0.004, 0.05)
-		var a := pair[0].advance(delta, at, eye)
-		var b := pair[1].advance(delta, at, eye)
-		var ma := pair[0]._mesh
-		var mb := pair[1]._mesh
-		if a != b or ma.get_surface_count() != mb.get_surface_count():
-			differ += 1
-		elif ma.get_surface_count() > 0:
-			var x := ma.surface_get_arrays(0)
-			var y := mb.surface_get_arrays(0)
-			if x[Mesh.ARRAY_VERTEX] != y[Mesh.ARRAY_VERTEX] or x[Mesh.ARRAY_COLOR] != y[Mesh.ARRAY_COLOR]:
-				differ += 1
-	_check(differ == 0, "native and script ribbons match over 200 frames (%d differ)" % differ)
-	for t in pair:
-		t.free()
 
 
 func _test_push() -> void:
