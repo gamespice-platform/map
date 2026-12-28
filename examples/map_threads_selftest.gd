@@ -2,8 +2,8 @@ extends Node
 
 ## [GSMapParallelBuild]: the threaded load stages give byte-identical output to the inline ones.
 
-const CHECKS := 64
-const SECTIONS := 7
+const CHECKS := 73
+const SECTIONS := 8
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const COPIES := 40
 ## A section that has not finished by then is a hang: a blocked main thread cannot time itself out, so a thread watches.
@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_bake()
 	await _test_async()
 	await _test_props_async()
+	await _test_shared_images()
 	_watching = false
 	_watchdog.wait_to_finish()
 	print("")
@@ -457,6 +458,90 @@ func _test_props_async() -> void:
 		r.free()
 	_remove_tree(dir)
 	_completed += 1
+
+
+## Models that embed the same images decode each once, and draw what a whole parse of the file draws.
+func _test_shared_images() -> void:
+	_enter("shared images")
+	var dir := "user://map_shared_images"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var rows: Array = []
+	var props: Array = []
+	for i in 5:
+		var mat := StandardMaterial3D.new()
+		for part in 2:  # albedo and normal: the first four models carry the same pair, the fifth its own
+			_noise_webp("%s/i.webp" % dir, 64, part + (10 if i == 4 else 0))
+			var tex := ImageTexture.create_from_image(Image.load_from_file("%s/i.webp" % dir))
+			mat.set_texture(BaseMaterial3D.TEXTURE_ALBEDO if part == 0 else BaseMaterial3D.TEXTURE_NORMAL, tex)
+		mat.normal_enabled = true
+		var scene := Node3D.new()
+		var mi := MeshInstance3D.new()
+		mi.mesh = BoxMesh.new()
+		(mi.mesh as BoxMesh).size = Vector3(1.0 + i, 2.0, 1.0)
+		(mi.mesh as BoxMesh).material = mat
+		scene.add_child(mi)
+		mi.owner = scene
+		var state := GLTFState.new()
+		var doc := GLTFDocument.new()
+		if doc.append_from_scene(scene, state) != OK or doc.write_to_filesystem(state, "%s/m%d.glb" % [dir, i]) != OK:
+			_check(false, "test model %d written" % i)
+		scene.free()
+		rows.append({"stand_in": "lib/m%d" % i, "store_file": "m%d.glb" % i})
+		props.append({"stand_in": "lib/m%d" % i, "at": [i * 8.0, 0.0, 0.0], "yaw": 0.0})
+	var whole: Array[Image] = []
+	for i in [0, 4]:
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		doc.append_from_file("%s/m%d.glb" % [dir, i], state)
+		var root := doc.generate_scene(state)
+		GSMapBspMesh.clear_slim_cache()
+		GSMapBspMesh.slim_model_textures(root, GSMapBspMesh.model_cap("m.glb"))
+		whole.append_array(_images_of(root))
+		root.free()
+	for sliced in [false, true]:
+		GSMapBspMesh.clear_slim_cache()
+		var w := GSMapBspMesh.new()
+		w.source_path = dir + "/m.json"
+		w.model_library = dir
+		w.load_threads = 2
+		w.manifest = {"licence": {"model_stand_ins": rows}, "props": props}
+		var before := GSMapGltfShared.decodes
+		var root: Node3D
+		if sliced:
+			root = await w.build_props_async(GSFrameSlice.new(0))
+		else:
+			root = w.build_props()
+		var how := "sliced" if sliced else "blocking"
+		var decodes := GSMapGltfShared.decodes - before
+		_check(root.get_child_count() == 5 and w.missing_models == 0, "%s: every textured model is placed" % how)
+		_check(decodes == 4, "%s: ten embedded images are four decodes (%d)" % [how, decodes])
+		_check(GSMapGltfShared._decoded.is_empty(), "%s: no decoded image outlives the read" % how)
+		var got := _images_of(root.get_child(0)) + _images_of(root.get_child(4))
+		var same := got.size() == 4 and whole.size() == 4
+		for i in mini(got.size(), whole.size()):
+			same = same and got[i].get_size() == whole[i].get_size() and got[i].get_format() == whole[i].get_format() and got[i].get_data() == whole[i].get_data()
+		_check(same, "%s: the textures equal a whole parse's (%d of %d)" % [how, got.size(), whole.size()])
+		root.free()
+	GSMapBspMesh.clear_slim_cache()
+	var again := GSMapGltfShared.parse(dir + "/m0.glb")
+	GSMapGltfShared.drop_decoded()
+	var source: Dictionary = GSMapGltfShared.sources_of(again).values()[0]
+	_check(GSMapGltfShared.image(source).get_size() == Vector2i(64, 64), "a dropped image is read again from its file")
+	GSMapBspMesh.clear_slim_cache()
+	_remove_tree(dir)
+	_completed += 1
+
+
+## The albedo then normal image of each drawn mesh under [param n].
+func _images_of(n: Node) -> Array[Image]:
+	var out: Array[Image] = []
+	for node: Node in n.find_children("*", "", true, false) + [n]:
+		var mesh: Variant = node.get("mesh")
+		if mesh is ArrayMesh or mesh is ImporterMesh:
+			var mat: Material = mesh.surface_get_material(0) if mesh is ArrayMesh else mesh.get_surface_material(0)
+			out.append((mat as BaseMaterial3D).albedo_texture.get_image())
+			out.append((mat as BaseMaterial3D).normal_texture.get_image())
+	return out
 
 
 func _aabb_of(n: Node3D) -> AABB:

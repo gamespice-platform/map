@@ -1,6 +1,6 @@
-extends "mesh_env.gd"
+extends "mesh_textures.gd"
 
-## The prop part of [GSMapBspMesh]; the environment and sound are [code]mesh_env.gd[/code].
+## The prop part of [GSMapBspMesh]; its models' textures are [code]mesh_textures.gd[/code], the environment and sound [code]mesh_env.gd[/code].
 
 ## What a prop's model is found as in [constant DEFAULT_PROP_DIRS].
 const PROP_EXTS: PackedStringArray = [".glb", ".tscn"]
@@ -497,13 +497,20 @@ func _read_gltf_file(path: String, parsed: GLTFState = null) -> Node3D:
 		add_mesh_lods(model, model_lod_min_tris, model_max_tris)
 		var cap := model_cap(path)
 		if cap >= 0:
-			slim_model_textures(model, cap)
+			slim_model_textures(model, cap, GSMapGltfShared.sources_of(state))
+	if parsed == null:
+		GSMapGltfShared.drop_decoded()
 	return model
 
 
 ## The parsed state of the glTF at [param path], null when it cannot be read. Safe on a worker. The parsing [GLTFDocument]
 ## rides on the state: only that one turns the ImporterMesh nodes into drawn meshes in [method GLTFDocument.generate_scene].
+## Its images are shared with the other models' ([GSMapGltfShared]) when [method slim_model_textures] will run on it.
 static func _parse_gltf(path: String) -> GLTFState:
+	if model_cap(path) >= 0:
+		var shared := GSMapGltfShared.parse(path)
+		if shared != null:
+			return shared
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if doc.append_from_file(path, state) != OK:
@@ -617,13 +624,16 @@ func _preload_library_models(ids: Array, scene_for: Callable, cache: Dictionary)
 		var states := GSParallel.run(func(i: int) -> Variant: return _parse_gltf(todo[from + i][1]), n, &"map.gltf", load_threads)
 		for i in n:
 			_keep_library_model(cache, todo[from + i][0], states[i])
+			states[i] = null
+		GSMapGltfShared.drop_decoded()
 	cache["__ms"] = int(cache.get("__ms", 0)) + Time.get_ticks_msec() - started
 
 
 ## [method _preload_library_models] without blocking the main thread: the imported scenes and the glTF parses are polled across
 ## frames with [method GSFrameSlice.pause], and each model is built inside the slice. The same models land in [param cache] in the
 ## same order. [code]__ms[/code] counts main-thread time only (the 3.4 s of the synchronous read on Zombie Zone's maps was a
-## frozen cover). Same gate as the synchronous one: no workers or the web reads each model in the props loop instead.
+## frozen cover). Same gate as the synchronous one: no workers or the web reads each model in the props loop instead. Parsed in
+## the synchronous read's batches, each state freed once built: rp_asheville's 2716 parsed at once passed 15 GB.
 func _preload_library_models_async(ids: Array, scene_for: Callable, cache: Dictionary, slice: GSFrameSlice) -> void:
 	if GSParallel.resolve_workers(load_threads) <= 1 or not GSParallel.available():
 		return
@@ -631,12 +641,8 @@ func _preload_library_models_async(ids: Array, scene_for: Callable, cache: Dicti
 	var t0 := Time.get_ticks_msec()
 	var imported := {}
 	var todo := _preload_plan(ids, scene_for, cache, imported)
-	var parsed: Array = []
-	parsed.resize(todo.size())
-	var group := -1
-	if not todo.is_empty():
-		group = WorkerThreadPool.add_group_task(func(i: int) -> void: parsed[i] = _parse_gltf(todo[i][1]),
-			todo.size(), GSParallel.resolve_workers(load_threads), false, "gs_map.gltf")
+	var step := GSMapParallelBuild.batch_size(load_threads)
+	var batch := _parse_batch(todo, 0, step)
 	spent += Time.get_ticks_msec() - t0
 	for path: String in imported:  # request order, as the synchronous read
 		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
@@ -646,17 +652,32 @@ func _preload_library_models_async(ids: Array, scene_for: Callable, cache: Dicti
 		spent += Time.get_ticks_msec() - t0
 		if slice.due():
 			await slice.pause()
-	if group >= 0:
-		while not WorkerThreadPool.is_group_task_completed(group):
+	for from in range(0, todo.size(), step):
+		while not WorkerThreadPool.is_group_task_completed(batch["group"]):
 			await slice.pause()
-		WorkerThreadPool.wait_for_group_task_completion(group)
-	for i in todo.size():
-		if slice.due():
-			await slice.pause()
-		t0 = Time.get_ticks_msec()
-		_keep_library_model(cache, todo[i][0], parsed[i])
-		spent += Time.get_ticks_msec() - t0
+		WorkerThreadPool.wait_for_group_task_completion(batch["group"])
+		var parsed: Array = batch["parsed"]
+		for i in parsed.size():
+			if slice.due():
+				await slice.pause()
+			t0 = Time.get_ticks_msec()
+			_keep_library_model(cache, todo[from + i][0], parsed[i])
+			parsed[i] = null
+			spent += Time.get_ticks_msec() - t0
+		GSMapGltfShared.drop_decoded()
+		batch = _parse_batch(todo, from + step, step)
 	cache["__ms"] = int(cache.get("__ms", 0)) + spent
+
+
+## Starts parsing [param todo]'s files from [param from], [param step] of them, on workers: {group, parsed}; group -1 past the end.
+func _parse_batch(todo: Array, from: int, step: int) -> Dictionary:
+	var parsed: Array = []
+	parsed.resize(clampi(todo.size() - from, 0, step))
+	var group := -1
+	if not parsed.is_empty():
+		group = WorkerThreadPool.add_group_task(func(i: int) -> void: parsed[i] = _parse_gltf(todo[from + i][1]),
+			parsed.size(), GSParallel.resolve_workers(load_threads), false, "gs_map.gltf")
+	return {"group": group, "parsed": parsed}
 
 
 func _keep_library_model(cache: Dictionary, id: String, state: Variant) -> void:
@@ -696,103 +717,6 @@ static var model_max_tris: int = 150000
 static func set_model_lod(min_tris: int, max_tris: int = 0) -> void:
 	model_lod_min_tris = maxi(min_tris, 0)
 	model_max_tris = maxi(max_tris, 0)
-
-
-## Longest side a library model's texture keeps (a glTF read at run time decodes to raw RGBA with mips, 85 MB for a 4k map); 0 keeps the model's own size, and every one is VRAM-compressed either way; below 0 leaves the textures as the glTF made them (the manor's static memory is 1624 MB uncapped, 400 MB at 2048). [method apply_config] layers it: this value, then `model_texture_max` in `cfg/addon/gs_map/*.yml`, then `GS_MAP_MODEL_TEXTURE_MAX`, then `--gs-map.model_texture_max=`.
-static var model_texture_max: int = 2048
-
-
-## Applies the operator's layers over [member model_texture_max]; [method build_props] calls it, so a game's own assignment is the weakest layer.
-static func apply_config() -> void:
-	var res := GSAddonConfig.load_dir("gs-map", {"model_texture_max": model_texture_max})
-	if res.ok:
-		model_texture_max = int((res.value as Dictionary).get("model_texture_max", model_texture_max))
-
-
-## Whether [method slim_model_textures] halves a model's roughness, metallic and AO maps (the glTF ORM image); the diff against full size is in docs/surfaces.md.
-static var model_half_masks: bool = true
-
-## Whether [method slim_model_textures] halves a model's normal maps.
-static var model_half_normals: bool = true
-
-
-## Whether a material slot is cut to half size under the two options; albedo and emission never are.
-static func slot_halves(slot: int, masks: bool, normals: bool) -> bool:
-	return (masks and slot in [BaseMaterial3D.TEXTURE_ROUGHNESS, BaseMaterial3D.TEXTURE_METALLIC, BaseMaterial3D.TEXTURE_AMBIENT_OCCLUSION]) \
-			or (normals and slot == BaseMaterial3D.TEXTURE_NORMAL)
-
-
-## [param tex] at half size: a decoded image is resized before it is capped, mip-mapped and compressed; a compressed one loses its top mip, with no re-encode.
-static func half_model_texture(tex: ImageTexture, max_size: int) -> ImageTexture:
-	var img := tex.get_image()
-	if img.is_compressed():
-		return GSMapImagePrep.without_top_mip(tex) as ImageTexture
-	if mini(img.get_width(), img.get_height()) >= 8:
-		img.resize(img.get_width() / 2, img.get_height() / 2, Image.INTERPOLATE_LANCZOS)
-	GSMapImagePrep.prepare_image(img, "model.png", max_size)
-	return ImageTexture.create_from_image(img)
-
-
-## Models that embed the same bytes get one slimmed texture; the key holds the source hash and the target, and [param img] is only read.
-static func _slimmed_shared(tex: ImageTexture, img: Image, half: bool, max_size: int) -> ImageTexture:
-	var ctx := HashingContext.new()
-	ctx.start(HashingContext.HASH_SHA256)
-	ctx.update(img.get_data())
-	var key := "%s|%d|%d|%d|%d|%d" % [ctx.finish().hex_encode(), img.get_width(), img.get_height(), img.get_format(), int(half), max_size]
-	_slim_mutex.lock()
-	var hit: ImageTexture = _slim_shared.get(key)
-	_slim_mutex.unlock()
-	if hit != null:
-		return hit
-	var out: ImageTexture
-	if half:
-		out = half_model_texture(tex, max_size)
-	elif img.is_compressed():
-		out = tex
-	else:
-		var copy := img.duplicate() as Image
-		GSMapImagePrep.prepare_image(copy, "model.png", max_size)  # a part-less name: every channel stays
-		out = ImageTexture.create_from_image(copy)
-	_slim_mutex.lock()
-	if _slim_shared.has(key):
-		out = _slim_shared[key]
-	else:
-		_slim_shared[key] = out
-	_slim_mutex.unlock()
-	return out
-
-
-## Replaces every texture of the materials under [param root] with a capped, mip-mapped, compressed copy (once per texture, so a
-## texture two materials share stays shared) and frees the raw image; returns how many were replaced. Roughness, metallic, AO and
-## normal maps are halved first under [member model_half_masks] and [member model_half_normals].
-static func slim_model_textures(root: Node, max_size: int) -> int:
-	var done := {}
-	var halved := {}
-	var meshes := {}
-	var changed := 0
-	for found in root.find_children("*", "MeshInstance3D", true, false):
-		var mi := found as MeshInstance3D
-		if mi.mesh == null or meshes.has(mi.mesh):
-			continue
-		meshes[mi.mesh] = true
-		for i in mi.mesh.get_surface_count():
-			var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
-			if m == null or done.has(m):
-				continue
-			done[m] = true
-			for slot in BaseMaterial3D.TEXTURE_MAX:
-				var tex := m.get_texture(slot as BaseMaterial3D.TextureParam) as ImageTexture
-				if tex == null:
-					continue
-				var half := slot_halves(slot, model_half_masks, model_half_normals)
-				var seen := halved if half else done
-				if not seen.has(tex):
-					var img := tex.get_image()
-					seen[tex] = tex if img == null else _slimmed_shared(tex, img, half, max_size)
-				if seen[tex] != tex:
-					m.set_texture(slot as BaseMaterial3D.TextureParam, seen[tex])
-					changed += 1
-	return changed
 
 
 ## LOD levels for every large unskinned mesh under [param root]; see [method GSMapMeshLods.add].

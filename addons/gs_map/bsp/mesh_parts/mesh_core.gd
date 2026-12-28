@@ -70,6 +70,7 @@ static func clear_slim_cache() -> void:
 	_slim_mutex.lock()
 	_slim_shared.clear()
 	_slim_mutex.unlock()
+	GSMapGltfShared.clear()
 
 
 ## Reads [code]<prefix>.json[/code] and [code]<prefix>.bin[/code]; the result is shared with every
