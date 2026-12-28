@@ -18,6 +18,8 @@ var min_damage := 0.0
 var glass: GSMapGlass = null
 
 var _damage_blocked := false
+## Where the hit that broke it landed; the shards start there.
+var _hit_at := Vector3.ZERO
 
 
 func _configure() -> void:
@@ -129,6 +131,7 @@ func _break(io: RefCounted, by: Variant, at: Vector3) -> void:
 	if broken:
 		return
 	broken = true
+	_hit_at = at
 	health = 0.0
 	fire(io, "OnBreak", by)
 	var drop := int(key_float("spawnobject"))
@@ -160,10 +163,15 @@ func _bound() -> void:
 func _view_changed(key_: String, value: Variant) -> void:
 	if key_ == "broken" and bool(value):
 		if glass != null:
-			glass.apply_broken(node.global_position if node != null and node.is_inside_tree() else Vector3.ZERO)
+			glass.apply_broken(_hit_at if _hit_at != Vector3.ZERO or node == null or not node.is_inside_tree() else node.global_position)
 		if node != null:
 			set_active(node, false)
 		return
+	if key_ == "alive" and glass != null and not broken:
+		if bool(value):
+			glass.mend()
+		else:
+			glass.remove()
 	super._view_changed(key_, value)
 
 

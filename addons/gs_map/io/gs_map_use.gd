@@ -15,6 +15,8 @@ var reach := 2.2
 var cooldown := 0.3
 ## Physics layers the look ray hits; players are not on the map's layer.
 var mask := 1
+## The layer of what only the use key meets (a bomb target), looked at besides [member mask]; a game that has it in use picks another before the map is built.
+static var use_layer := 1 << 29
 ## Plays a press: [code](kind: StringName, entity: GSMapEntity, at: Vector3)[/code] with kind `press`, `locked` or `toggle`.
 var effect_fn := Callable()
 ## Seconds an extra `button.ogg` click is audible when [member play_sounds] is on; the map's own sounds are the game's.
@@ -49,11 +51,11 @@ func attach(world: GSMapWorld) -> void:
 
 
 ## The prompt a game draws: `{index, label, state, distance, in_range, entity}` for the usable thing the ray from [param from] along [param dir] hits first, or an empty dictionary.
-## [param state] is `ready`, `pressed` (a button waiting to come out) or `locked`.
-func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude: Array[RID] = []) -> Dictionary:
+## [param state] is `ready`, `pressed` (a button waiting to come out), `locked`, `plant` or `defuse`; [param team] is the looker's Source team, 0 for none.
+func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude: Array[RID] = [], team: int = 0) -> Dictionary:
 	if _world == null or space == null or dir == Vector3.ZERO:
 		return {}
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (reach + 4.0), mask)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (reach + 4.0), mask | use_layer)
 	q.exclude = exclude
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
@@ -61,7 +63,7 @@ func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude:
 	var e := _entity_of(hit["collider"] as Node)
 	if e == null:
 		# A game's static copy of the map's brushes can wrap a button's own body; look through it a hand's width.
-		var through := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (reach + 4.0), mask)
+		var through := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (reach + 4.0), mask | use_layer)
 		var skip: Array[RID] = exclude.duplicate()
 		skip.append((hit["collider"] as CollisionObject3D).get_rid())
 		through.exclude = skip
@@ -72,7 +74,7 @@ func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude:
 		if e == null:
 			return {}
 		hit = again
-	var state := e.use_state()
+	var state := e.use_state_for(team)
 	if state == &"":
 		return {}
 	var d := from.distance_to(hit["position"] as Vector3)
@@ -83,44 +85,51 @@ func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude:
 ## Presses what the ray hits for [param user] (any key; the cooldown is per user and entity). Host only.
 ## Fails with CODE_INVALID (nothing usable, or out of reach), CODE_STATE (cooling down or already in).
 func press(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, user: Variant, activator: Variant = null,
-		exclude: Array[RID] = []) -> GSResult:
+		exclude: Array[RID] = [], team: int = 0) -> GSResult:
 	if _world == null or not _world.io.authoritative:
 		return GSResult.fail(GSError.CODE_INVALID, "a client runs no logic")
-	var info := aim(space, from, dir, exclude)
+	var info := aim(space, from, dir, exclude, team)
 	if info.is_empty():
 		return GSResult.fail(GSError.CODE_INVALID, "nothing usable under the eye")
 	if not in_reach(info):
 		return GSResult.fail(GSError.CODE_INVALID, "out of reach")
-	return press_entity(int(info["index"]), user, activator if activator != null else user, info["at"] as Vector3)
+	return press_entity(int(info["index"]), user, activator if activator != null else user, info["at"] as Vector3, team)
 
 
+## [param team] is the presser's Source team, 0 for none.
 ## The same press for an entity already chosen (a bot that knows which button it wants, or a test).
-func press_entity(index: int, user: Variant, activator: Variant = null, at: Vector3 = Vector3.ZERO) -> GSResult:
+func press_entity(index: int, user: Variant, activator: Variant = null, at: Vector3 = Vector3.ZERO, team: int = 0) -> GSResult:
 	var io := _world.io
-	var e := io.entity_of(index) as GSMapMoverNode
-	if e == null or e.use_state() == &"":
+	var e := io.entity_of(index)
+	var state := e.use_state_for(team) if e != null else &""
+	if state == &"":
 		return GSResult.fail(GSError.CODE_INVALID, "entity %d cannot be used" % index)
 	var key := "%s:%d" % [str(user), index]
 	if io.now < int(_next_ok.get(key, -1)):
 		return GSResult.fail(GSError.CODE_STATE, "cooling down")
-	var state := e.use_state()
 	if state == &"pressed":
 		return GSResult.fail(GSError.CODE_STATE, "still in")
 	_next_ok[key] = io.now + io.ticks_for(cooldown)
+	io.user_team = team
 	var res := io.use(index, activator if activator != null else user)
+	io.user_team = 0
 	GSLog.debug(CHANNEL, "use pressed", {"entity": index, "state": str(state), "ok": res.ok})
 	if res.ok and effect_fn.is_valid():
-		effect_fn.call(&"locked" if state == &"locked" else (&"toggle" if e.mover.toggle else &"press"), e, at)
+		effect_fn.call(&"locked" if state == &"locked" else (&"toggle" if e is GSMapMoverNode and (e as GSMapMoverNode).mover.toggle else &"press"), e, at)
 	return res
 
 
 ## "Use", "Open" or the like for the prompt, by what the entity is.
-static func label_for(e: GSMapMoverNode, state: StringName) -> String:
+static func label_for(e: GSMapEntity, state: StringName) -> String:
+	if state == &"plant":
+		return "Plant the charge"
+	if state == &"defuse":
+		return "Defuse the charge"
 	if state == &"locked":
 		return "Locked"
 	if state == &"pressed":
 		return ""
-	return "Use" if e.mover.kind.ends_with("button") else "Open"
+	return "Open" if e is GSMapMoverNode and not (e as GSMapMoverNode).mover.kind.ends_with("button") else "Use"
 
 
 func cvar_specs() -> Array[Dictionary]:
@@ -171,8 +180,10 @@ func in_reach(info: Dictionary) -> bool:
 	return not info.is_empty() and float(info.get("distance", INF)) <= reach and info.get("state", &"") != &""
 
 
-func _entity_of(node: Node) -> GSMapMoverNode:
+func _entity_of(node: Node) -> GSMapEntity:
 	while node != null and node != _world:
+		if node.has_meta(&"map_entity"):
+			return _world.io.entity_of(int(node.get_meta(&"map_entity")))
 		if node.has_meta(&"model"):
 			var model := int(node.get_meta(&"model"))
 			if _by_model.is_empty():

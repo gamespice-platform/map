@@ -30,6 +30,10 @@ var visual: Node3D = null
 ## Material of the shards; the converter's glass look when null.
 var shard_material: Material = null
 
+## [code](amount, at, attacker) -> bool[/code], set by the map logic that owns this pane ([method GSMapWorld.bind_panes]):
+## every hit goes there, and it says when the pane breaks.
+var hurt_fn := Callable()
+
 var _broken := false
 ## Health and layers of the whole pane, kept from the first hit on so [method mend] can bring it back.
 var _whole: Array = []
@@ -51,6 +55,8 @@ func is_broken() -> bool:
 
 ## Takes [param amount] off health on the authoritative end; breaks at zero. Returns whether it broke.
 func hurt(amount: float, at: Vector3 = Vector3.ZERO, by: StringName = &"") -> bool:
+	if hurt_fn.is_valid():
+		return not _broken and bool(hurt_fn.call(amount, at, null))
 	if _broken or not authoritative or amount <= 0.0:
 		return false
 	_remember()
@@ -60,6 +66,19 @@ func hurt(amount: float, at: Vector3 = Vector3.ZERO, by: StringName = &"") -> bo
 		return false
 	_shatter(at if at != Vector3.ZERO else global_position, by)
 	return true
+
+
+## [method hurt] by a shot, whose [param attacker] the map logic hears of.
+func shot(amount: float, at: Vector3, _direction: Vector3, attacker: Variant) -> bool:
+	if hurt_fn.is_valid():
+		return not _broken and bool(hurt_fn.call(amount, at, attacker))
+	return hurt(amount, at, &"bullet")
+
+
+## Gone without a sound or a shard: the map took it away.
+func remove() -> void:
+	if not _broken:
+		_vanish()
 
 
 ## Breaks it outright without checking authority: the host's word, or a map's own trigger.
@@ -87,6 +106,13 @@ func mend() -> void:
 
 
 func _shatter(at: Vector3, by: StringName) -> void:
+	_vanish()
+	if is_inside_tree():
+		_burst(at)
+	broken.emit(at, by)
+
+
+func _vanish() -> void:
 	_remember()
 	_broken = true
 	health = 0.0
@@ -98,9 +124,6 @@ func _shatter(at: Vector3, by: StringName) -> void:
 				visual = n as Node3D
 	if visual != null:
 		visual.visible = false
-	if is_inside_tree():
-		_burst(at)
-	broken.emit(at, by)
 
 
 func _burst(at: Vector3) -> void:

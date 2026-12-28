@@ -293,6 +293,13 @@ func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
 	return true
 
 
+## Whether a shot at it does anything: a button flagged "damage activates", or an OnDamaged that is linked.
+# hot-script: rules whether bullets matter to it, once per mover at load
+func hears_shots() -> bool:
+	return (classname.to_lower().ends_with("button") and has_spawnflag(512)) \
+			or links.any(func(link: Dictionary) -> bool: return link["output"] == "ondamaged")
+
+
 ## A shot at a button or door: fires OnDamaged, and a button flagged "damage activates" (512) is pressed.
 func shot(io: RefCounted, amount: float, by: Variant) -> bool:
 	if mover == null or not alive or amount <= 0.0:

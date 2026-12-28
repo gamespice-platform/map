@@ -449,7 +449,9 @@ func _assemble_mid(ents: GSMapEntities, options: Dictionary) -> Dictionary:
 	if bool(options.get("sounds", true)):
 		sounds = mesh.build_sounds()
 		add_child(sounds)
-	glass = mesh.build_breakables(visual, int(layers.get("glass", 1)), io.authoritative)
+	# A game whose own collision holds the panes gives them to [method bind_panes] instead.
+	if bool(options.get("glass", true)):
+		glass = mesh.build_breakables(visual, int(layers.get("glass", 1)), io.authoritative)
 	return layers
 
 
@@ -459,6 +461,7 @@ func _assemble_tail(ents: GSMapEntities, hooks: Dictionary, options: Dictionary,
 	io.attach_sounds(mesh.sounds_data().get("ambient", []))
 	volumes = GSMapVolumes.build(ents, io, mesh.manifest.get("destinations", {}))
 	io.bind_world(visual)
+	_build_targets(bool(options.get("draw", DisplayServer.get_name() != "headless")))
 	_build_doors(ents, hooks, layers)
 	if not _team_layers.is_empty():
 		barriers = _Barriers.build(visual, mesh.manifest.get("barriers", []), ents, io, _team_layers, _barrier_poses)
@@ -473,6 +476,42 @@ func _assemble_tail(ents: GSMapEntities, hooks: Dictionary, options: Dictionary,
 	GSLog.info(CHANNEL, "map world built", {"map": map_id, "entities": io.entities.size(),
 			"volumes": volumes.nodes.size(), "glass": glass.size()})
 	return GSResult.success(self)
+
+
+## The bomb targets, point entities the use key must find.
+func _build_targets(draw: bool) -> void:
+	for e: GSMapEntity in io.entities:
+		if e is GSMapBombTarget:
+			var n := (e as GSMapBombTarget).build_node(io, GSMapUse.use_layer, draw)
+			visual.add_child(n)
+			e.bind_node(n)
+
+
+## Hands [param panes] the game built itself (option [code]glass[/code] false) to the map's breakables: a hit on one is a
+## hit on its entity, which knows what only a trigger may break, fires OnBreak, and mends the pane on a round restart.
+## Returns how many found theirs.
+func bind_panes(panes: Array[GSMapGlass]) -> int:
+	var by_model := {}
+	for e: GSMapEntity in io.entities:
+		if e is GSMapBreakable and e.key("model").begins_with("*"):
+			by_model[int(e.key("model").substr(1))] = e
+	var n := 0
+	for pane in panes:
+		var owner_of := by_model.get(pane.model) as GSMapBreakable
+		if owner_of == null:
+			continue
+		owner_of.glass = pane
+		pane.authoritative = false
+		if io.authoritative:
+			pane.hurt_fn = func(amount: float, at: Vector3, by: Variant) -> bool:
+				return io.hurt(owner_of.index, amount, at, by)
+		if owner_of.broken:
+			pane.apply_broken()
+		elif not owner_of.alive:
+			pane.remove()
+		glass.append(pane)
+		n += 1
+	return n
 
 
 ## A drawn panel and body for each prop_door_rotating (no brush model); [code]door_fn(mover, yaw) -> Node3D[/code]
@@ -615,7 +654,7 @@ func _collide(ctx: Dictionary, model: int, kind: String, moving: bool, layers: D
 		if shapes.is_empty():
 			return
 	elif moving:
-		body = AnimatableBody3D.new()
+		body = _build_mover_body(model)
 		# The io moves the parent. A synced body copies each physics step's pose back onto itself, which offsets
 		# it from the parent by however far the parent moved since: a collider that drifts with frame timing.
 		(body as AnimatableBody3D).sync_to_physics = false
@@ -653,6 +692,19 @@ func _collide(ctx: Dictionary, model: int, kind: String, moving: bool, layers: D
 	parent.add_child(body)
 	if phys != null:
 		_make_physbox(phys, body as RigidBody3D, parent)
+
+
+## A mover's body: one that passes hits on where the map listens for them.
+func _build_mover_body(model: int) -> AnimatableBody3D:
+	for e: GSMapEntity in io.entities:
+		if e is GSMapMoverNode and e.key("model") == "*%d" % model:
+			if (e as GSMapMoverNode).hears_shots():
+				var ears := GSMapShotBody.new()
+				ears.io = io
+				ears.index = e.index
+				return ears
+			break
+	return AnimatableBody3D.new()
 
 
 ## The drawn meshes of a func_physbox ride its rigid body; its mass follows the hulls' size.

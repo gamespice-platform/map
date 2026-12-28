@@ -27,8 +27,7 @@ var max_chain := 64
 var max_events_per_tick := 8192
 ## Cvar names (or [code]prefix*[/code] patterns) a map command may set; the rest is denied.
 var command_allow := PackedStringArray()
-## False on a client: it takes state from the host ([GSMapStateSync]), advances only its clock and
-## its views, and runs no logic (no queue, no inputs, no damage).
+## False on a client: it takes state from the host ([GSMapStateSync]), advances only its clock and its views, and runs no logic (no queue, no inputs, no damage).
 var authoritative := true
 ## Keep [member history] of every state change (tests and replays).
 var record_history := false
@@ -53,14 +52,15 @@ var actor_fn := Callable()
 var propdata_fn := Callable()
 ## [code]player() -> Variant[/code] for [code]!player[/code]; the activator when unset.
 var player_fn := Callable()
+## Source team number (2, 3; 0 for none) of whoever presses the use key now; [GSMapUse] sets it for the press.
+var user_team := 0
 
 ## Metres per source unit, and where the map's origin sits in the game's world.
 var unit_scale := 0.0254
 var world_offset := Vector3.ZERO
 ## Where a teleport may send a body: [code]{name: {at: [x, y, z], yaw}}[/code] from the manifest.
 var destinations: Dictionary = {}
-## Area damage queued by explosions and fires: [code]{origin, radius, amount, kind, source}[/code];
-## [GSMapVolumes] applies it to the bodies it knows and clears it.
+## Area damage queued by explosions and fires: [code]{origin, radius, amount, kind, source}[/code]; [GSMapVolumes] applies it to the bodies it knows and clears it.
 var area_damage: Array = []
 
 var entities: Array = []
@@ -107,7 +107,7 @@ func _init() -> void:
 		"trigger_teleport": GSMapTeleport,
 		"lua_run": GSMapScript, "point_servercommand": GSMapServerCommand, "point_clientcommand": GSMapClientCommand,
 		"func_brush": GSMapToggleBrush, "func_wall_toggle": GSMapToggleBrush, "func_illusionary": GSMapToggleBrush, "func_respawnroomvisualizer": GSMapTeamBarrier, "func_team_wall": GSMapTeamBarrier, "func_teamblocker": GSMapTeamBarrier, "func_respawnroom": GSMapSpawnRoom, "info_player_teamspawn": GSMapTeamSpawn,
-		"func_breakable": GSMapBreakable, "func_breakable_surf": GSMapBreakable,
+		"dod_bomb_target": GSMapBombTarget, "func_breakable": GSMapBreakable, "func_breakable_surf": GSMapBreakable,
 		"prop_physics": GSMapBreakable, "prop_physics_multiplayer": GSMapBreakable,
 		"prop_physics_override": GSMapBreakable,
 		"math_colorblend": GSMapColorBlend, "logic_measure_movement": GSMapMeasureMovement,

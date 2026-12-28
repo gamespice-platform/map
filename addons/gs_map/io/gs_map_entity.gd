@@ -209,6 +209,18 @@ func tick_view(_io: RefCounted) -> void:
 	pass
 
 
+## What the use key would do here now, for a prompt; empty when nothing.
+# hot-script: rules what the use key offers, a default without a loop
+func use_state() -> StringName:
+	return &""
+
+
+## [method use_state] for a body of Source team [param _team] (0: no side).
+# hot-script: rules what the use key offers a side, a default without a loop
+func use_state_for(_team: int) -> StringName:
+	return use_state()
+
+
 ## A game or client touched/used it: a class that answers returns true. Doors and buttons do.
 func touched(_io: RefCounted, _activator: Variant, _use: bool) -> bool:
 	return false

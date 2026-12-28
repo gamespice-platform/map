@@ -85,6 +85,7 @@ Work package 6. `bind_world(world_root, manifest)` joins each entity to the draw
 | `func_respawnroom` (`GSMapSpawnRoom`) | SetTeam turns the visualizers over its doors round |
 | `info_player_teamspawn` (`GSMapTeamSpawn`) | Enable, Disable, `side()`: the team that may use it now; every change is the event `team_spawn` |
 | `func_breakable`, `func_breakable_surf`, `prop_physics*` (`GSMapBreakable`) | health, `min_damage`, the break-on-trigger flag, Break/Shatter/SetHealth/AddHealth/RemoveHealth, OnTakeDamage/OnHealthChanged/OnBreak; a `break` effect and `broken` state; a `GSMapGlass` child is told to shatter (`apply_broken`) instead of duplicating glass code; `io.propdata_fn` supplies health for props |
+| `dod_bomb_target` (`GSMapBombTarget`) | `bombing_team` plants with the use key, the other side defuses, a 20 s fuse, OnBombPlanted / OnBombDefused / OnBombDisarmed / OnBombExploded, a blast (200 units, 150 damage), spent until the next round or Enable. Events `bomb_planted`, `bomb_defused`, `bomb_exploded` carry `point` (the control point's entity, -1 for none) and `add_seconds`. Not modelled: holding the key, fetching the charge from a dispenser |
 | `func_door`, `func_door_rotating`, `func_movelinear`, `func_button`, `func_rot_button`, `func_plat` (`GSMapMoverNode`) | Open/Close/Toggle/Lock/Unlock/SetPosition/SetSpeed, autoclose by `wait`, OnOpen/OnClose/OnFullyOpen/OnFullyClosed |
 | `func_rotating` | Start/Stop/Toggle/Reverse/SetSpeed |
 | `func_tracktrain`, `func_tanktrain`, `func_train` and `path_track` | StartForward/StartBackward/Stop/Toggle/SetSpeed/TeleportToPathTrack along the record's `path`; corner speeds and OnPass; a looping ring |
@@ -137,6 +138,8 @@ Hooks are plain callables in a dictionary: `damage_fn`, `move_fn`, `event_fn`, `
 Every tick the game calls `world.step(bodies)` (advance the logic, then the volumes). A client builds with `authoritative: false`, never calls `start`, and feeds host messages to `apply_state`. `add_peer` sends a snapshot first.
 
 **Shots**: `world.shoot(space, from, to, amount, by, mask, limit)` casts one ray and hurts the breakable, button or door whose model it hits through `io.hurt` (returns the entity index, -1 for none); `limit` is the distance the game's own trace stopped the shot at, so a player in front shields the panel. A game calls it once per pellet after its combat resolves the shot (mg-wipeout `WoGame._shoot_io`).
+
+A game whose own shot code already hurts a `GSMapGlass` needs no such call: a button flagged "damage activates" and any mover with an OnDamaged link gets a `GSMapShotBody`, which has the same `hurt`, `shot` and `is_broken`. A game that builds its own panes passes option `glass` false and gives them to `world.bind_panes(panes)`, so a hit counts on the entity (trigger-only, minimum damage, OnBreak, whole again next round).
 
 `examples/world_demo.tscn` runs it on the converted Office and Dan's course (from `mg-wipeout-maps/worlds` and the store) and asserts the hurt room against its own links.
 

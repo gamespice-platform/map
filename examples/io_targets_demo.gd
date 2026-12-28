@@ -1,0 +1,152 @@
+extends "io_world_base.gd"
+
+## Bomb targets, and the shots of a game's own guns reaching the map: planted and defused by the right side, a shot-only button, panes the game built.
+
+const CHECKS := 29
+const SECTIONS := 3
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("gs-map bomb targets and shot bodies")
+	if _without_sim():
+		return
+	_test_bomb_target()
+	_test_shot_bodies()
+	await _test_bomb_use()
+	print("")
+	print("%d passed, %d failed" % [_passed, _failed])
+	for line in _failures:
+		print("  FAIL  %s" % line)
+	print("%d of %d sections ran to their last line" % [_completed, _entered])
+	if _entered != SECTIONS or _completed != _entered:
+		print("ERROR: %d sections entered and %d completed, %d expected." % [_entered, _completed, SECTIONS])
+		get_tree().quit(1)
+		return
+	if _passed + _failed != CHECKS:
+		print("ERROR: %d checks ran, %d expected. A section aborted part-way." % [_passed + _failed, CHECKS])
+		get_tree().quit(1)
+		return
+	get_tree().quit(1 if _failed > 0 else 0)
+
+
+func _test_bomb_target() -> void:
+	_section("dod_bomb_target: plant, defuse, fuse, blast, one use a round")
+	var io := _io([
+		_rec(0, "dod_bomb_target", "bomb", [["bombing_team", "2"], ["origin", "0 0 0"], ["target_control_point", "cp"],
+				["add_timer_seconds", "60"]], [["OnBombPlanted", "c", "Add", "1"], ["OnBombDisarmed", "c", "Add", "10"],
+				["OnBombExploded", "c", "Add", "100"]]),
+		_rec(1, "math_counter", "c", [["max", "1000"]]),
+		_rec(2, "team_control_point", "cp", []),
+		_rec(3, "dod_bomb_target", "off", [["StartDisabled", "1"]]),
+	])
+	var told: Array = []
+	io.event_fn = func(kind: String, data: Dictionary) -> void: told.append([kind, data])
+	# Presses as the use key does, for the side the user number stands for.
+	var press := func(side: int) -> void:
+		io.user_team = side
+		var _r := io.use(0, side)
+		io.user_team = 0
+	io.start()
+	var bomb := io.entity_of(0) as GSMapBombTarget
+	var count := io.entity_of(1) as GSMapCounter
+	_check(bomb.use_state_for(3) == &"" and bomb.use_state_for(2) == &"plant", "only the bombing side is offered the plant")
+	press.call(3)
+	_check(not bomb.armed and count.value == 0.0, "the defenders cannot plant")
+	press.call(2)
+	_check(bomb.armed and count.value == 1.0 and not told.is_empty() and told[-1][0] == "bomb_planted",
+			"the bombing side plants: OnBombPlanted and the event")
+	_check(bomb.use_state_for(2) == &"" and bomb.use_state_for(3) == &"defuse", "a set charge is the other side's to take off")
+	press.call(3)
+	_check(not bomb.armed and count.value == 11.0 and told[-1][0] == "bomb_defused", "the defenders take it off: OnBombDisarmed")
+	io.advance(io.ticks_for(GSMapBombTarget.FUSE * 0.5))
+	press.call(2)
+	io.advance(io.ticks_for(GSMapBombTarget.FUSE * 0.75))
+	_check(bomb.armed and count.value == 12.0, "the first charge's cut fuse does not set off the second")
+	io.advance(io.ticks_for(GSMapBombTarget.FUSE * 0.5))
+	_check(bomb.spent and not bomb.armed and count.value == 112.0 and io.area_damage.size() == 1,
+			"the fuse runs out: OnBombExploded and one blast")
+	var data: Dictionary = told[-1][1]
+	_check(told[-1][0] == "bomb_exploded" and data["point"] == 2 and data["add_seconds"] == 60.0 and data["team"] == 2,
+			"the game hears which control point it wins and the seconds it adds")
+	_check(bomb.use_state() == &"" and (io.entity_of(3) as GSMapBombTarget).use_state() == &"", "a spent or disabled target takes no charge")
+	bomb.reset_round(io)
+	_check(bomb.use_state() == &"plant", "a new round has it back")
+	_done()
+
+
+func _test_shot_bodies() -> void:
+	_section("a shot-only button's own body and the panes a game built pass their hits to the map")
+	var w := GSMapWorld.new()
+	add_child(w)
+	w.io = _io([
+		_rec(0, "func_button", "btn", [["spawnflags", "512"], ["model", "*6"]], [["OnPressed", "c", "Add", "1"]]),
+		_rec(1, "math_counter", "c", [["max", "100"]]),
+		_rec(2, "func_door", "quiet", [["model", "*7"]]),
+		_rec(3, "func_breakable", "pane", [["health", "20"], ["model", "*5"]], [["OnBreak", "c", "Add", "10"]]),
+		_rec(4, "func_breakable", "scripted", [["health", "20"], ["model", "*8"], ["spawnflags", "1"]]),
+	])
+	w.io.bind_movers([_door_rec(2, "slide"), GSMapMover.from_record({"entity": 0, "model": 6, "kind": "button",
+			"classname": "func_button", "distance": 0.0, "direction": [1, 0, 0], "wait": 1.0, "targetname": "btn"})])
+	w.io.start()
+	var ears := w._build_mover_body(6) as GSMapShotBody
+	var plain := w._build_mover_body(7)
+	var count := w.io.entity_of(1) as GSMapCounter
+	_check(ears != null and not plain is GSMapShotBody, "only a mover that listens for bullets gets the listening body")
+	_check(ears != null and ears.shot(5.0, Vector3.ZERO, Vector3.FORWARD, 7) and count.value == 1.0, "a hit on it presses the button")
+	_check(ears != null and not ears.is_broken(), "the round stops there")
+	var panes: Array[GSMapGlass] = []
+	for model: int in [5, 8, 99]:
+		var p := GSMapGlass.new()
+		p.model = model
+		p.health = 1.0
+		p.shard_count = 0
+		p.collision_layer = 1
+		add_child(p)
+		panes.append(p)
+	var got: Array = []
+	panes[0].broken.connect(func(at: Vector3, _by: StringName) -> void: got.append(at))
+	_check(w.bind_panes(panes) == 2, "two of three panes have an entity")
+	var pane := panes[0]
+	_check(not pane.shot(5.0, Vector3.ONE, Vector3.FORWARD, 7) and not pane.is_broken(), "the entity's health counts, not the pane's")
+	_check(pane.shot(50.0, Vector3.ONE, Vector3.FORWARD, 7) and pane.is_broken() and count.value == 11.0, "enough breaks it: OnBreak ran")
+	_check(got == [Vector3.ONE], "it bursts once, where the hit landed")
+	var scripted := panes[1]
+	_check(not scripted.shot(500.0, Vector3.ONE, Vector3.FORWARD, 7) and not scripted.is_broken(), "a trigger-only one shrugs a shot off")
+	w.io.entity_of(4).accept(w.io, "Break", "", null, null)
+	_check(scripted.is_broken(), "the map's own Break does break it")
+	(w.io.entity_of(3) as GSMapBreakable).reset_round(w.io)
+	_check(not pane.is_broken(), "a new round has the pane back")
+	_check(panes[2].shot(5.0, Vector3.ONE, Vector3.FORWARD, 7), "a pane with no entity still breaks by itself")
+	for p: Node in panes:
+		p.queue_free()
+	w.queue_free()
+	_done()
+
+
+func _test_bomb_use() -> void:
+	_section("the use key finds a bomb target in the world")
+	var w := GSMapWorld.new()
+	add_child(w)
+	w.io = _io([_rec(0, "dod_bomb_target", "bomb", [["bombing_team", "2"], ["origin", "0 0 0"]])])
+	w.visual = Node3D.new()
+	w.add_child(w.visual)
+	w.io.start()
+	w._build_targets(true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := w.get_world_3d().direct_space_state
+	var use := GSMapUse.new(w)
+	var from := Vector3(0, 0, 1.5)
+	_check(use.aim(space, from, Vector3.FORWARD, [], 3).is_empty(), "no prompt for the defenders")
+	var info := use.aim(space, from, Vector3.FORWARD, [], 2)
+	_check(info.get("label", "") == "Plant the charge", "the bombing side is asked to plant")
+	_check(not use.press(space, from, Vector3.FORWARD, 3, null, [], 3).ok, "a defender's press does nothing")
+	_check(use.press(space, from, Vector3.FORWARD, 2, null, [], 2).ok and (w.io.entity_of(0) as GSMapBombTarget).armed, "a press plants")
+	_check(use.aim(space, from, Vector3.FORWARD, [], 3).get("state", &"") == &"defuse", "then the defenders are asked to defuse")
+	w.queue_free()
+	_done()
