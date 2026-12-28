@@ -22,7 +22,8 @@ var parentname := "":
 			state_rev += 1
 ## Lower-cased key to its last written value; output keys are not here, they are [member links].
 var keys: Dictionary = {}
-## Outputs as written: [code]{output (lower case), target, input, param, delay, times}[/code].
+## Outputs in the order they fire: [code]{output (lower case), target, input, param, delay, times}[/code]. That is the last
+## written first, as in Source: the map compiler writes a mapper's outputs in reverse and the engine turns them round again.
 var links: Array = []
 var enabled := true:
 	set(v):
@@ -62,7 +63,7 @@ func load_record(rec: Dictionary) -> void:
 	for o: Variant in rec.get("outputs", []):
 		var od: Dictionary = o
 		out_names[str(od["output"]).to_lower()] = true
-		links.append({"output": str(od["output"]).to_lower(), "target": str(od["target"]),
+		links.push_front({"output": str(od["output"]).to_lower(), "target": str(od["target"]),
 				"input": str(od["input"]), "param": str(od.get("param", "")),
 				"delay": float(od.get("delay", 0.0)), "times": int(od.get("times", -1))})
 	keys = {}
@@ -185,7 +186,7 @@ func add_output(io: RefCounted, param: String) -> void:
 	state_rev += 1
 	if k.to_lower().begins_with("on") and (v.count(":") >= 4 or v.count(",") >= 4):
 		var f := v.split(":" if v.count(":") >= 4 else ",")
-		links.append({"output": k.to_lower(), "target": f[0], "input": f[1], "param": f[2],
+		links.push_front({"output": k.to_lower(), "target": f[0], "input": f[1], "param": f[2],
 				"delay": f[3].to_float(), "times": int(f[4].to_float())})
 		return
 	keys[k.to_lower()] = v

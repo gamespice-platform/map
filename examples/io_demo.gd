@@ -3,7 +3,7 @@ extends "suite_base.gd"
 ## [GSMapIO] on synthetic maps (delays, fire-once counts, cycles, logic classes, the extension points) and
 ## on the Office course's real timed hazards.
 
-const CHECKS := 224
+const CHECKS := 226
 const SECTIONS := 16
 const OFFICE := "res://examples/io/office_io.doc.json"
 
@@ -135,6 +135,10 @@ func _test_delay_and_times() -> void:
 	var early := io2.history.is_empty()
 	io2.advance(1)
 	_check(early and _when(io2, "t", "enabled", false) == [30], "the same delay at 30 ticks a second is tick 30")
+	var io3 := _io([_rec(0, "logic_relay", "r", [], [["OnTrigger", "t", "Enable", "", 0.0], ["OnTrigger", "t", "Disable", "", 0.0]]), _rec(1, "info_target", "t")])
+	io3.send("r", "Trigger")
+	io3.advance(1)
+	_check((io3.find("t")[0] as GSMapEntity).enabled and _when(io3, "t", "enabled", false).size() == 1, "outputs due together run last written first, the mapper's order")
 	_done()
 
 
@@ -330,7 +334,7 @@ func _test_extension_points() -> void:
 		return input == "Open" and e.classname == "func_door").ok, "a handler registers")
 	_check(not io.register_handler("", Callable()).ok, "an empty one is refused with a result")
 	io.send("r", "Trigger")
-	_check(seen == ["Open", "Enable"], "the handler sees every input first: %s" % [seen])
+	_check(seen == ["Enable", "Open"], "the handler sees every input first: %s" % [seen])
 	_check(int(io.unhandled.get("func_door|open", 0)) == 0 and not (io.find("door")[0] as GSMapEntity).enabled == false, "the one it claimed is not counted, the other ran built in")
 	io.event("hint", {"text": "hi"})
 	io.damage(null, 1.0, "burn", null)
@@ -364,7 +368,7 @@ func _test_commands_and_document() -> void:
 		events.append([kind, data["name"]])
 	io.send("r", "Trigger")
 	_check(io.commands.size() == 5, "all five recorded")
-	_check(events == [["say", "say"], ["cvar", "sv_gravity"], ["cvar", "mp_roundtime"]], "only a chat line and allow-listed cvars reach the game: %s" % [events])
+	_check(events == [["cvar", "mp_roundtime"], ["cvar", "sv_gravity"], ["say", "say"]], "only a chat line and allow-listed cvars reach the game: %s" % [events])
 	_check(io.coverage()["commands_denied"] == 2, "the others are denied and counted")
 	_check(io.load_document({"format": "other"}).code() == GSError.CODE_PARSE, "a foreign document is a parse failure")
 	_check(io.load_document({"format": "gs-bsp-source", "version": 9, "entities": []}).code() == GSError.CODE_VERSION, "a newer version is refused")
@@ -621,7 +625,7 @@ func _test_catalogue_and_new_classes() -> void:
 	var second := streaks.back() as GSMapEntity
 	_check(streaks.size() == 3 and second.targetname == "streak&0002", "template copies take a numbered name per spawn")
 	var kills := second.links.map(func(l: Dictionary) -> String: return str(l["target"]))
-	_check(kills == ["spark&0002", "other"], "a copy's outputs follow the set's numbering and leave outside names alone: %s" % [kills])
+	_check(kills == ["other", "spark&0002"], "a copy's outputs follow the set's numbering and leave outside names alone: %s" % [kills])
 	second.fire(io3, "OnOpen", null)
 	io3.advance(1)
 	_check(io3.find("spark&0002").is_empty() and io3.find("spark&0001").size() == 1 and io3.find("spark").size() == 1, "a copy kills its own set's copy, not the original or the first")
