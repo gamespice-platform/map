@@ -46,6 +46,8 @@ var _origin_text := "\u0001"
 var _origin_scale := 0.0
 var _origin_offset := Vector3.ZERO
 var _origin_at := Vector3.ZERO
+## Each class's own variables, listed once ([method reset_round]).
+static var _own_vars: Dictionary[GDScript, PackedStringArray] = {}
 
 
 ## Fills from one entity record of the source document ([code]pairs[/code] and [code]outputs[/code]).
@@ -220,7 +222,7 @@ func apply_state(io: RefCounted, key: String, value: Variant, tick: int) -> bool
 			enabled = bool(value)
 			_enabled_changed(io, enabled)
 		"alive":
-			alive = bool(value)
+			alive = reset_alive(bool(value))
 		"color":
 			color = str(value)
 		"parent":
@@ -313,6 +315,45 @@ func on_map_spawn(_io: RefCounted) -> void:
 
 func _enabled_changed(_io: RefCounted, _on: bool) -> void:
 	pass
+
+
+## What [method reset_round] leaves as it is: what the entity is bound to, not what it did.
+func reset_keeps() -> PackedStringArray:
+	return ["node", "record", "state_rev", "animated"]
+
+
+## A round restart: back to the record, as if the map had just loaded. The queue is empty by then and [method on_map_spawn] follows; [GSMapRound] sends what changed.
+func reset_round(io: RefCounted) -> void:
+	var first_name := str(record.get("targetname", ""))
+	if targetname != first_name:
+		io.rename(self, first_name)
+	var script: GDScript = get_script()
+	if not _own_vars.has(script):
+		var names := PackedStringArray()
+		for p: Dictionary in get_property_list():
+			if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				names.append(str(p["name"]))
+		_own_vars[script] = names
+	var fresh: GSMapEntity = script.new()
+	fresh.load_record(record)
+	var kept := reset_keeps()
+	var was_parent := parentname
+	var was_alive := alive
+	for n: String in _own_vars[script]:
+		if not kept.has(n):
+			set(n, fresh.get(n))
+	state_rev += 1
+	if parentname != was_parent:
+		_reparent_node(io)
+	alive = was_alive
+	alive = reset_alive(true)
+
+
+## Its new [member alive]; one that exists again after a round restart shows what its removal hid.
+func reset_alive(on: bool) -> bool:
+	if on and not alive:
+		set_active(node, true)
+	return on
 
 
 ## A bound node arrived; remember what you need from it.
