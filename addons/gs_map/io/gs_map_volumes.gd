@@ -28,10 +28,7 @@ var _heard: Dictionary = {}
 ## [method _scapes_wired] and the [member GSMapEntity.state_rev] it was found at.
 var _wired := false
 var _wired_rev := -1
-## The map's env_fire entities, gathered again when the entity count changes (a template spawned more).
-var _fire_list: Array[GSMapEntity] = []
-var _fires_seen := -1
-var _native: Object = NativeClass.make(NATIVE_CLASS, &"touch", 209)
+var _native: Object = NativeClass.make(NATIVE_CLASS, &"hurt", 250)
 ## How many nodes [member _native] holds; it is given them again when that changes.
 var _given := -1
 ## The ladder and water brushes' boxes by kind, and the node count they were gathered at.
@@ -58,9 +55,7 @@ func step(bodies: Array) -> void:
 	if _given != nodes.size():
 		_native_ready()
 	_native.touch(self, bodies, GSMapEntity)
-	_fires(bodies)
-	if not io.area_damage.is_empty():
-		_blasts(bodies)
+	_native.hurt(self, bodies, GSMapEffect)
 	# A host that plays no ambience has neither, and the soundscapes are not looked at.
 	if io.event_fn.is_valid() or _scapes_wired():
 		_native.hear(self, bodies, GSMapEntity)
@@ -133,35 +128,6 @@ func _scapes_wired() -> bool:
 		_wired = _scapes.any(func(s: GSMapSoundscape) -> bool:  # perf-lint: allow lambda only when an entity changed
 			return s.links.any(func(link: Dictionary) -> bool: return link["output"] == "onplay"))
 	return _wired
-
-
-func _blasts(bodies: Array) -> void:
-	var queue := io.area_damage
-	io.area_damage = []
-	for b: Dictionary in queue:
-		for info: Dictionary in bodies:
-			var d := ((info["position"] as Vector3) + Vector3(0.0, 0.9, 0.0)).distance_to(b["origin"])
-			var r: float = b["radius"]
-			if d <= r:
-				io.damage(info.get("body"), float(b["amount"]) * (1.0 - 0.5 * d / maxf(r, 0.001)), str(b["kind"]), b["source"])
-
-
-func _fires(bodies: Array) -> void:
-	if io.now % maxi(1, io.ticks_for(fire_period)) != 0:
-		return
-	if _fires_seen != io.entities.size():
-		_fires_seen = io.entities.size()
-		_fire_list.clear()
-		for e: GSMapEntity in io.entities:
-			if e is GSMapEffect and e.classname.to_lower() == "env_fire":
-				_fire_list.append(e)
-	for e: GSMapEntity in _fire_list:
-		if e.alive and e.enabled and e.key_float("damagescale", 1.0) > 0.0:
-			var at := e.origin(io)
-			var r := maxf(e.key_float("firesize", fire_radius_units), 1.0) * io.unit_scale
-			for info: Dictionary in bodies:
-				if ((info["position"] as Vector3) + Vector3(0.0, 0.9, 0.0)).distance_to(at) <= r:
-					io.damage(info.get("body"), 10.0 * fire_period * e.key_float("damagescale", 1.0), "burn", e)
 
 
 func describe() -> Dictionary:
