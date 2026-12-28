@@ -1,9 +1,9 @@
-extends "bsp_mesh_parts/tests_physics_props.gd"
+extends "bsp_mesh_parts/tests_followers.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 322
-const SECTIONS := 32
+const CHECKS := 331
+const SECTIONS := 33
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
 const U := 0.01905
@@ -46,6 +46,7 @@ func _run() -> void:
 	_test_prop_fit()
 	_test_prop_tilt()
 	await _test_deferred_draw()
+	_test_followers()
 	_test_prepare_image()
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])

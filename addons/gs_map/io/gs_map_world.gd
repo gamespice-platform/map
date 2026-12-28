@@ -8,6 +8,7 @@ extends Node3D
 const CHANNEL := "map.world"
 ## Preloaded so a checkout whose class cache predates the file still parses.
 const _TouchDoors := preload("gs_map_touch_doors.gd")
+const _Followers := preload("gs_map_followers.gd")
 const _Footing := preload("../bsp/gs_map_footing.gd")
 const HOOKS := ["damage_fn", "move_fn", "event_fn", "effect_fn", "actor_fn", "propdata_fn", "player_fn"]
 
@@ -26,6 +27,10 @@ var glass: Array[GSMapGlass] = []
 var lit: GSMapLitWorld = null
 ## The drawn stand-in of each prop_door_rotating.
 var doors: Array[Node3D] = []
+## The drawn props parented to a mover (the panels of a door), each under its mover's model node. Built when the world
+## draws and builds its props, or with the option [code]followers[/code] (a game that draws the props elsewhere and gave
+## [GSMapDrawnWorld] the same option). None on a headless server.
+var followers: Array[Node3D] = []
 var sounds: Node3D
 var map_id := ""
 ## The world model is the caller's: not drawn, no collision, so only brush entities are built.
@@ -42,6 +47,8 @@ var _deferred_mat_for := Callable()
 var _deferred_surfaces: GSMapSurfaces = null
 ## A deferred draw is under way ([member draw_pending] stays true until its meshes are in).
 var _drawing := false
+var _follower_rows: Array[Dictionary] = []
+var _shut_poses := {}  # model -> where it stands shut, for [member followers]
 
 var _slice: GSFrameSlice = null
 var ladder_fn := Callable()
@@ -82,6 +89,8 @@ static func build(source: Variant, hooks: Dictionary = {}, options: Dictionary =
 	if not res.ok:
 		w.free()
 		return res.wrap("building a map world")
+	if not w.draw_pending:
+		w.build_followers()
 	return GSResult.success(w)
 
 
@@ -107,6 +116,8 @@ static func build_async(source: Variant, hooks: Dictionary, options: Dictionary,
 	w._slice = slice
 	var claimed := GSMapLoadSteps.claim(slice)
 	var res: GSResult = await w._assemble_async(doc_res.value, hooks, options)
+	if res.ok and not w.draw_pending:
+		await build_followers_async(w, slice)
 	GSMapLoadSteps.release(slice, claimed)
 	if not res.ok:
 		w.free()
@@ -133,13 +144,12 @@ func draw_deferred() -> void:
 	if not draw_pending or _drawing:
 		return
 	_drawing = true
-	var mat_for := _deferred_mat_for
-	if not mat_for.is_valid():
-		mat_for = _deferred_surfaces.world_material_for(mesh, mesh.source_path.get_base_dir())
+	var mat_for: Callable = _deferred_mat_for if _deferred_mat_for.is_valid() else _deferred_surfaces.world_material_for(mesh, mesh.source_path.get_base_dir())
 	for c: Node in visual.get_children():
 		var model := _drawn_model(c)
 		if model >= 0:
 			_draw_model(c as Node3D, model, mesh.build_meshes(model, mat_for))
+	build_followers()
 	_finish_deferred_draw()
 
 
@@ -154,8 +164,7 @@ static func draw_deferred_async(world: GSMapWorld, slice: GSFrameSlice) -> bool:
 	var mat_for := world._deferred_mat_for
 	var surfaces := world._deferred_surfaces
 	var claimed := GSMapLoadSteps.claim(slice)
-	if not mat_for.is_valid():
-		mat_for = await surfaces.world_material_for_async(m, m.source_path.get_base_dir(), slice.budget_ms)
+	if not mat_for.is_valid(): mat_for = await surfaces.world_material_for_async(m, m.source_path.get_base_dir(), slice.budget_ms)
 	var done := is_instance_valid(world)
 	var parents: Array[Node]
 	if done:
@@ -175,10 +184,32 @@ static func draw_deferred_async(world: GSMapWorld, slice: GSFrameSlice) -> bool:
 		if slice.due():
 			await slice.pause()
 			done = is_instance_valid(world)
+	done = done and await build_followers_async(world, slice)
 	GSMapLoadSteps.release(slice, claimed)
 	if done:
 		world._finish_deferred_draw()
 	return done
+
+
+## Draws the props that ride a mover ([member followers]), once per world; [method build] and [method draw_deferred] call it.
+func build_followers() -> void:
+	if not _follower_rows.is_empty():
+		followers = _Followers.hang(visual, _follower_rows, mesh.prop_stand_ins(_follower_rows), mesh.mover_models(), _shut_poses)
+
+
+## [method build_followers] pausing on [param slice]; false when the world was freed meanwhile.
+static func build_followers_async(world: GSMapWorld, slice: GSFrameSlice) -> bool:
+	var rows := world._follower_rows
+	if rows.is_empty():
+		return true
+	var built: Array[Dictionary] = await world.mesh.prop_stand_ins_async(slice, rows)
+	if is_instance_valid(world):
+		world.followers = _Followers.hang(world.visual, rows, built, world.mesh.mover_models(), world._shut_poses)
+		return true
+	for b: Dictionary in built:
+		if b["node"] != null:
+			(b["node"] as Node3D).free()
+	return false
 
 
 ## The model number a child of [member visual] draws, or -1 (glass, or the world model under movers_only).
@@ -401,6 +432,10 @@ func _assemble_mid(_ents: GSMapEntities, options: Dictionary) -> Dictionary:
 				light_with((we[0] as WorldEnvironment).environment, [], suns[0] as DirectionalLight3D if not suns.is_empty() else null)
 	if options.has("phys_props"):
 		mesh.skip_props(options["phys_props"])
+	mesh.followers_carried = bool(options.get("followers", options.get("props", true)))
+	if mesh.followers_carried and bool(options.get("draw", DisplayServer.get_name() != "headless")):
+		_follower_rows.assign(mesh.follower_rows())
+		_shut_poses = _Followers.shut_poses(visual, _follower_rows, mesh.mover_models())
 	if bool(options.get("props", true)):
 		add_child(mesh.build_props())
 	if bool(options.get("sounds", true)):

@@ -88,6 +88,12 @@ A converted map draws library textures and models that live in shared stores (`p
 
 **Tier packs.** A game can name one shared texture pack per tier: `GSMapStore.tier_pack = {"id": "gamemann/common-props-{tier}", "version": "1.0.0", "group": "game-<name>"}` (a licence's `store_pack.tiers` overrides it). `ensure` then mounts the pack of the chosen tier (never `1k` or `8k`), and `apply` puts its `pbr/` and `models/` before the slice's own. A pack that is not on disk is downloaded only with `GSMapStore.tier_download = true` (off by default, since the default quality is High); headless processes skip it unless `tier_packs_headless`. A failure only warns, and the map draws with the slice.
 
+## Props on a mover
+
+A prop record with `follows` (the entity of a mover) is a door panel, a gate or a cart parented to a brush the map moves. `GSMapWorld` hangs each one under that mover's own model node, so whatever moves the model moves its panel, on a host and on a client, with no work per tick. The option `followers` (default: the `props` option) turns it on; a headless world builds none.
+
+A game that draws its props through `GSMapDrawnWorld` and its movers through `GSMapWorld` (`movers_only`) passes `followers` true to **both**: the first leaves the panels out, the second draws them. Passing it to one only draws a panel twice or not at all.
+
 ## Props with physics
 
 A prop record of the manifest may carry `phys` (kind, mass, health, material, explode, frozen), and a game's own map document lists the same props as `phys_props`. Neither changes anything here until a game asks:

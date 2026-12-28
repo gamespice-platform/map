@@ -34,6 +34,7 @@ static func read(prefix: String, cloud: Object = null) -> GSResult:
 ## textures ([member GSMapSurfaces.use_original_textures]); [code]options.stand_in_texture[/code] (a Texture2D) draws a missing PBR set as that texture tinted to the face's colour ([member GSMapSurfaces.stand_in_texture]) instead of a photo kind; pass [method GSMapLocalMaps.is_original] of a local entry, never true for a published map.
 ## [code]options.props[/code] draws the pack's props; [code]options.batch_props[/code] (default false: no measured gain on Fork yet) draws the static ones in batches ([GSMapPropBatch]: [code]batch_cell[/code], [code]batch_max_tris[/code], [code]instance_cell[/code]).
 ## [code]options.phys_props[/code] (a game document's rows) leaves those props out: the game gives them bodies of their own ([method GSMapBspMesh.prop_stand_ins]).
+## [code]options.followers[/code] leaves out the props parented to a mover, for a game that also builds a [GSMapWorld] with the option [code]followers[/code]: that one draws them on their doors.
 ## [code]options.prop_shadow[/code] (default true, never headless) draws the props' sun shadows per cell ([GSMapPropShadow]: [code]prop_shadow_cell[/code], [code]prop_shadow_max_tris[/code]).
 ## [code]options.world_shadow[/code] (default [member GSMapWorldShadow.enabled], never headless) draws the world chunks' sun shadows per cell ([GSMapWorldShadow]: [code]world_shadow_cell[/code]).
 static func attach(parent: Node3D, world: GSMapBspMesh, options: Dictionary = {}) -> GSMapDrawnWorld:
@@ -172,6 +173,8 @@ static func _add_props(world: GSMapBspMesh, options: Dictionary, node: Node3D, s
 	# The game gives these bodies of their own (GSMapBspMesh.prop_stand_ins); drawn here too they would stay behind as ghosts.
 	if options.has("phys_props"):
 		world.skip_props(options["phys_props"])
+	# The game's GSMapWorld hangs these under their movers (its option of the same name).
+	world.followers_carried = bool(options.get("followers", false))
 	var props: Node3D
 	if slice == null:
 		props = world.build_props()

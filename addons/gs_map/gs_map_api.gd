@@ -49,5 +49,6 @@ extends RefCounted
 # 60: GSMapStore.tier_pack (tier_download, tier_packs_headless, tier_pack_of, tier_dir, ensure_tier): an optional per-tier prop pack for the player's texture quality, drawn over the map's slice; tiered_model_path takes a glb's siblings too.
 # 61: props with physics: GSMapBspMesh.skip_props(rows) leaves them out of the drawn world and the static bodies (GSMapDrawnWorld and GSMapWorld option phys_props does it), prop_stand_ins / prop_stand_ins_async return each one's stand-in and boxes for a body of the game's own, phys_props() lists the manifest's.
 # 62: the player's tier pack opt-in (store/gs_map_tier_downloads.gd, the ui/gs_map_tier_row.gd menu row, background download); maps with no store_pack take the tier pack too.
-const LEVEL := 62
+# 63: props parented to a mover (a record's `follows`) ride it: GSMapWorld.followers, option `followers` of GSMapWorld and GSMapDrawnWorld, GSMapBspMesh.follower_rows() / mover_models() / followers_carried.
+const LEVEL := 63
 const OLDEST := 1

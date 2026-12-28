@@ -148,13 +148,39 @@ func skip_props(rows: Array) -> int:
 			var spots: PackedVector3Array = _skip.get(str(row.get("model", "")), PackedVector3Array())
 			spots.append(at)
 			_skip[str(row.get("model", ""))] = spots
-	return (manifest.get("props", []) as Array).size() - kept_props().size()
+	return (manifest.get("props", []) as Array).filter(_is_skipped).size()
 
 
-## The manifest's props without the skipped ones.
+## True when a [GSMapWorld] carries [method follower_rows] with their movers: they are then in nothing built from the props.
+var followers_carried: bool = false
+
+
+## The manifest's props without the skipped ones and without those a mover carries ([member followers_carried]).
 func kept_props() -> Array:
 	var props: Array = manifest.get("props", [])
+	if followers_carried:
+		var models := mover_models()
+		props = props.filter(func(rec: Dictionary) -> bool: return not _is_follower(rec, models))
 	return props if _skip.is_empty() else props.filter(func(rec: Dictionary) -> bool: return not _is_skipped(rec))
+
+
+## The props parented to a mover with a brush model of its own (`follows` names its entity), less the skipped ones.
+func follower_rows() -> Array:
+	var models := mover_models()
+	return (manifest.get("props", []) as Array).filter(func(rec: Dictionary) -> bool: return _is_follower(rec, models) and not _is_skipped(rec))
+
+
+func _is_follower(rec: Dictionary, models: Dictionary) -> bool:
+	return rec.has("follows") and models.has(int(rec["follows"]))
+
+
+## Mover entity -> its brush model, for the movers that have one.
+func mover_models() -> Dictionary:
+	var out := {}
+	for m: Dictionary in manifest.get("movers", []):
+		if m.get("model") != null and int(m["model"]) > 0:
+			out[int(m["entity"])] = int(m["model"])
+	return out
 
 
 func _is_skipped(rec: Dictionary) -> bool:
