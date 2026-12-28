@@ -179,8 +179,8 @@ static func reset() -> void:
 ## With no [param cloud], a [param folder] (the pack's own) whose `licence.pbr_store` holds the art counts as installed: a checkout with the raw stores staged beside it.
 static func ensure(licence: Dictionary, cloud: Object, manifest_url: String = "", folder: String = "") -> GSResult:
 	var res: GSResult = await _ensure_slice(licence, cloud, manifest_url, folder)
-	if res.ok:
-		await ensure_tier(licence, cloud)
+	# Also when the slice cannot be had: the tier pack then stands in for its common props and surfaces.
+	await ensure_tier(licence, cloud)
 	return res
 
 
@@ -348,8 +348,8 @@ static func apply(licence: Dictionary, cloud: Object, surfaces: Object, world: O
 	var tier := tier_dir(licence, cloud)
 	if dirs.is_empty():
 		_report(licence, world)
-		# A map with no slice (its stores ride in its own pack or sit beside it) still takes the tier pack first.
-		if not tier.is_empty() and pack_of(licence).is_empty():
+		# A map with no mounted slice (none named, or one that could not be had) still takes the tier pack.
+		if not tier.is_empty():
 			_use_tier(tier, surfaces, world)
 		return false
 	var pbr := PackedStringArray()
