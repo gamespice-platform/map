@@ -9,6 +9,7 @@ const CHANNEL := "map.world"
 ## Preloaded so a checkout whose class cache predates the file still parses.
 const _TouchDoors := preload("gs_map_touch_doors.gd")
 const _Followers := preload("gs_map_followers.gd")
+const _Barriers := preload("gs_map_barriers.gd")
 const _Footing := preload("../bsp/gs_map_footing.gd")
 const HOOKS := ["damage_fn", "move_fn", "event_fn", "effect_fn", "actor_fn", "propdata_fn", "player_fn"]
 
@@ -31,6 +32,8 @@ var doors: Array[Node3D] = []
 ## draws and builds its props, or with the option [code]followers[/code] (a game that draws the props elsewhere and gave
 ## [GSMapDrawnWorld] the same option). None on a headless server.
 var followers: Array[Node3D] = []
+## Bodies that stop one team (spawn-room doors, team walls), for a game that gives [code]layers.barrier_2[/code] / [code]barrier_3[/code].
+var barriers: Array[StaticBody3D] = []
 var sounds: Node3D
 var map_id := ""
 ## The world model is the caller's: not drawn, no collision, so only brush entities are built.
@@ -47,6 +50,8 @@ var _deferred_mat_for := Callable()
 var _deferred_surfaces: GSMapSurfaces = null
 ## A deferred draw is under way ([member draw_pending] stays true until its meshes are in).
 var _drawing := false
+var _team_layers: Dictionary[int, int] = {}
+var _barrier_poses: Dictionary[int, Transform3D] = {}
 var _follower_rows: Array[Dictionary] = []
 var _shut_poses := {}  # model -> where it stands shut, for [member followers]
 
@@ -419,7 +424,7 @@ func _assemble_head(doc: Dictionary, hooks: Dictionary, options: Dictionary) -> 
 	return GSResult.success({"ents": ents, "draw": draw, "mat_for": mat_for})
 
 
-func _assemble_mid(_ents: GSMapEntities, options: Dictionary) -> Dictionary:
+func _assemble_mid(ents: GSMapEntities, options: Dictionary) -> Dictionary:
 	add_child(visual)
 	var layers: Dictionary = options.get("layers", {})
 	if bool(options.get("environment", true)):
@@ -436,6 +441,9 @@ func _assemble_mid(_ents: GSMapEntities, options: Dictionary) -> Dictionary:
 	if mesh.followers_carried and bool(options.get("draw", DisplayServer.get_name() != "headless")):
 		_follower_rows.assign(mesh.follower_rows())
 		_shut_poses = _Followers.shut_poses(visual, _follower_rows, mesh.mover_models())
+	_team_layers = _Barriers.layers_of(layers)
+	if not _team_layers.is_empty():
+		_barrier_poses = _Barriers.rest_poses(visual, mesh.manifest.get("barriers", []), ents)
 	if bool(options.get("props", true)):
 		add_child(mesh.build_props())
 	if bool(options.get("sounds", true)):
@@ -452,6 +460,8 @@ func _assemble_tail(ents: GSMapEntities, hooks: Dictionary, options: Dictionary,
 	volumes = GSMapVolumes.build(ents, io, mesh.manifest.get("destinations", {}))
 	io.bind_world(visual)
 	_build_doors(ents, hooks, layers)
+	if not _team_layers.is_empty():
+		barriers = _Barriers.build(visual, mesh.manifest.get("barriers", []), ents, io, _team_layers, _barrier_poses)
 	io.state_changed.connect(_on_state)
 	if io.authoritative:
 		if hooks.get("send_fn") is Callable:

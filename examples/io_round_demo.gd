@@ -2,8 +2,10 @@ extends "io_world_base.gd"
 
 ## Rounds on a map: the restart, the map's own timers with their setup phase, and the outputs of captures, wins and flags.
 
-const CHECKS := 74
-const SECTIONS := 8
+const CHECKS := 88
+const SECTIONS := 9
+
+const _Barriers := preload("../addons/gs_map/io/gs_map_barriers.gd")
 
 
 func _ready() -> void:
@@ -23,6 +25,7 @@ func _run() -> void:
 	_test_timer_inputs()
 	_test_objectives()
 	_test_rules()
+	_test_barriers()
 	_finish(CHECKS, SECTIONS)
 
 
@@ -340,3 +343,85 @@ func _test_rules() -> void:
 	_check(heard == [["round_win", 0, 3], ["round_win", 2, 2], ["point_owner", 3, 3], ["point_locked", 3, true]], "each as an event: %s" % [heard])
 	_check(_count(io, 1) == 1.0, "and OnRoundWin runs")
 	_done()
+
+
+## A 2 m cube of planes about the origin, as the converter writes a brush.
+func _cube() -> Array:
+	return [[1, 0, 0, 1], [-1, 0, 0, 1], [0, 1, 0, 1], [0, -1, 0, 1], [0, 0, 1, 1], [0, 0, -1, 1]]
+
+
+func _test_barriers() -> void:
+	_section("a team barrier stops one team, follows its room and its mover, and clients see it turn")
+	var recs := [
+		_rec(0, "func_respawnroom", "room", [["teamnum", "2"]]),
+		_rec(1, "func_respawnroomvisualizer", "vis", [["respawnroomname", "room"]]),
+		_rec(2, "func_team_wall", "wall", [["blockteam", "2"]]),
+		_rec(3, "func_teamblocker", "axis", [["teamnum", "3"], ["parentname", "lift"]]),
+		_rec(4, "func_door", "lift", [["model", "*4"]]),
+	]
+	var rows := [
+		{"entity": 1, "stops": 3, "room": 0, "brushes": [_cube()]},
+		{"entity": 2, "stops": 2, "brushes": [_cube()]},
+		{"entity": 3, "stops": 3, "parentname": "Lift", "brushes": [_cube()]},
+	]
+	var ents := GSMapEntities.new()
+	ents.movers.append(_door_rec(4, "slide", {"targetname": "lift"}))
+	var by_team := _Barriers.layers_of({"solid": 1, "barrier_2": 64, "barrier_3": 128})
+	_check(by_team == {2: 64, 3: 128} and _Barriers.layers_of({"solid": 1}).is_empty(), "the game names the two layers, and none means none")
+	var host := _io(recs)
+	var client := _io(recs)
+	client.authoritative = false
+	var built: Array[Array] = []
+	var lift := _model_node(4, Vector3(5, 0, 0))
+	for io: GSMapIO in [host, client]:
+		var visual := Node3D.new()
+		add_child(visual)
+		if io == host:
+			lift.reparent(visual)
+		else:
+			visual.add_child(lift.duplicate())
+		built.append(_Barriers.build(visual, rows, ents, io, by_team, _Barriers.rest_poses(visual, rows, ents)))
+	var h: Array = built[0]
+	var c: Array = built[1]
+	_check(h.size() == 3 and c.size() == 3, "each record is a body")
+	var hull := ((h[0] as Node).get_child(0) as CollisionShape3D).shape as ConvexPolygonShape3D
+	_check(hull.points.size() == 8 and hull.points.has(Vector3(1, 1, 1)), "with the brush's corners")
+	_check(_bits(h) == [128, 64, 128] and (h[0] as StaticBody3D).collision_mask == 0, "each on the layer of the team it stops: %s" % [_bits(h)])
+	_check((h[2] as Node).get_parent() == lift and (h[2] as Node3D).global_position.is_equal_approx(Vector3.ZERO), "one parented to a mover stands where the map has it")
+	lift.position.y += 2.0
+	_check((h[2] as Node3D).global_position.is_equal_approx(Vector3(0, 2, 0)), "and moves with it")
+	var sync := GSMapStateSync.new()
+	var csync := GSMapStateSync.new()
+	var inbox: Array = []
+	sync.attach_host(host, func(_p: Variant, msg: Dictionary) -> void: inbox.append(msg))
+	sync.add_peer("a")
+	host.start()
+	host.advance(1)
+	host.send("room", "SetTeam", "3")
+	host.send("vis", "SetTeam", "3")
+	host.send("wall", "Disable")
+	host.send("axis", "Kill")
+	host.advance(2)
+	_check(_bits(h) == [64, 0, 0], "the room's team, Disable and Kill: %s" % [_bits(h)])
+	_play(csync, client, inbox)
+	client.advance(host.now - client.now)
+	_check(_bits(c) == [64, 0, 0], "a client has the same: %s" % [_bits(c)])
+	host.send("room", "SetTeam", "0")
+	host.send("wall", "Enable")
+	host.send("wall", "SetTeam", "3")
+	host.advance(2)
+	_check(_bits(h) == [0, 128, 0], "a room of no team stops nobody: %s" % [_bits(h)])
+	GSMapRound.restart(host)
+	host.advance(1)
+	_check(_bits(h) == [128, 64, 128], "a restart puts them back: %s" % [_bits(h)])
+	_play(csync, client, inbox)
+	client.advance(host.now - client.now)
+	_check(_bits(c) == [128, 64, 128], "for a client too: %s" % [_bits(c)])
+	host.send("room", "SetTeam", "3")
+	host.advance(2)
+	_check(_bits(h) == [64, 64, 128], "the room still has its barrier after the restart: %s" % [_bits(h)])
+	_done()
+
+
+func _bits(bodies: Array) -> Array:
+	return bodies.map(func(b: StaticBody3D) -> int: return b.collision_layer)

@@ -51,5 +51,6 @@ extends RefCounted
 # 62: the player's tier pack opt-in (store/gs_map_tier_downloads.gd, the ui/gs_map_tier_row.gd menu row, background download); maps with no store_pack take the tier pack too.
 # 63: props parented to a mover (a record's `follows`) ride it: GSMapWorld.followers, option `followers` of GSMapWorld and GSMapDrawnWorld, GSMapBspMesh.follower_rows() / mover_models() / followers_carried.
 # 64: rounds: GSMapRound.restart / setup_seconds / begin / point_captured / capture_started / capture_broken / round_won / flag_event, GSMapRoundTimer (team_round_timer), GSMapGameRules, GSMapEntity.reset_round, GSMapGlass.mend.
-const LEVEL := 64
+# 65: team barriers (the manifest's `barriers`): GSMapWorld.barriers, options layers.barrier_2 / barrier_3, GSMapTeamBarrier (func_respawnroomvisualizer, func_team_wall, func_teamblocker), GSMapSpawnRoom.
+const LEVEL := 65
 const OLDEST := 1
