@@ -3,6 +3,8 @@ extends RefCounted
 
 ## Run-time LOD generation for a glTF model read without the editor import.
 
+## The element types of the four custom arrays in a surface format.
+const CUSTOM_BITS := ((1 << (4 * Mesh.ARRAY_FORMAT_CUSTOM_BITS)) - 1) << Mesh.ARRAY_FORMAT_CUSTOM_BASE
 
 ## Gives every unskinned [MeshInstance3D] mesh under [param root] with at least [param min_tris] triangles its LOD levels
 ## (meshoptimizer, as the editor's import does; a glTF read at run time has none), after cutting it to [param max_tris]
@@ -59,5 +61,7 @@ static func _with_lods(mesh: ArrayMesh, min_tris: int, max_tris: int) -> Mesh:
 static func _importer_of(mesh: ArrayMesh, all: Array) -> ImporterMesh:
 	var importer := ImporterMesh.new()
 	for i in all.size():
-		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, all[i], [], {}, mesh.surface_get_material(i), mesh.surface_get_name(i))
+		# A third or later UV set is a custom array, and its element type is only in the format: without it the surface is refused.
+		var custom := mesh.surface_get_format(i) & CUSTOM_BITS
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, all[i], [], {}, mesh.surface_get_material(i), mesh.surface_get_name(i), custom)
 	return importer

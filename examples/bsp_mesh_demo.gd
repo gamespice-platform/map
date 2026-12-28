@@ -639,18 +639,18 @@ func _test_mesh_lods() -> void:
 	_section("a heavy library mesh gets LOD levels and a triangle cap")
 	var sphere := SphereMesh.new()
 	sphere.radial_segments = 128
-	sphere.rings = 64
 	var arrays := sphere.get_mesh_arrays()
 	var whole := (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	arrays[Mesh.ARRAY_CUSTOM0] = PackedFloat32Array(range((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 4))  # a third UV set
 	var plain := ArrayMesh.new()
-	plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var root := Node3D.new()
 	var mi := MeshInstance3D.new()
 	mi.mesh = plain
 	root.add_child(mi)
 	_check(GSMapBspMesh.add_mesh_lods(root, 0) == 0 and mi.mesh == plain, "a minimum of 0 leaves the mesh alone")
 	_check(GSMapBspMesh.add_mesh_lods(root, whole + 1) == 0 and mi.mesh == plain, "a mesh under the minimum is left alone")
-	_check(GSMapBspMesh.add_mesh_lods(root, 1000) == 1 and mi.mesh != plain, "a mesh over it is replaced")
+	_check(GSMapBspMesh.add_mesh_lods(root, 1000) == 1 and mi.mesh != plain and mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0] != null, "a mesh over it is replaced, with its third UV set")
 	var lod_mesh := mi.mesh as ArrayMesh
 	var capped_root := Node3D.new()
 	var capped := MeshInstance3D.new()
