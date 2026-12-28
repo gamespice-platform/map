@@ -8,8 +8,6 @@ extends GSMapEntity
 const BLOCK_TICKS := 3
 ## Metres either side of a corner over which a tank train turns.
 const TANK_TURN_M := 1.0
-## Seconds between a blocked body's hits.
-const BLOCK_DAMAGE_PERIOD := 0.25
 
 var mover: GSMapMover = null
 ## The solid the mover pushes with at rest: its frame in the world and half extents (metres).
@@ -20,8 +18,7 @@ var hit_half := Vector3.ZERO:
 ## Goes up whenever the motion, the box or the model changes; gs-sim's GSSimMapMovers reads them again then.
 var motion_rev := 0:
 	set(v): motion_rev = v; moves_rev += 1
-## When each blocked body was last hit, by id.
-var _hurt_at: Dictionary = {}
+var _press_on := GSMapMoverPress.new()
 var locked := false
 ## Slide, hinge and button: fraction at the move's start, its target, the start tick, and seconds a full travel takes.
 var _from := 0.0
@@ -653,26 +650,27 @@ func _travel_at(tick: int, rate: int) -> float:
 	return fraction_at(tick, rate)
 
 
-## gs-sim found body [param info] in the way for the [param n]th step in a row that it did not move.
-func _blocked(io: RefCounted, info: Dictionary, n: int) -> void:
-	var id: Variant = info["id"]
+## gs-sim found body [param info] in the way for the [param n]th step in a row that it did not move. The box it
+## tests is the whole model's: a rider between the parts of a hollow lift is in it and in nobody's way.
+func _blocked(io: RefCounted, info: Dictionary, _n: int) -> void:
+	var n := _press_on.count(node, info)
+	if n == 0:
+		return
 	var dmg := key_float("dmg")
-	if dmg > 0.0 and io.now - int(_hurt_at.get(id, -1000000)) >= io.ticks_for(BLOCK_DAMAGE_PERIOD):
-		_hurt_at[id] = io.now
+	if dmg > 0.0 and _press_on.may_hurt(io, info["id"]):
 		io.damage(info.get("body"), dmg, "crush", self)
 	if n != BLOCK_TICKS:
 		return
 	var opening := _to >= 1.0
 	fire(io, "OnBlockedOpening" if opening else "OnBlockedClosing", info.get("body"))
-	if mover.kind in [GSMapMover.KIND_SLIDE, GSMapMover.KIND_HINGE, GSMapMover.KIND_PLAT] and mover.wait >= 0.0 \
-			and mover.kind != GSMapMover.KIND_SPIN:
+	if mover.kind in [GSMapMover.KIND_SLIDE, GSMapMover.KIND_HINGE, GSMapMover.KIND_PLAT] and mover.wait >= 0.0:
 		_move_to(io, 0.0 if opening else 1.0)
 
 
 ## A body that was blocked is out of the box again.
 # hot-script: rules forgets who it hurt, once per body that gets free
 func _freed(id: Variant) -> void:
-	_hurt_at.erase(id)
+	_press_on.forget(id)
 
 
 func tick_view(io: RefCounted) -> void:

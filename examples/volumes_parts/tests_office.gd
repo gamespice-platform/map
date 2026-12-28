@@ -208,7 +208,7 @@ func _test_native_touched() -> void:
 	var hits: Array = []
 	io.damage_fn = func(body: Variant, _amount: float, _kind: String, attacker: Variant) -> void:
 		var hurt := attacker as GSMapEntity
-		var x := 0.3 * io.now if body == 1 else 70.0 - 0.3 * io.now
+		var x := 0.3 * io.now if body == "b1" else 70.0 - 0.3 * io.now
 		var at := 6.0 * hurt.key_float("damage", 0.0) - 60.0
 		# Half a metre and one tick of slack around the volume for the body's own width.
 		hits.append([body, hurt.targetname, x > at - 1.0 and x < at + 5.0])
@@ -219,7 +219,7 @@ func _test_native_touched() -> void:
 	_check(vols._native != null, "gs-sim answers who touches which volume")
 	_check(hits.size() > 10, "the walkers are hurt on the way: %d hits" % hits.size())
 	_check(hits.all(func(h: Array) -> bool: return h[2]), "every hit is from a volume the walker stood in")
-	_check(hits.all(func(h: Array) -> bool: return h[0] != 3), "the body far above is never hurt")
+	_check(hits.all(func(h: Array) -> bool: return h[0] != "b3"), "the body far above is never hurt")
 	_done()
 
 
@@ -263,7 +263,7 @@ func _test_native_movers() -> void:
 	for n in nodes:
 		n.free()
 	_check(vols._mover_push != null, "gs-sim answers for the movers")
-	_check(log.size() > 10 and log.all(func(e: Array) -> bool: return e[1] != 3), "the near bodies were moved, never the far one: %d moves" % log.size())
+	_check(log.size() > 10 and log.all(func(e: Array) -> bool: return e[1] != "b3"), "the near bodies were moved, never the far one: %d moves" % log.size())
 	_check(opened and astray == 0, "a door opened and every model stood at its pose each tick: %d astray" % astray)
 	_done()
 
@@ -282,3 +282,40 @@ func _test_box_cache() -> void:
 	(w[0] as GSMapIO).find("lad")[0].enabled = true
 	_check(vols.ladder_boxes() == first and vols.water_boxes().is_empty(), "on again: both, and no water")
 	_done()
+
+
+## The model is two slabs with a gap; the body stands in the gap, inside the box of the whole.
+func _test_hollow_mover(rec: Dictionary) -> void:
+	for between: bool in [true, false]:
+		var w := _world([_rec(0, "func_door", "slab", [["dmg", "10"]])], [], 20)
+		var io: GSMapIO = w[0]
+		var wide := rec.duplicate()
+		wide["mins"] = [-2.2, 0.0, -1.0]
+		wide["maxs"] = [2.2, 3.0, 1.0]
+		io.bind_movers([GSMapMover.from_record(wide)])
+		var model := Node3D.new()
+		var body := AnimatableBody3D.new()
+		model.add_child(body)
+		for x: float in ([-2.1, 2.1] if between else [0.0]):
+			var cs := CollisionShape3D.new()
+			var hull := ConvexPolygonShape3D.new()
+			var pts := PackedVector3Array()
+			for k in 8:
+				pts.append(Vector3(x + (0.1 if k & 1 else -0.1), 3.0 if k & 2 else 0.0, 1.0 if k & 4 else -1.0))
+			hull.points = pts
+			cs.shape = hull
+			body.add_child(cs)
+		add_child(model)
+		var slab := io.entity_of(0) as GSMapMoverNode
+		slab.bind_node(model)
+		var hurt: Array = []
+		io.damage_fn = func(_b: Variant, amount: float, _k: String, _a: Variant) -> void: hurt.append(amount)
+		io.start()
+		io.send("slab", "Open")
+		_run_ticks(io, w[1], 8, func(_t: int) -> Array: return [_body(1, Vector3.ZERO)])
+		if between:
+			_check(hurt.is_empty() and slab._to == 1.0, "a body between the parts of a hollow mover does not block it: %s" % [hurt])
+		else:
+			_check(not hurt.is_empty() and slab._to == 0.0, "and one inside a part does: %s" % [hurt])
+		io.damage_fn = Callable()
+		model.queue_free()

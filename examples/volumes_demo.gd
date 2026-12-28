@@ -4,7 +4,7 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 212
+const CHECKS := 214
 const SECTIONS := 23
 
 
@@ -697,6 +697,7 @@ func _test_movers_push_and_block() -> void:
 	_run_ticks(io2, w2[1], 40, provider2)
 	_check(hits2.is_empty() and (io2.entity_of(0) as GSMapMoverNode)._to == 1.0, "a body the game moves along is never blocked: no damage, no reversal")
 	_check((pos[0] as Vector3).x > 0.4, "and it is carried ahead of the door: %s" % [pos[0]])
+	_test_hollow_mover(rec)
 	for i in [io, io2]:
 		i.move_fn = Callable()
 		i.damage_fn = Callable()
