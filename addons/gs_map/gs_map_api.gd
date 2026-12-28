@@ -52,5 +52,6 @@ extends RefCounted
 # 63: props parented to a mover (a record's `follows`) ride it: GSMapWorld.followers, option `followers` of GSMapWorld and GSMapDrawnWorld, GSMapBspMesh.follower_rows() / mover_models() / followers_carried.
 # 64: rounds: GSMapRound.restart / setup_seconds / begin / point_captured / capture_started / capture_broken / round_won / flag_event, GSMapRoundTimer (team_round_timer), GSMapGameRules, GSMapEntity.reset_round, GSMapGlass.mend.
 # 65: team barriers (the manifest's `barriers`): GSMapWorld.barriers, options layers.barrier_2 / barrier_3, GSMapTeamBarrier (func_respawnroomvisualizer, func_team_wall, func_teamblocker), GSMapSpawnRoom.
-const LEVEL := 65
+# 66: which team spawns are in use as points change hands: GSMapSpawnStages (open, captured, spawns, stage), GSMapTeamSpawn (info_player_teamspawn: side, the event team_spawn).
+const LEVEL := 66
 const OLDEST := 1

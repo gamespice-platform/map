@@ -83,6 +83,7 @@ Work package 6. `bind_world(world_root, manifest)` joins each entity to the draw
 | `func_brush`, `func_wall_toggle`, `func_illusionary` (`GSMapToggleBrush`) | Enable/Disable/Toggle, Alpha, SetSolid; shows, hides and switches collision on the bound node |
 | `func_respawnroomvisualizer`, `func_team_wall`, `func_teamblocker` (`GSMapTeamBarrier`) | a body on the layer of the one team it stops (option `layers.barrier_2` / `barrier_3`); Enable/Disable/Kill, SetTeam on the wall and the blocker; `stops` is replicated |
 | `func_respawnroom` (`GSMapSpawnRoom`) | SetTeam turns the visualizers over its doors round |
+| `info_player_teamspawn` (`GSMapTeamSpawn`) | Enable, Disable, `side()`: the team that may use it now; every change is the event `team_spawn` |
 | `func_breakable`, `func_breakable_surf`, `prop_physics*` (`GSMapBreakable`) | health, `min_damage`, the break-on-trigger flag, Break/Shatter/SetHealth/AddHealth/RemoveHealth, OnTakeDamage/OnHealthChanged/OnBreak; a `break` effect and `broken` state; a `GSMapGlass` child is told to shatter (`apply_broken`) instead of duplicating glass code; `io.propdata_fn` supplies health for props |
 | `func_door`, `func_door_rotating`, `func_movelinear`, `func_button`, `func_rot_button`, `func_plat` (`GSMapMoverNode`) | Open/Close/Toggle/Lock/Unlock/SetPosition/SetSpeed, autoclose by `wait`, OnOpen/OnClose/OnFullyOpen/OnFullyClosed |
 | `func_rotating` | Start/Stop/Toggle/Reverse/SetSpeed |
@@ -116,6 +117,8 @@ A `func_tanktrain` also turns to face its path (`path_yaw`, a corner turned over
 Teams are Source numbers: 2 (red, allies, `Team1` in an output) and 3 (blue, axis, `Team2`). A round is `restart`, `begin`, then the calls above as things happen. A game that never calls `begin` has inert timers, so its setup gates stay shut: call `begin(io, 0.0, false, true)` to play such a map without a setup.
 
 `GSMapRoundTimer` is the timer (`Pause`, `Resume`, `SetTime`, `AddTime`, `AddTeamTime`, `SetMaxTime`, `SetSetupTime`, `Restart`, `Enable`, `Disable`; `seconds_left(io)` for a HUD, also on a client). Every change of its phase or end is the event `round_phase` `{entity, phase, ends, left}`, on the authority and on a client, so a game can hold its objectives and draw a setup clock without asking per tick. `GSMapGameRules` turns `RoundWin`, `SetWinner`, `SetOwner` and `SetLocked` into the `round_win`, `point_owner` and `point_locked` events.
+
+`GSMapSpawnStages.new(io)` keeps the team spawns in step with the points: `open(io, owners)` after a restart, `captured(io, owners)` after a capture (`owners` is point entity -> team), then read `side()` of each of `spawns()`. A side uses the spawns of the farthest point it holds from its own end of the line; on a map with `team_control_point_round`s, those of the first stage nobody has won. A spawn that names neither keeps its own Enable and Disable.
 
 An entity class with state that must outlive a restart (what it is bound to) lists it in `reset_keeps()`; everything else is reset for it.
 

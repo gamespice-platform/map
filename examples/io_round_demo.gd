@@ -2,8 +2,8 @@ extends "io_world_base.gd"
 
 ## Rounds on a map: the restart, the map's own timers with their setup phase, and the outputs of captures, wins and flags.
 
-const CHECKS := 88
-const SECTIONS := 9
+const CHECKS := 100
+const SECTIONS := 11
 
 const _Barriers := preload("../addons/gs_map/io/gs_map_barriers.gd")
 
@@ -26,6 +26,8 @@ func _run() -> void:
 	_test_objectives()
 	_test_rules()
 	_test_barriers()
+	_test_spawn_line()
+	_test_spawn_stages()
 	_finish(CHECKS, SECTIONS)
 
 
@@ -425,3 +427,67 @@ func _test_barriers() -> void:
 
 func _bits(bodies: Array) -> Array:
 	return bodies.map(func(b: StaticBody3D) -> int: return b.collision_layer)
+
+
+func _sides(stages: GSMapSpawnStages) -> Array:
+	return stages.spawns().map(func(s: GSMapTeamSpawn) -> int: return s.side())
+
+
+func _spawn_rec(index: int, team: int, more: Array = []) -> Dictionary:
+	return _rec(index, "info_player_teamspawn", "spawn%d" % index, [["TeamNum", str(team)]] + more)
+
+
+func _point_rec(index: int, name: String, order: int, owner: int) -> Dictionary:
+	return _rec(index, "team_control_point", name, [["point_index", str(order)], ["point_default_owner", str(owner)]])
+
+
+func _test_spawn_line() -> void:
+	_section("spawns follow the farthest point a side holds")
+	var io := _io([_point_rec(0, "red_end", 0, 2), _point_rec(1, "mid", 1, 0), _point_rec(2, "blue_end", 2, 3),
+			_spawn_rec(3, 2, [["controlpoint", "Red_End"]]), _spawn_rec(4, 2, [["controlpoint", "mid"]]),
+			_spawn_rec(5, 3, [["controlpoint", "mid"]]), _spawn_rec(6, 3), _spawn_rec(7, 3, [["StartDisabled", "1"]]),
+			_spawn_rec(8, 2, [["controlpoint", "nowhere"]])])
+	var heard: Array = []
+	io.event_fn = func(kind: String, data: Dictionary) -> void: heard.append([kind, data["entity"], data["team"]])
+	io.start()
+	var stages := GSMapSpawnStages.new(io)
+	stages.open(io)
+	_check(_sides(stages) == [2, 0, 0, 3, 0, 2], "at the start each side has its own end, and a name that is no point is ignored: %s" % [_sides(stages)])
+	stages.captured(io, {1: 2})
+	_check(_sides(stages) == [0, 2, 0, 3, 0, 2], "a side that takes the middle spawns there: %s" % [_sides(stages)])
+	heard.clear()
+	stages.captured(io, {1: 3})
+	_check(_sides(stages) == [2, 0, 3, 3, 0, 2], "and falls back when it is lost: %s" % [_sides(stages)])
+	_check(heard.has(["team_spawn", 3, 2]) and heard.has(["team_spawn", 4, 0]), "the game hears each change: %s" % [heard])
+	io.send("spawn7", "Enable")
+	io.send("spawn6", "Disable")
+	io.advance(1)
+	_check(_sides(stages) == [2, 0, 3, 0, 3, 2], "a spawn without a point follows the map's wiring: %s" % [_sides(stages)])
+	GSMapRound.restart(io)
+	stages.open(io)
+	_check(_sides(stages) == [2, 0, 0, 3, 0, 2], "a new round starts over: %s" % [_sides(stages)])
+	_done()
+
+
+func _test_spawn_stages() -> void:
+	_section("a map in stages names the spawns of each")
+	var held := [["cpr_restrict_team_cap_win", "2"]]
+	var io := _io([_point_rec(0, "a", 1, 2), _point_rec(1, "b", 2, 2),
+			_rec(2, "team_control_point_round", "second", [["cpr_cp_names", "b"], ["cpr_priority", "1"]] + held),
+			_rec(3, "team_control_point_round", "first", [["cpr_cp_names", "a"], ["cpr_priority", "5"]] + held),
+			_spawn_rec(4, 3, [["round_bluespawn", "first"]]),
+			_spawn_rec(5, 0, [["round_bluespawn", "second"], ["round_redspawn", "first"]]),
+			_spawn_rec(6, 2, [["StartDisabled", "1"], ["controlpoint", "b"]]), _spawn_rec(7, 2)])
+	io.start()
+	var stages := GSMapSpawnStages.new(io)
+	stages.open(io)
+	_check(stages.stage() == "first" and _sides(stages) == [3, 2, 0, 0], "the first by priority: %s %s" % [stages.stage(), _sides(stages)])
+	io.send("spawn7", "Enable")
+	io.advance(1)
+	stages.captured(io, {})
+	_check(_sides(stages) == [3, 2, 0, 2], "the map's wiring holds during a stage: %s" % [_sides(stages)])
+	stages.captured(io, {0: 3})
+	_check(stages.stage() == "second" and _sides(stages) == [0, 3, 2, 0], "a won stage moves both sides on: %s %s" % [stages.stage(), _sides(stages)])
+	stages.captured(io, {0: 3, 1: 3})
+	_check(stages.stage() == "second" and _sides(stages) == [0, 3, 2, 0], "the last stage stays: %s" % [_sides(stages)])
+	_done()
