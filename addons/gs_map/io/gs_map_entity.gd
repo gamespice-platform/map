@@ -257,6 +257,7 @@ static func set_active(n: Node, on: bool, solid: bool = true) -> void:
 	set_solid(n, on and solid)
 
 
+## Null (a prop entity whose model this build does not draw) is no body.
 static func set_solid(n: Node, on: bool) -> void:
 	if n is CollisionObject3D:
 		var co := n as CollisionObject3D
@@ -265,7 +266,7 @@ static func set_solid(n: Node, on: bool) -> void:
 		var l: Array = co.get_meta(&"dm_layers")
 		co.collision_layer = int(l[0]) if on else 0
 		co.collision_mask = int(l[1]) if on else 0
-	for c in n.get_children():
+	for c in (n.get_children() if n != null else []):
 		set_solid(c, on)
 
 

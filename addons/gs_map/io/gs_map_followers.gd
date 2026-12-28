@@ -2,6 +2,8 @@ extends RefCounted
 ## The props parented to a mover (a prop record's [code]follows[/code], the door panels of most team maps), hung under the
 ## mover's own model node: whatever moves the model (gs-sim, a replicated state) moves them with it, with nothing to do per tick.
 
+const _Hung := preload("gs_map_hung.gd")
+
 
 ## Where each followed model stands before its mover's logic first poses it: model -> [Transform3D].
 static func shut_poses(visual: Node3D, rows: Array, model_of: Dictionary) -> Dictionary:
@@ -18,10 +20,7 @@ static func shut_poses(visual: Node3D, rows: Array, model_of: Dictionary) -> Dic
 ## Hangs [param built] ([method GSMapBspMesh.prop_stand_ins] of [param rows]) under the models. One whose model has no node
 ## stays under [param visual], where the map put it. Returns the nodes.
 static func hang(visual: Node3D, rows: Array, built: Array[Dictionary], model_of: Dictionary, poses: Dictionary) -> Array[Node3D]:
-	var nodes := {}
-	for c: Node in visual.get_children():
-		if c is Node3D and c.has_meta(&"model"):
-			nodes[int(c.get_meta(&"model"))] = c
+	var nodes := _Hung.build_model_index(visual)
 	var out: Array[Node3D] = []
 	for i: int in rows.size():
 		var n: Node3D = built[i]["node"]

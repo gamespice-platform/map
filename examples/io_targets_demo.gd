@@ -2,8 +2,8 @@ extends "io_world_base.gd"
 
 ## Bomb targets, and the shots of a game's own guns reaching the map: planted and defused by the right side, a shot-only button, panes the game built.
 
-const CHECKS := 29
-const SECTIONS := 3
+const CHECKS := 37
+const SECTIONS := 4
 
 
 func _ready() -> void:
@@ -18,6 +18,7 @@ func _run() -> void:
 	_test_bomb_target()
 	_test_shot_bodies()
 	await _test_bomb_use()
+	_test_hung()
 	print("")
 	print("%d passed, %d failed" % [_passed, _failed])
 	for line in _failures:
@@ -150,3 +151,54 @@ func _test_bomb_use() -> void:
 	_check(use.aim(space, from, Vector3.FORWARD, [], 3).get("state", &"") == &"defuse", "then the defenders are asked to defuse")
 	w.queue_free()
 	_done()
+
+
+## A mover's parented brush: *1 is the drawn, solid model of the fixture; a second one is made from it.
+func _test_hung() -> void:
+	_section("a brush parented to a mover rides it, mesh and body")
+	for cls: String in ["func_physbox", "func_door"]:
+		var w := _hung_world(cls)
+		_check(w != null, "%s: the world builds" % cls)
+		if w == null:
+			continue
+		var node := w.io.entity_of(9).node as Node3D
+		var body := node.find_child("col_solid", true, false) as PhysicsBody3D
+		_check(body is AnimatableBody3D, "%s: its body is one a mover carries, not a loose one" % cls)
+		var at := body.global_position
+		w.io.send("gate", "Open")
+		for _i: int in 200:
+			w.io.advance(1)
+		_check((body.global_position - at).is_equal_approx(Vector3(0, 1.9431, 0)), "%s: it went up with the gate: %s" % [cls, body.global_position - at])
+		if cls == "func_door":
+			w.io.send("wing", "Open")
+			for _i: int in 200:
+				w.io.advance(1)
+			_check((body.global_position - at).y > 2.5, "a door on a door adds its own travel: %s" % (body.global_position - at))
+		w.queue_free()
+	GSMapEntity.set_solid(null, false)
+	_check(true, "a prop entity with no node can be told to stop being solid")
+	_done()
+
+
+func _hung_world(cls: String) -> GSMapWorld:
+	var mesh: GSMapBspMesh = GSMapBspMesh.load_prefix("res://examples/bsp_mesh/fixture").value
+	for rows: Array in [mesh.hulls, mesh.surfaces]:
+		for rec: Dictionary in rows.filter(func(r: Dictionary) -> bool: return int(r["model"]) == 1):
+			var twin := rec.duplicate()
+			twin["model"] = 2
+			twin["entity"] = 9
+			rows.append(twin)
+	if cls == "func_door":
+		var movers: Array = mesh.manifest["movers"]
+		movers[0]["wait"] = -1.0
+		var wing := (movers[0] as Dictionary).duplicate()
+		wing.merge({"entity": 9, "model": 2, "targetname": "wing", "distance": 1.0, "opened_by": []}, true)
+		movers.append(wing)
+	var src := {"format": "gs-bsp-source", "version": 1, "entities": [
+		{"index": 4, "classname": "func_door", "targetname": "gate", "parentname": "", "outputs": [], "pairs": [["model", "*1"], ["wait", "-1"]]},
+		{"index": 9, "classname": cls, "targetname": "wing", "parentname": "gate", "outputs": [], "pairs": [["model", "*2"], ["wait", "-1"]]}]}
+	var res := GSMapWorld.build(mesh, {}, {"doc": src, "environment": false, "draw": false, "movers_only": true, "props": false, "sounds": false})
+	if not res.ok:
+		return null
+	add_child(res.value as Node)
+	return res.value as GSMapWorld

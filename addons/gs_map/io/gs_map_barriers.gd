@@ -2,6 +2,8 @@ extends RefCounted
 ## The manifest's [code]barriers[/code] as bodies: one static body per record on the layer of the team it stops. A game that
 ## gives no [code]barrier_2[/code] / [code]barrier_3[/code] layer gets none, and one parented to a mover hangs under its model.
 
+const _Hung := preload("gs_map_hung.gd")
+
 
 ## The team layers among a world's [code]layers[/code] option; empty when the game has none.
 static func layers_of(layers: Dictionary) -> Dictionary[int, int]:
@@ -94,7 +96,4 @@ static func _carrier(rec: Dictionary, ents: GSMapEntities) -> int:
 
 
 static func _model_node(visual: Node3D, model: int) -> Node3D:
-	for c: Node in visual.get_children():
-		if c is Node3D and c.has_meta(&"model") and int(c.get_meta(&"model")) == model:
-			return c
-	return null
+	return _Hung.build_model_index(visual).get(model)

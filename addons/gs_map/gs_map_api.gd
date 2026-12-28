@@ -54,5 +54,6 @@ extends RefCounted
 # 65: team barriers (the manifest's `barriers`): GSMapWorld.barriers, options layers.barrier_2 / barrier_3, GSMapTeamBarrier (func_respawnroomvisualizer, func_team_wall, func_teamblocker), GSMapSpawnRoom.
 # 66: which team spawns are in use as points change hands: GSMapSpawnStages (open, captured, spawns, stage), GSMapTeamSpawn (info_player_teamspawn: side, the event team_spawn).
 # 67: GSMapBombTarget (dod_bomb_target: events bomb_planted / bomb_defused / bomb_exploded), GSMapIO.user_team, GSMapEntity.use_state / use_state_for, the team of GSMapUse.aim / press / press_entity and GSMapUse.use_layer, GSMapWorld.bind_panes and option `glass`, GSMapGlass.hurt_fn / shot / remove, GSMapShotBody, GSMapMoverNode.hears_shots.
-const LEVEL := 67
+# 68: a brush entity parented to a mover rides it, mesh and body (io/gs_map_hung.gd): its node is under the mover's, not a child of GSMapWorld.visual, so look models up with find_children.
+const LEVEL := 68
 const OLDEST := 1

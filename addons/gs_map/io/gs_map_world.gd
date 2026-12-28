@@ -10,6 +10,7 @@ const CHANNEL := "map.world"
 const _TouchDoors := preload("gs_map_touch_doors.gd")
 const _Followers := preload("gs_map_followers.gd")
 const _Barriers := preload("gs_map_barriers.gd")
+const _Hung := preload("gs_map_hung.gd")
 const _Footing := preload("../bsp/gs_map_footing.gd")
 const HOOKS := ["damage_fn", "move_fn", "event_fn", "effect_fn", "actor_fn", "propdata_fn", "player_fn"]
 
@@ -150,7 +151,7 @@ func draw_deferred() -> void:
 		return
 	_drawing = true
 	var mat_for: Callable = _deferred_mat_for if _deferred_mat_for.is_valid() else _deferred_surfaces.world_material_for(mesh, mesh.source_path.get_base_dir())
-	for c: Node in visual.get_children():
+	for c: Node3D in _Hung.build_model_index(visual).values():
 		var model := _drawn_model(c)
 		if model >= 0:
 			_draw_model(c as Node3D, model, mesh.build_meshes(model, mat_for))
@@ -171,9 +172,9 @@ static func draw_deferred_async(world: GSMapWorld, slice: GSFrameSlice) -> bool:
 	var claimed := GSMapLoadSteps.claim(slice)
 	if not mat_for.is_valid(): mat_for = await surfaces.world_material_for_async(m, m.source_path.get_base_dir(), slice.budget_ms)
 	var done := is_instance_valid(world)
-	var parents: Array[Node]
+	var parents: Array[Node3D]
 	if done:
-		parents = world.visual.get_children()
+		parents.assign(_Hung.build_model_index(world.visual).values())
 	for i: int in parents.size():
 		var held: Variant = parents[i]  # a Variant: a typed var cannot hold a node freed meanwhile
 		if not done or not is_instance_valid(held):
@@ -456,6 +457,7 @@ func _assemble_mid(ents: GSMapEntities, options: Dictionary) -> Dictionary:
 
 
 func _assemble_tail(ents: GSMapEntities, hooks: Dictionary, options: Dictionary, layers: Dictionary) -> GSResult:
+	_Hung.hang(visual, _Hung.carried(io, not glass.is_empty()), glass)
 	io.bind_movers(ents.movers)
 	io.bind_breakables(mesh.breakables())
 	io.attach_sounds(mesh.sounds_data().get("ambient", []))
@@ -597,7 +599,7 @@ func _collision_context() -> Dictionary:
 		for e2: GSMapEntity in io.entities:
 			if e2 is GSMapToggleBrush and e2.key("model").begins_with("*"):
 				toggles[int(e2.key("model").substr(1))] = true
-	return {"broken": broken, "by_model": by_model, "physboxes": physboxes, "toggles": toggles}
+	return {"broken": broken, "by_model": by_model, "physboxes": physboxes, "toggles": toggles, "carried": _Hung.carried(io, not glass.is_empty())}
 
 
 ## The (model, kind) pairs that get a body, in build order.
@@ -611,10 +613,10 @@ func _collision_units(ents: GSMapEntities, ctx: Dictionary) -> Array:
 			continue
 		# A toggled brush keeps its bodies under movers_only: the io flips their layers, and a game that
 		# releases the legacy hull for it finds the col_* body by name.
-		if movers_only and (model == GSMapBspMesh.WORLD or (mv == null and not ctx["toggles"].has(model))):
+		if movers_only and (model == GSMapBspMesh.WORLD or (mv == null and not ctx["toggles"].has(model) and not ctx["carried"].has(model))):
 			continue
 		for kind in ["solid", "clip", "glass", "fence"]:
-			units.append([model, kind, model != GSMapBspMesh.WORLD and mv != null])
+			units.append([model, kind, model != GSMapBspMesh.WORLD and (mv != null or ctx["carried"].has(model))])
 	return units
 
 
@@ -646,7 +648,8 @@ func _collide(ctx: Dictionary, model: int, kind: String, moving: bool, layers: D
 		concave = mesh.concave_shapes(model)
 	if shapes.is_empty() and concave.is_empty():
 		return
-	var phys: GSMapPhysbox = physboxes.get(model) if kind == "solid" else null
+	# A box parented to a mover is no loose body: it goes where the mover does.
+	var phys: GSMapPhysbox = physboxes.get(model) if kind == "solid" and not ctx["carried"].has(model) else null
 	var body: PhysicsBody3D
 	if phys != null:
 		body = RigidBody3D.new()
