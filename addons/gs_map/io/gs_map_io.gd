@@ -106,7 +106,7 @@ func _init() -> void:
 		"logic_auto": GSMapAuto, "trigger_multiple": GSMapTrigger, "trigger_once": GSMapTrigger,
 		"trigger_teleport": GSMapTeleport,
 		"lua_run": GSMapScript, "point_servercommand": GSMapServerCommand, "point_clientcommand": GSMapClientCommand,
-		"func_brush": GSMapToggleBrush, "func_wall_toggle": GSMapToggleBrush, "func_illusionary": GSMapToggleBrush, "func_respawnroomvisualizer": GSMapTeamBarrier, "func_team_wall": GSMapTeamBarrier, "func_teamblocker": GSMapTeamBarrier, "func_respawnroom": GSMapSpawnRoom,
+		"func_brush": GSMapToggleBrush, "func_wall_toggle": GSMapToggleBrush, "func_illusionary": GSMapToggleBrush, "func_respawnroomvisualizer": GSMapTeamBarrier, "func_team_wall": GSMapTeamBarrier, "func_teamblocker": GSMapTeamBarrier, "func_respawnroom": GSMapSpawnRoom, "info_player_teamspawn": GSMapTeamSpawn,
 		"func_breakable": GSMapBreakable, "func_breakable_surf": GSMapBreakable,
 		"prop_physics": GSMapBreakable, "prop_physics_multiplayer": GSMapBreakable,
 		"prop_physics_override": GSMapBreakable,
