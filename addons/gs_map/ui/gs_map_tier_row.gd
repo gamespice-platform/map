@@ -5,7 +5,6 @@ extends VBoxContainer
 const _Downloads := preload("../store/gs_map_tier_downloads.gd")
 const _Self := preload("gs_map_tier_row.gd")
 const TIERS := [["512", "Low"], ["2k", "High"], ["4k", "Very high and Ultra"]]
-const SERVICE := &"gs_cloud_client"
 
 ## Tier folder to `{label, button, spec, missing}`; missing is -1 until the manifest says.
 var _rows: Dictionary = {}
@@ -46,6 +45,10 @@ func _assemble(kit: Object) -> void:
 
 func _ready() -> void:
 	_Downloads.events.changed.connect(_refresh)
+	# The content client may have to be made, and the root refuses children while the scene is entering.
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	var cloud := _cloud()
 	if cloud != null and cloud.has_signal(&"progress_changed"):
 		cloud.connect(&"progress_changed", _progress)
@@ -54,7 +57,7 @@ func _ready() -> void:
 
 
 func _cloud() -> Object:
-	return GSRegistry.get_service(SERVICE) as Object
+	return _Downloads.client(get_tree()) if is_inside_tree() else null
 
 
 ## Asks the pack's manifest what is still missing and draws the row.

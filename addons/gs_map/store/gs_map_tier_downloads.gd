@@ -6,6 +6,10 @@ extends RefCounted
 ## Where the choice is kept.
 static var path: String = "user://gs_map_tier_packs.cfg"
 
+const SERVICE := &"gs_cloud_client"
+## gs-game's content client for a run without the web shell; a project may not link it.
+const STANDALONE := "res://addons/gs_game/runtime/gs_game_standalone_content.gd"
+
 
 ## Static classes cannot own signals; this is the one object that does.
 class Events extends RefCounted:
@@ -49,6 +53,15 @@ static func downloading(folder: String) -> bool:
 
 static func error_of(folder: String) -> String:
 	return str(_errors.get(folder, ""))
+
+
+## The registered content client. A native build whose game made none (no start menu, no hosted match) gets gs-game's,
+## under the root so it outlives the scene; null without gs-game or gs-cloud. Not to be called from a scene's `_ready`.
+static func client(tree: SceneTree) -> Object:
+	var held := GSRegistry.get_service(SERVICE) as Object
+	if held != null or tree == null or not ResourceLoader.exists(STANDALONE):
+		return held
+	return (load(STANDALONE) as GDScript).call(&"install", tree.root) as Object
 
 
 ## Downloads [param spec] (`{id, version, group, folder}`, [method GSMapStore.tier_pack_of]'s shape) on [param cloud]. Not awaited by a map load.
