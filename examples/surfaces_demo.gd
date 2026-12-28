@@ -240,12 +240,13 @@ func _test_chroma_limit() -> void:
 	var floor_off := GSMapBspMesh._limit_tint(blue)
 	GSMapBspMesh.set_lightmap_max_chroma_ratio(1.6)
 	var floor_on := GSMapBspMesh._limit_tint(blue)
+	GSMapBspMesh.set_lightmap_max_chroma_ratio(1.2)
 	var amb_on := GSMapLitWorld.lifted(Color(blue.x, blue.y, blue.z))
 	GSMapBspMesh.set_lightmap_max_chroma_ratio(0.0)
 	var amb_off := GSMapLitWorld.lifted(Color(blue.x, blue.y, blue.z))
 	GSMapBspMesh.set_lightmap_max_chroma_ratio(was)
 	_check(ratio.call(Vector3(floor_off.r, floor_off.g, floor_off.b)) <= 2.5001 and floor_on.b / floor_on.r <= 1.6001, "the floor light honours it (2.5 off, 1.6 on)")
-	_check(amb_on.b / amb_on.r <= 1.6001 and amb_off.b / amb_off.r > 2.5, "an actor's ambient honours it and is untouched when off")
+	_check(amb_on.b / amb_on.r <= 1.2001 and absf(amb_off.b / amb_off.r - 1.5) < 0.001, "an actor's ambient honours it and keeps 1.5 when off")
 	_done()
 
 

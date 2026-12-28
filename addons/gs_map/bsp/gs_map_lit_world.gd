@@ -38,16 +38,20 @@ static func attach(parent: Node, world: GSMapBspMesh, environment: Environment, 
 	return node
 
 
-## An actor's ambient [param c] after the visibility floor and, when set, [member GSMapBspMesh.lightmap_max_chroma_ratio].
+## The strongest ratio of brightest to dimmest channel an actor's ambient keeps, the same as the map's own ambient starts with
+## (GSMapBspMesh._apply_ambient). One sample lights every prop on screen: next to a coloured lamp it painted them all red or blue.
+const MAX_TINT_RATIO := 1.5
+
+
+## An actor's ambient [param c] after the visibility floor, within [constant MAX_TINT_RATIO] and, when set, [member GSMapBspMesh.lightmap_max_chroma_ratio].
 static func lifted(c: Color) -> Color:
 	var floor_lum := GSMapBspMesh.visibility_floor
 	var lum := c.get_luminance()
 	if floor_lum > 0.0 and lum < floor_lum:
 		c = c * (floor_lum / lum) if lum > 0.0 else Color(floor_lum, floor_lum, floor_lum)
-	if GSMapBspMesh.lightmap_max_chroma_ratio > 0.0:
-		var v := GSMapSurfaces.limit_chroma(Vector3(c.r, c.g, c.b), GSMapBspMesh.lightmap_max_chroma_ratio)
-		c = Color(v.x, v.y, v.z)
-	return c
+	var v := GSMapSurfaces.limit_chroma(Vector3(c.r, c.g, c.b), MAX_TINT_RATIO)
+	v = GSMapSurfaces.limit_chroma(v, GSMapBspMesh.lightmap_max_chroma_ratio)
+	return Color(v.x, v.y, v.z)
 
 
 func _process(delta: float) -> void:
