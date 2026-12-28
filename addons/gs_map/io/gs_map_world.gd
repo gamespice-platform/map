@@ -332,6 +332,8 @@ func _assemble(doc: Dictionary, hooks: Dictionary, options: Dictionary) -> GSRes
 
 
 func _assemble_async(doc: Dictionary, hooks: Dictionary, options: Dictionary) -> GSResult:
+	if bool(options.get("draw", DisplayServer.get_name() != "headless")):
+		await GSMapStore.ensure_tier(mesh.licence(), options.get("cloud", GSRegistry.get_service(&"gs_cloud_client")))
 	var head := _assemble_head(doc, hooks, options)
 	if not head.ok:
 		return head
@@ -373,6 +375,8 @@ func _assemble_head(doc: Dictionary, hooks: Dictionary, options: Dictionary) -> 
 		if not options.get("surfaces") is GSMapSurfaces:
 			GSMapTextureTier.apply_current(surfaces)
 		surfaces.use_lightmap = bool(options.get("lightmap", true))
+	if draw:
+		GSMapStore.attach_tier(mesh.licence(), options.get("cloud", GSRegistry.get_service(&"gs_cloud_client")), surfaces, mesh)
 	# A deferred draw builds the model nodes bare; the materials and meshes come with draw_deferred(_async).
 	if draw and bool(options.get("defer_draw", false)):
 		_deferred_mat_for = mat_for
