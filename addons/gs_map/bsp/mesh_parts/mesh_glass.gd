@@ -231,6 +231,16 @@ uniform float exposure = 1.0;
 uniform vec3 floor_light : source_color = vec3(0.0);
 uniform float floor_lift = 1.0;    // as lightmapped.gdshader: 1 = hard floor, below 1 a lift that fades as the bake rises
 uniform float emissive = 0.0;
+// The weather, time of day and level brightness, as lightmapped.gdshader.
+uniform float gs_sky_flat = 0.0;
+uniform vec3 gs_sky_mul = vec3(1.0);
+uniform float gs_sky_lamps = 0.0;
+
+vec3 gs_sky_light(vec3 light, vec3 baked) {
+	float y = max(dot(light, vec3(0.299, 0.587, 0.114)), 0.001);
+	float lamp = gs_sky_lamps * smoothstep(0.85, 0.98, dot(baked, vec3(0.299, 0.587, 0.114)));
+	return light * ((y + (0.5 - y) * gs_sky_flat) / y) * mix(gs_sky_mul, vec3(1.0), lamp);
+}
 
 void vertex() {
 	VERTEX = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -245,6 +255,9 @@ void fragment() {
 		vec3 baked = texture(lightmap, UV2).rgb * exposure;
 		vec3 light = emissive > 0.0 ? vec3(emissive) : (floor_lift >= 1.0 ? max(baked, floor_light)
 				: baked + floor_light * max(floor_lift, 0.0) * exp(-baked / max(floor_light, vec3(0.001))));
+		if (emissive <= 0.0) {
+			light = gs_sky_light(light, baked);
+		}
 		ALBEDO = t.rgb * (1.0 - smoothstep(0.15, 0.6, dot(light, vec3(0.3333))));
 		EMISSION = t.rgb * light;
 		SPECULAR = 0.0;
