@@ -2,7 +2,7 @@ extends "bsp_mesh_parts/tests_followers.gd"
 
 ## [GSMapBspMesh]: the converter's fixture read, built, and ray-cast.
 
-const CHECKS := 331
+const CHECKS := 341
 const SECTIONS := 33
 const FIXTURE := "res://examples/bsp_mesh/fixture"
 const GLASS := "res://examples/bsp_mesh/glass"
@@ -252,6 +252,7 @@ func _test_environment(world: GSMapBspMesh) -> void:
 	cut.free()
 	cut_again.free()
 	_test_physics_props(world, ell)
+	_test_big_props(world)
 	var plain_props := world.build_props()
 	_check(plain_props.find_children("Solid", "StaticBody3D", true, false).is_empty(), "no body unless the game asks for them")
 	plain_props.free()

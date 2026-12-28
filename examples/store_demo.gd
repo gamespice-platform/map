@@ -548,7 +548,8 @@ func _missing_models() -> void:
 	_check("and the same on a server", server_tree.is_equal_approx(Vector3(0.54, 11.7, 0.54)))
 	_check("its proxy is a trunk with a crown that does not collide", (proxies[4] as MeshInstance3D).get_aabb().size.x < 1.0 and proxies[4].get_child_count() == 1)
 	_check("a street lamp is not a tree", GSMapBspMesh.is_tree({"stand_in": "lib/ph_street_lamp_01"}) == false
-			and GSMapBspMesh.is_tree({"stand_in": "tree"}) and GSMapBspMesh.is_tree({"stand_in": "lib/kenney_retro-urban-kit_tree-large"}))
+			and GSMapBspMesh.is_tree({"stand_in": "tree"}) and GSMapBspMesh.is_tree({"stand_in": "lib/kenney_retro-urban-kit_tree-large"})
+			and GSMapBspMesh.is_tree({"stand_in": "lib/fxbaretreewide"}) and GSMapBspMesh.is_tree({"stand_in": "lib/fxbaretreetall"}))
 	GSLog.remove_sink(sink)
 	GSLog.set_level(GSLog.Level.ERROR)
 	server.free()

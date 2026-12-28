@@ -39,3 +39,77 @@ func _test_physics_props(world: GSMapBspMesh, ell: Callable) -> void:
 	_check(big.get_child_count() == 1 and trunk.is_equal_approx(Vector3(0.8, 18.0, 0.8)), "a tree wider than the largest solid prop still has its trunk, a roof has nothing: %d %s" % [big.get_child_count(), trunk])
 	big.free()
 	world.manifest["props"] = before
+
+
+## A solid prop too wide to collide as one box: split so the gaps the drawn mesh leaves stay open, and a tree as its trunk however wide.
+func _test_big_props(world: GSMapBspMesh) -> void:
+	var before: Array = world.manifest["props"]
+	var parts := {
+		# Five posts 2.4 m apart with no rails, a 10 m arch 6 m wide inside, a container, a planted patch.
+		"posts": [[Vector3(-4.8, 1, 0), Vector3(0.2, 2, 0.2)], [Vector3(-2.4, 1, 0), Vector3(0.2, 2, 0.2)], [Vector3(0, 1, 0), Vector3(0.2, 2, 0.2)],
+				[Vector3(2.4, 1, 0), Vector3(0.2, 2, 0.2)], [Vector3(4.8, 1, 0), Vector3(0.2, 2, 0.2)]],
+		"arch": [[Vector3(-4, 3, 0), Vector3(2, 6, 1)], [Vector3(4, 3, 0), Vector3(2, 6, 1)], [Vector3(0, 6.5, 0), Vector3(10, 1, 1)]],
+		"container": [[Vector3(0, 1.5, 0), Vector3(12, 3, 3)]]}
+	var scene_for := func(id: String) -> PackedScene:
+		var root := Node3D.new()
+		for part: Array in parts.get(id, parts["container"]):
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = part[1]
+			mi.mesh = bm
+			mi.position = part[0]
+			root.add_child(mi)
+			mi.owner = root
+		var packed := PackedScene.new()
+		packed.pack(root)
+		root.free()
+		return packed
+	var body_of := func(id: String, yaw: float, more: Dictionary) -> StaticBody3D:
+		# A stand-in faces a quarter turn from its record's yaw.
+		var rec := {"stand_in": id, "at": [20, 0, 0], "yaw": yaw - 90.0, "scale": 1.0, "solid": 6}
+		rec.merge(more)
+		world.manifest["props"] = [rec]
+		return world.build_prop_collision(scene_for)
+
+	var posts: StaticBody3D = body_of.call("posts", 0.0, {})
+	var blocked := 0
+	var open := 0
+	for i in 5:
+		blocked += int(_solid_at(posts, Vector3(15.2 + 2.4 * i, 1, 0)))
+	for i in 4:
+		# The whole width a standing body needs, at three heights.
+		for y: float in [0.1, 1.0, 1.9]:
+			for x: float in [-0.7, 0.0, 0.7]:
+				open += int(not _solid_at(posts, Vector3(16.4 + 2.4 * i + x, y, 0)))
+	_check(blocked == 5, "every post of a 10 m fence collides: %d of 5" % blocked)
+	_check(open == 36, "...and the gaps between them do not: %d of 36 points free" % open)
+	posts.free()
+
+	for yaw: float in [0.0, 90.0]:
+		var arch: StaticBody3D = body_of.call("arch", yaw, {})
+		var turn := Basis(Vector3.UP, deg_to_rad(yaw))
+		var at := func(p: Vector3) -> bool: return _solid_at(arch, Vector3(20, 0, 0) + turn * p)
+		_check(at.call(Vector3(-4, 1, 0)) and at.call(Vector3(4, 1, 0)) and at.call(Vector3(0, 6.5, 0)), "a big arch at yaw %d collides at its legs and its top" % yaw)
+		_check(not at.call(Vector3(0, 1, 0)) and not at.call(Vector3(-2.4, 1, 0)) and not at.call(Vector3(2.4, 4, 0)), "...and is open under it")
+		arch.free()
+
+	var container: StaticBody3D = body_of.call("container", 0.0, {})
+	_check(container.get_child_count() == 1 and ((container.get_child(0) as CollisionShape3D).shape as BoxShape3D).size.is_equal_approx(Vector3(12, 3, 3)), "a big plain box is one box")
+	container.free()
+	_check(body_of.call("lib/fxbush_wide-bush", 0.0, {}) == null, "a wide planted patch is walked through")
+	for id: String in ["lib/fxbaretreewide", "lib/fxbaretreetall"]:
+		var tree: StaticBody3D = body_of.call(id, 0.0, {"collide": {"box": [9, 12, 9], "at": [20, 6, 0], "yaw": 0.0}})
+		_check(tree != null and tree.get_child_count() == 1 and ((tree.get_child(0) as CollisionShape3D).shape as BoxShape3D).size.is_equal_approx(Vector3(0.8, 12, 0.8)), "%s collides as its trunk only" % id)
+		if tree != null:
+			tree.free()
+	world.manifest["props"] = before
+
+
+func _solid_at(body: StaticBody3D, p: Vector3) -> bool:
+	for node: Node in body.get_children():
+		var cs := node as CollisionShape3D
+		var half := (cs.shape as BoxShape3D).size * 0.5
+		var q := (cs.transform.affine_inverse() * p).abs()
+		if q.x <= half.x and q.y <= half.y and q.z <= half.z:
+			return true
+	return false
