@@ -102,6 +102,7 @@ func _test_big_props(world: GSMapBspMesh) -> void:
 		_check(tree != null and tree.get_child_count() == 1 and ((tree.get_child(0) as CollisionShape3D).shape as BoxShape3D).size.is_equal_approx(Vector3(0.8, 12, 0.8)), "%s collides as its trunk only" % id)
 		if tree != null:
 			tree.free()
+	_test_tilted_props(world)
 	world.manifest["props"] = before
 
 
@@ -113,3 +114,33 @@ func _solid_at(body: StaticBody3D, p: Vector3) -> bool:
 		if q.x <= half.x and q.y <= half.y and q.z <= half.z:
 			return true
 	return false
+
+
+## A leaning slab's upright box is mostly air: it is cut into upright boxes that follow it, which is all a yaw-only record holds.
+func _test_tilted_props(world: GSMapBspMesh) -> void:
+	world.manifest["props"] = [{"stand_in": "slab", "at": [0, 0, 0], "yaw": 30.0, "tilt": [0.0, 40.0], "scale": 1.0, "solid": 6,
+			"collide": {"box": [2.0, 1.44, 1.66], "at": [0, 0, 0], "yaw": 30.0}}]
+	var slab := func(_id: String) -> PackedScene:
+		var root := Node3D.new()
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2, 0.2, 2)
+		mi.mesh = bm
+		root.add_child(mi)
+		mi.owner = root
+		var packed := PackedScene.new()
+		packed.pack(root)
+		root.free()
+		return packed
+	var cut := world.build_prop_collision(slab)
+	var volume := 0.0
+	var upright := true
+	for cs: Node in cut.get_children():
+		var shape := cs as CollisionShape3D
+		var sz := (shape.shape as BoxShape3D).size
+		volume += sz.x * sz.y * sz.z
+		upright = upright and shape.transform.basis.y.is_equal_approx(Vector3.UP)
+	_check(cut.get_child_count() >= 2 and cut.get_child_count() <= GSMapBspMesh.decompose_max_boxes, "a tilted slab is cut into a few boxes: %d" % cut.get_child_count())
+	_check(volume < 0.6 * 2.0 * 1.44 * 1.66, "...which leave the air under it free: %.2f m3 of %.2f" % [volume, 2.0 * 1.44 * 1.66])
+	_check(upright, "...every one upright, as a yaw-only box record needs")
+	cut.free()

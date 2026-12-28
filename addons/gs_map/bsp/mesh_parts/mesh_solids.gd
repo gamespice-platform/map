@@ -18,6 +18,11 @@ func _solid_boxes(rec: Dictionary, n: Node3D) -> Array[Dictionary]:
 	var whole := _measured_shape(rec, n)
 	if whole.is_empty():
 		return out
+	if n != null and not rec.has("box") and not is_tree(rec) and not is_foliage(rec) and not _is_thin_original(rec, whole) \
+			and GSMapPropFit.tilt_basis(rec) != Basis.IDENTITY:
+		var cut := _cut_tilted(rec, n, _is_big(rec, whole))
+		if not cut.is_empty():
+			return cut
 	if _is_big(rec, whole):
 		if n == null or rec.has("box") or is_foliage(rec):
 			return out
@@ -56,6 +61,37 @@ func _decomposed(rec: Dictionary, n: Node3D) -> Array[Dictionary]:
 	return out
 
 
+## A tilted prop this far or more (degrees) from a quarter turn is cut even when it fills its box: the upright box round a
+## leaning slab is mostly air, and stands where the slab is not.
+static var tilt_cut_degrees: float = 15.0
+
+
+## A tilted prop's drawn triangles as upright boxes in its yaw's frame, which is all a box record can say (yaw, no pitch or
+## roll); [] to keep the one measured box.
+func _cut_tilted(rec: Dictionary, n: Node3D, big: bool) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var yaw := Basis(Vector3.UP, deg_to_rad(float(rec.get("yaw", 0.0))))
+	var lean := yaw.inverse() * n.basis
+	var key := "tilt:%s@%s" % [rec.get("stand_in", ""), str(lean.x.snappedf(0.01), lean.y.snappedf(0.01), lean.z.snappedf(0.01))]
+	if not _decompose_cache.has(key):
+		var tilt: Array = rec["tilt"]
+		var off := maxf(absf(wrapf(float(tilt[0]), -45.0, 45.0)), absf(wrapf(float(tilt[1]), -45.0, 45.0)))
+		var tris := Transform3D(lean, Vector3.ZERO) * _triangles(n)
+		_decompose_cache[key] = _cut_big_tris(tris) if big else _cut_tris(tris, _bounds_of(tris), off < tilt_cut_degrees)
+	for part: AABB in _decompose_cache[key]:
+		out.append({"size": part.size, "transform": Transform3D(yaw, n.position + yaw * part.get_center())})
+	return out
+
+
+static func _bounds_of(tris: PackedVector3Array) -> AABB:
+	if tris.is_empty():
+		return AABB()
+	var box := AABB(tris[0], Vector3.ZERO)
+	for v in tris:
+		box = box.expand(v)
+	return box
+
+
 ## The cell sizes (metres, in the map) a prop over [member solid_max_side] is split with: a fortieth of its longest side, from the finest
 ## up, coarsened while the split needs more than [member big_boxes_per_metre] boxes a metre of its longest side, never past the coarsest,
 ## which is what keeps a gap twice that wide open. The coarsest split is used whatever its count: a prop is never left without.
@@ -78,13 +114,14 @@ func _split_big(rec: Dictionary, n: Node3D) -> Array[Dictionary]:
 
 ## The boxes of a big stand-in, in [param n]'s axes but in map metres (its scale applied). [] when it has no triangles or too many to read.
 static func _cut_big(n: Node3D) -> Array[AABB]:
-	var tris := _triangles(n, n.scale)
+	return _cut_big_tris(_triangles(n, n.scale))
+
+
+static func _cut_big_tris(tris: PackedVector3Array) -> Array[AABB]:
 	var out: Array[AABB] = []
 	if tris.is_empty():
 		return out
-	var box := AABB(tris[0], Vector3.ZERO)
-	for v in tris:
-		box = box.expand(v)
+	var box := _bounds_of(tris)
 	if _is_plain_box(tris, box):
 		out.append(_at_least(box, MIN_BOX))
 		return out
@@ -136,9 +173,11 @@ var _decompose_cache := {}
 ## The boxes (in [param n]'s local space) of the finest grid that needs at most [member decompose_max_boxes], or [] to keep one box.
 ## A cell is occupied where a triangle passes; an enclosed empty cell (a closed sofa) counts as occupied, the open space under a table does not.
 static func _cut_into_boxes(n: Node3D) -> Array[AABB]:
+	return _cut_tris(_triangles(n), _local_aabb(n), true)
+
+
+static func _cut_tris(tris: PackedVector3Array, box: AABB, keep_full: bool) -> Array[AABB]:
 	var none: Array[AABB] = []
-	var tris := _triangles(n)
-	var box := _local_aabb(n)
 	var longest := maxf(box.size.x, maxf(box.size.y, box.size.z))
 	if tris.is_empty() or longest < maxf(0.001, decompose_min_size):
 		return none
@@ -147,7 +186,7 @@ static func _cut_into_boxes(n: Node3D) -> Array[AABB]:
 		var dims := _grid_dims(box, cell)
 		var seen: Array[AABB] = []
 		var solid := _fill_cells(tris, box.position, cell, dims, seen)
-		if cells == decompose_cells and float(solid.count(true)) / solid.size() >= HOLLOW_FILL:
+		if keep_full and cells == decompose_cells and float(solid.count(true)) / solid.size() >= HOLLOW_FILL:
 			return none
 		var boxes := _merge_cells(solid, dims, box, cell, seen)
 		if boxes.size() <= decompose_max_boxes:
