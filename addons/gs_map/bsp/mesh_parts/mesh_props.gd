@@ -25,7 +25,7 @@ static var _models_warned: Dictionary = {}
 ## [code].glb[/code]).
 func build_props(scene_for: Callable = Callable(), collide_fn: Callable = Callable()) -> Node3D:
 	var build := _props_begin(scene_for, collide_fn)
-	for rec: Dictionary in manifest.get("props", []):
+	for rec: Dictionary in kept_props():
 		_prop_one(build, rec)
 	return _props_end(build)
 
@@ -36,7 +36,7 @@ func build_props_async(slice: GSFrameSlice, scene_for: Callable = Callable(), co
 	var claimed := GSMapLoadSteps.claim(slice)
 	var build: Dictionary = await _props_begin_async(slice, scene_for, collide_fn)
 	await _read_models_async(build, slice)
-	var props: Array = manifest.get("props", [])
+	var props := kept_props()
 	var n := props.size()
 	for i in n:
 		if slice.due():
@@ -51,12 +51,12 @@ func build_props_async(slice: GSFrameSlice, scene_for: Callable = Callable(), co
 ## The imported models the props will place, read on loader threads while frames go on and put where [method _place_prop] looks
 ## first. Read in the props loop, a model's first load() and its textures' upload were one frame (98 ms and +38 MB of textures
 ## for cp-orange-x3's four models on staging02). Without [param build]'s scene_for only: a caller's own lookup is its own.
-func _read_models_async(build: Dictionary, slice: GSFrameSlice) -> void:
+func _read_models_async(build: Dictionary, slice: GSFrameSlice, props: Array = kept_props()) -> void:
 	if (build["scene_for"] as Callable).is_valid():
 		return
 	var cache: Dictionary = build["cache"]
 	var reading := {}  # path -> the stand-in id it is the model of, or "" for a library scene
-	for rec: Dictionary in manifest.get("props", []):
+	for rec: Dictionary in props:
 		var id := str(rec.get("stand_in", ""))
 		if rec.has("box") or id.is_empty() or cache.has(id) or reading.values().has(id):
 			continue
@@ -132,14 +132,79 @@ func _props_reset() -> Node3D:
 	return root
 
 
+## How far a row's `at` may be from its manifest record's, metres (a converter may round the two differently).
+const SAME_PROP := 0.05
+var _skip := {}  # model -> PackedVector3Array, the props [method skip_props] took out
+
+
+## Leaves the props of [param rows] (`model` and `at`, a game document's `phys_props`) out of everything built from now on:
+## the drawn props with their batches and shadows, their bodies and [method build_prop_collision]. The game gives each its
+## own body instead ([method GSMapBspMesh.prop_stand_ins]). [] puts them all back. Returns how many records it matched.
+func skip_props(rows: Array) -> int:
+	_skip.clear()
+	for row: Dictionary in rows:
+		var at := prop_at(row)
+		if at.is_finite():
+			var spots: PackedVector3Array = _skip.get(str(row.get("model", "")), PackedVector3Array())
+			spots.append(at)
+			_skip[str(row.get("model", ""))] = spots
+	return (manifest.get("props", []) as Array).filter(_is_skipped).size()
+
+
+## True when a [GSMapWorld] carries [method follower_rows] with their movers: they are then in nothing built from the props.
+var followers_carried: bool = false
+
+
+## The manifest's props without the skipped ones and without those a mover carries ([member followers_carried]).
+func kept_props() -> Array:
+	var props: Array = manifest.get("props", [])
+	if followers_carried:
+		var models := mover_models()
+		props = props.filter(func(rec: Dictionary) -> bool: return not _is_follower(rec, models))
+	return props if _skip.is_empty() else props.filter(func(rec: Dictionary) -> bool: return not _is_skipped(rec))
+
+
+## The props parented to a mover with a brush model of its own (`follows` names its entity), less the skipped ones.
+func follower_rows() -> Array:
+	var models := mover_models()
+	return (manifest.get("props", []) as Array).filter(func(rec: Dictionary) -> bool: return _is_follower(rec, models) and not _is_skipped(rec))
+
+
+func _is_follower(rec: Dictionary, models: Dictionary) -> bool:
+	return rec.has("follows") and models.has(int(rec["follows"]))
+
+
+## Mover entity -> its brush model, for the movers that have one.
+func mover_models() -> Dictionary:
+	var out := {}
+	for m: Dictionary in manifest.get("movers", []):
+		if m.get("model") != null and int(m["model"]) > 0:
+			out[int(m["entity"])] = int(m["model"])
+	return out
+
+
+func _is_skipped(rec: Dictionary) -> bool:
+	var at := prop_at(rec)
+	for spot: Vector3 in _skip.get(str(rec.get("model", "")), PackedVector3Array()):
+		if spot.distance_to(at) <= SAME_PROP:
+			return true
+	return false
+
+
+## Where a prop record stands, or [constant Vector3.INF] when it does not say.
+static func prop_at(rec: Dictionary) -> Vector3:
+	var at: Variant = rec.get("at")
+	return Vector3(at[0], at[1], at[2]) if at is Array and (at as Array).size() >= 3 else Vector3.INF
+
+
 func _props_build(root: Node3D, cache: Dictionary, scene_for: Callable, collide_fn: Callable) -> Dictionary:
 	return {"root": root, "cache": cache, "longest_of": {}, "scene_for": scene_for, "collide_fn": collide_fn}
 
 
-## The distinct library stand-in ids the manifest's props place.
-func _library_ids() -> Array:
+## The distinct library stand-in ids [param props] (the manifest's, less the skipped) place.
+func _library_ids(props: Array = kept_props()) -> Array:
 	var lib_ids := {}
-	for rec: Dictionary in manifest.get("props", []):
+	for rec: Dictionary in props:
 		if not rec.has("box") and str(rec.get("stand_in", "")).begins_with("lib/"):
 			lib_ids[str(rec["stand_in"])] = true
 	return lib_ids.keys()

@@ -15,6 +15,7 @@ The sync protocol first ran over a real network in game-airdrift (GameSpice Net,
 
 ## Others
 
+- **Cliffs, long fences, ships and cranes had no collision**: `_solid_shape` refused a box over 6 m before anything tried to split it, and `is_tree` matches whole words, so `fxbaretreewide` was refused the same way. Big props are split first now, and a compound tree name must be listed in `TREE_WORDS`.
 - **Every delivered map failed** with "the registered cloud client does not speak the content interface": GameSpice Map called `ensure` / `is_mounted` and GameSpice Cloud offered `acquire(manifest_url)` / `is_ready(content_key)`. The only loader test ran without a cloud client. Before that, **`GSCloudClient` did not register itself at all** and every caller read null as "content is in the build".
 - **A republished delivered map loaded the old geometry**: `_accept` matched a remembered map on `version` alone.
 - **`"banana"` was a valid map version**: `GSSemVer.parse` never returns null.

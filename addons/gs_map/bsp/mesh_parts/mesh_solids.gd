@@ -5,7 +5,8 @@ extends "mesh_nodes.gd"
 ## A prop_dynamic `solid` value that collides as a box around its drawn model (2 bbox, 3 and 4 obb, 6 vphysics); 0, 1 and 5 do not.
 const SOLID_BOX := [2, 3, 4, 6]
 
-## A solid prop whose box would be wider than this (metres) is a room, a roof or a hull the map's own brushes already cover; a box would seal it.
+## A solid prop whose box would be wider than this (metres) never collides as that one box, which would seal a room, an arch or a
+## fence's gap: it is split into boxes that follow its drawn mesh ([method _split_big]), and has none when no mesh is loaded.
 static var solid_max_side: float = 6.0
 ## ...and one smaller than this on its longest side is a pebble that only snags a body.
 const SOLID_MIN_SIDE := 0.25
@@ -14,9 +15,14 @@ const SOLID_MIN_SIDE := 0.25
 ## [constant HOLLOW_FILL] of that box (a sofa's corner, an arch, a table), boxes that follow the model, so the collision is not an unseen wall.
 func _solid_boxes(rec: Dictionary, n: Node3D) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var whole := _solid_shape(rec, n)
+	var whole := _measured_shape(rec, n)
 	if whole.is_empty():
 		return out
+	if _is_big(rec, whole):
+		if n == null or rec.has("box") or is_foliage(rec):
+			return out
+		if not _is_thin_original(rec, whole):
+			return _split_big(rec, n)
 	if n != null and not rec.has("box") and not is_tree(rec) and not _is_thin_original(rec, whole):
 		var parts := _decomposed(rec, n)
 		if not parts.is_empty():
@@ -50,6 +56,80 @@ func _decomposed(rec: Dictionary, n: Node3D) -> Array[Dictionary]:
 	return out
 
 
+## The cell sizes (metres, in the map) a prop over [member solid_max_side] is split with: a fortieth of its longest side, from the finest
+## up, coarsened while the split needs more than [member big_boxes_per_metre] boxes a metre of its longest side, never past the coarsest,
+## which is what keeps a gap twice that wide open. The coarsest split is used whatever its count: a prop is never left without.
+static var big_cell_min: float = 0.3
+static var big_cell_max: float = 0.5
+static var big_boxes_per_metre: float = 6.0
+
+
+## [param n]'s meshes as boxes no coarser than [member big_cell_max], in the form of [method _solid_shape]. Cut per stand-in and drawn scale.
+func _split_big(rec: Dictionary, n: Node3D) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var key := "%s@%s" % [rec.get("stand_in", ""), n.scale.snappedf(0.01)]
+	if not _decompose_cache.has(key):
+		_decompose_cache[key] = _cut_big(n)
+	var turn := n.basis.orthonormalized()
+	for part: AABB in _decompose_cache[key]:
+		out.append({"size": part.size, "transform": Transform3D(turn, n.position + turn * part.get_center())})
+	return out
+
+
+## The boxes of a big stand-in, in [param n]'s axes but in map metres (its scale applied). [] when it has no triangles or too many to read.
+static func _cut_big(n: Node3D) -> Array[AABB]:
+	var tris := _triangles(n, n.scale)
+	var out: Array[AABB] = []
+	if tris.is_empty():
+		return out
+	var box := AABB(tris[0], Vector3.ZERO)
+	for v in tris:
+		box = box.expand(v)
+	if _is_plain_box(tris, box):
+		out.append(_at_least(box, MIN_BOX))
+		return out
+	var budget := maxf(decompose_max_boxes, box.get_longest_axis_size() * big_boxes_per_metre)
+	var cell := minf(maxf(big_cell_min, box.get_longest_axis_size() / 40.0), big_cell_max)
+	while true:
+		var dims := _grid_dims(box, cell)
+		var seen: Array[AABB] = []
+		var solid := _fill_cells(tris, box.position, cell, dims, seen)
+		out = _merge_cells(solid, dims, box, cell, seen)
+		if out.size() <= budget or cell >= big_cell_max:
+			return out
+		# The box count goes with the surface's cells, so with the square of the cell.
+		cell = minf(cell * maxf(1.25, sqrt(out.size() / budget)), big_cell_max)
+	return out
+
+
+## Whether the triangles are just the six faces of [param box]: every one lies in a face, and together they cover all six.
+static func _is_plain_box(tris: PackedVector3Array, box: AABB) -> bool:
+	var slack := 0.001 + box.get_longest_axis_size() * 0.0001
+	var area := 0.0
+	for i in range(0, tris.size() - 2, 3):
+		var a := tris[i]
+		var b := tris[i + 1]
+		var c := tris[i + 2]
+		var on_face := false
+		for axis in 3:
+			for side: float in [box.position[axis], box.end[axis]]:
+				if absf(a[axis] - side) <= slack and absf(b[axis] - side) <= slack and absf(c[axis] - side) <= slack:
+					on_face = true
+		if not on_face:
+			return false
+		area += (b - a).cross(c - a).length() * 0.5
+	var faces := 2.0 * (box.size.x * box.size.y + box.size.y * box.size.z + box.size.z * box.size.x)
+	return area >= faces * 0.999
+
+
+static func _at_least(box: AABB, side: float) -> AABB:
+	for axis in 3:
+		if box.size[axis] < side:
+			box.position[axis] -= (side - box.size[axis]) * 0.5
+			box.size[axis] = side
+	return box
+
+
 var _decompose_cache := {}
 
 
@@ -57,6 +137,26 @@ var _decompose_cache := {}
 ## A cell is occupied where a triangle passes; an enclosed empty cell (a closed sofa) counts as occupied, the open space under a table does not.
 static func _cut_into_boxes(n: Node3D) -> Array[AABB]:
 	var none: Array[AABB] = []
+	var tris := _triangles(n)
+	var box := _local_aabb(n)
+	var longest := maxf(box.size.x, maxf(box.size.y, box.size.z))
+	if tris.is_empty() or longest < maxf(0.001, decompose_min_size):
+		return none
+	for cells in range(decompose_cells, 2, -2):
+		var cell := longest / cells
+		var dims := _grid_dims(box, cell)
+		var seen: Array[AABB] = []
+		var solid := _fill_cells(tris, box.position, cell, dims, seen)
+		if cells == decompose_cells and float(solid.count(true)) / solid.size() >= HOLLOW_FILL:
+			return none
+		var boxes := _merge_cells(solid, dims, box, cell, seen)
+		if boxes.size() <= decompose_max_boxes:
+			return boxes
+	return none
+
+
+## Every triangle under [param n] in its own space times [param scale]; none when there are over [member decompose_max_tris].
+static func _triangles(n: Node3D, scale: Vector3 = Vector3.ONE) -> PackedVector3Array:
 	var tris := PackedVector3Array()
 	for m in n.find_children("*", "MeshInstance3D", true, false):
 		var mi := m as MeshInstance3D
@@ -67,25 +167,14 @@ static func _cut_into_boxes(n: Node3D) -> Array[AABB]:
 		while p != null and p != n:
 			t = (p as Node3D).transform * t
 			p = p.get_parent()
-		for v in mi.mesh.get_faces():
-			tris.append(t * v)
+		tris.append_array(Transform3D(Basis.from_scale(scale), Vector3.ZERO) * t * mi.mesh.get_faces())
 		if tris.size() > decompose_max_tris * 3:
-			return none
-	var box := _local_aabb(n)
-	var longest := maxf(box.size.x, maxf(box.size.y, box.size.z))
-	if tris.is_empty() or longest < maxf(0.001, decompose_min_size):
-		return none
-	for cells in range(decompose_cells, 2, -2):
-		var cell := longest / cells
-		var dims := Vector3i(maxi(1, ceili(box.size.x / cell - 0.001)), maxi(1, ceili(box.size.y / cell - 0.001)), maxi(1, ceili(box.size.z / cell - 0.001)))
-		var seen: Array[AABB] = []
-		var solid := _fill_cells(tris, box.position, cell, dims, seen)
-		if cells == decompose_cells and float(solid.count(true)) / solid.size() >= HOLLOW_FILL:
-			return none
-		var boxes := _merge_cells(solid, dims, box, cell, seen)
-		if boxes.size() <= decompose_max_boxes:
-			return boxes
-	return none
+			return PackedVector3Array()
+	return tris
+
+
+static func _grid_dims(box: AABB, cell: float) -> Vector3i:
+	return Vector3i(maxi(1, ceili(box.size.x / cell - 0.001)), maxi(1, ceili(box.size.y / cell - 0.001)), maxi(1, ceili(box.size.z / cell - 0.001)))
 
 
 static func _cell_index(c: Vector3i, dims: Vector3i) -> int:
@@ -102,47 +191,85 @@ static func _fill_cells(tris: PackedVector3Array, lo: Vector3, cell: float, dims
 	seen.resize(solid.size())
 	seen.fill(AABB(Vector3.ZERO, Vector3(-1, -1, -1)))
 	var top := Vector3i(dims.x - 1, dims.y - 1, dims.z - 1)
+	var step := cell * 0.5
 	for i in range(0, tris.size() - 2, 3):
+		# Rows parallel to the longest edge a-b, up to c: a long thin triangle costs its area, not its length squared.
 		var a := tris[i]
 		var b := tris[i + 1]
 		var c := tris[i + 2]
-		var edge := maxf((b - a).length(), maxf((c - b).length(), (a - c).length()))
-		var k := clampi(ceili(edge / (cell * 0.5)), 1, 64)
-		for u in k + 1:
-			for v in k + 1 - u:
-				var q := a + (b - a) * (float(u) / k) + (c - a) * (float(v) / k)
-				var g := ((q - lo) / cell).floor()
-				var cx := Vector3i(clampi(int(g.x), 0, top.x), clampi(int(g.y), 0, top.y), clampi(int(g.z), 0, top.z))
-				var ci := _cell_index(cx, dims)
+		var ab := a.distance_squared_to(b)
+		var bc := b.distance_squared_to(c)
+		var ca := c.distance_squared_to(a)
+		if bc > ab and bc >= ca:
+			var t := a
+			a = b
+			b = c
+			c = t
+		elif ca > ab:
+			var t := b
+			b = a
+			a = c
+			c = t
+		var side := a.distance_to(b)
+		var high := (b - a).cross(c - a).length() / side if side > 0.0 else 0.0
+		var rows := maxi(1, ceili(high / step))
+		for r in rows + 1:
+			var up := float(r) / rows
+			var from := a.lerp(c, up)
+			var to := b.lerp(c, up)
+			var cols := maxi(1, ceili(side * (1.0 - up) / step))
+			for u in cols + 1:
+				var q := from.lerp(to, float(u) / cols)
+				var g := (q - lo) / cell
+				var ci := (clampi(floori(g.y), 0, top.y) * dims.z + clampi(floori(g.z), 0, top.z)) * dims.x + clampi(floori(g.x), 0, top.x)
 				solid[ci] = true
 				var prev := seen[ci]
 				seen[ci] = AABB(q, Vector3.ZERO) if prev.size.x < 0.0 else prev.expand(q)
-	# Flood the empty cells from every border cell; what stays unreached is enclosed.
-	var outside: Array[bool] = []
-	outside.resize(solid.size())
-	outside.fill(false)
-	var queue: Array[Vector3i] = []
+	_fill_enclosed(solid, dims)
+	return solid
+
+
+## Marks the empty cells of [param solid] that no path of empty cells joins to the border: the inside of a closed shell.
+static func _fill_enclosed(solid: Array[bool], dims: Vector3i) -> void:
+	var top := Vector3i(dims.x - 1, dims.y - 1, dims.z - 1)
+	var outside: Array[bool] = solid.duplicate()
+	var queue := PackedInt32Array()
 	for y in dims.y:
 		for z in dims.z:
-			for x in dims.x:
-				if (x == 0 or y == 0 or z == 0 or x == top.x or y == top.y or z == top.z) and not solid[_cell_index(Vector3i(x, y, z), dims)]:
-					outside[_cell_index(Vector3i(x, y, z), dims)] = true
-					queue.append(Vector3i(x, y, z))
+			var inner := y > 0 and z > 0 and y < top.y and z < top.z
+			for x in range(0, dims.x, maxi(1, top.x) if inner else 1):
+				var ix := _cell_index(Vector3i(x, y, z), dims)
+				if not outside[ix]:
+					outside[ix] = true
+					queue.append(ix)
+	var layer := dims.x * dims.z
 	var at := 0
 	while at < queue.size():
 		var cur := queue[at]
 		at += 1
-		for d in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
-			var nx: Vector3i = cur + d
-			if nx.x < 0 or nx.y < 0 or nx.z < 0 or nx.x > top.x or nx.y > top.y or nx.z > top.z:
-				continue
-			var ix := _cell_index(nx, dims)
-			if not solid[ix] and not outside[ix]:
-				outside[ix] = true
-				queue.append(nx)
+		var x := cur % dims.x
+		var z := (cur % layer) / dims.x
+		if x > 0 and not outside[cur - 1]:
+			outside[cur - 1] = true
+			queue.append(cur - 1)
+		if x < top.x and not outside[cur + 1]:
+			outside[cur + 1] = true
+			queue.append(cur + 1)
+		if z > 0 and not outside[cur - dims.x]:
+			outside[cur - dims.x] = true
+			queue.append(cur - dims.x)
+		if z < top.z and not outside[cur + dims.x]:
+			outside[cur + dims.x] = true
+			queue.append(cur + dims.x)
+		if cur >= layer and not outside[cur - layer]:
+			outside[cur - layer] = true
+			queue.append(cur - layer)
+		if cur + layer < outside.size() and not outside[cur + layer]:
+			outside[cur + layer] = true
+			queue.append(cur + layer)
+	# What the flood never marked is enclosed; solid cells were marked from the start.
 	for i in solid.size():
 		solid[i] = solid[i] or not outside[i]
-	return solid
 
 
 ## Occupied cells joined greedily into boxes: along x, then z while the whole run is occupied, then y while the whole slab is.
@@ -210,10 +337,21 @@ static func _slab_taken(taken: Array[bool], dims: Vector3i, x1: int, x2: int, y:
 	return true
 
 
-## {size, transform} (world space) of the box a solid prop record collides as, or {} for none. A `box` record (a
+## The one box a solid prop collides as: its [method _measured_shape], or {} when that is over [member solid_max_side] wide.
+func _solid_shape(rec: Dictionary, n: Node3D) -> Dictionary:
+	var shape := _measured_shape(rec, n)
+	return {} if not shape.is_empty() and _is_big(rec, shape) else shape
+
+
+func _is_big(rec: Dictionary, shape: Dictionary) -> bool:
+	var size: Vector3 = shape["size"]
+	return not is_tree(rec) and maxf(size.x, size.z) > solid_max_side
+
+
+## {size, transform} (world space) of the box a solid prop record measures, however wide, or {} for none. A `box` record (a
 ## support block) and a record with `collide` (the original model's measured bounds, written by the converter) use their
 ## own numbers, so the body is the size of what the map had; otherwise the drawn stand-in [param n] is boxed.
-func _solid_shape(rec: Dictionary, n: Node3D) -> Dictionary:
+func _measured_shape(rec: Dictionary, n: Node3D) -> Dictionary:
 	var size := Vector3.ZERO
 	var xf := Transform3D.IDENTITY
 	var src: Variant = rec.get("collide", rec) if rec.has("collide") or rec.has("box") else null
@@ -232,7 +370,7 @@ func _solid_shape(rec: Dictionary, n: Node3D) -> Dictionary:
 			xf = thin["transform"]
 	if size.x <= 0.001 or size.y <= 0.001 or size.z <= 0.001:
 		return {}
-	if maxf(size.x, maxf(size.y, size.z)) < SOLID_MIN_SIDE or maxf(size.x, size.z) > solid_max_side:
+	if maxf(size.x, maxf(size.y, size.z)) < SOLID_MIN_SIDE:
 		return {}
 	if is_tree(rec):
 		var w := clampf(minf(size.x, size.z) * TRUNK_SHARE, TRUNK_MIN, TRUNK_MAX)
@@ -255,7 +393,7 @@ func _thin_bounds(rec: Dictionary, stand_in_size: Vector3) -> Dictionary:
 	return {"size": size, "transform": Transform3D(Basis(Vector3.UP, deg_to_rad(float(b.get("yaw", rec.get("yaw", 0.0))))), Vector3(at[0], at[1], at[2]))}
 
 
-## Whether [param whole] (from [method _solid_shape]) is the measured box of a thin original, which the stand-in's own shape must not replace.
+## Whether [param whole] (from [method _measured_shape]) is the measured box of a thin original, which the stand-in's own shape must not replace.
 func _is_thin_original(rec: Dictionary, whole: Dictionary) -> bool:
 	var b: Variant = rec.get("bounds")
 	return b is Dictionary and (b as Dictionary).has("box") and (whole["size"] as Vector3).is_equal_approx(Vector3(b["box"][0], b["box"][1], b["box"][2]))
@@ -269,13 +407,23 @@ const THIN_FOOTPRINT_RATIO := 4.0
 const TRUNK_SHARE := 0.15
 const TRUNK_MIN := 0.3
 const TRUNK_MAX := 0.8
-const TREE_WORDS: PackedStringArray = ["tree", "pine", "palm", "conifer", "spruce", "birch", "oak"]
+const TREE_WORDS: PackedStringArray = ["tree", "pine", "palm", "conifer", "spruce", "birch", "oak", "fxbaretreewide", "fxbaretreetall"]
+## Words of a stand-in that is leaves a body walks through: over [member solid_max_side] it is a planted patch, and a split of it would be an unseen wall.
+const FOLIAGE_WORDS: PackedStringArray = ["bush", "shrub", "fern", "plant", "grass", "ivy", "flower", "flowers"]
 
 
 ## Whether a prop record's stand-in is a tree (a word of its id, so a street lamp is not).
 static func is_tree(rec: Dictionary) -> bool:
+	return _names_one_of(rec, TREE_WORDS)
+
+
+static func is_foliage(rec: Dictionary) -> bool:
+	return _names_one_of(rec, FOLIAGE_WORDS)
+
+
+static func _names_one_of(rec: Dictionary, words: PackedStringArray) -> bool:
 	for w in str(rec.get("stand_in", "")).to_lower().replace("/", "_").replace("-", "_").split("_", false):
-		if w in TREE_WORDS:
+		if w in words:
 			return true
 	return false
 

@@ -31,6 +31,8 @@ var visual: Node3D = null
 var shard_material: Material = null
 
 var _broken := false
+## Health and layers of the whole pane, kept from the first hit on so [method mend] can bring it back.
+var _whole: Array = []
 
 ## Every pane joins this group, so a game can find them all to follow their breaking.
 const PANE_GROUP := &"gs_map_glass"
@@ -51,6 +53,7 @@ func is_broken() -> bool:
 func hurt(amount: float, at: Vector3 = Vector3.ZERO, by: StringName = &"") -> bool:
 	if _broken or not authoritative or amount <= 0.0:
 		return false
+	_remember()
 	health -= amount
 	if health > 0.0:
 		damaged.emit(health, by)
@@ -65,7 +68,26 @@ func apply_broken(at: Vector3 = Vector3.ZERO, by: StringName = &"") -> void:
 		_shatter(at if at != Vector3.ZERO else global_position, by)
 
 
+func _remember() -> void:
+	if _whole.is_empty():
+		_whole = [health, collision_layer, collision_mask]
+
+
+## Whole again, as a round restart leaves it: solid, drawn and with its first health.
+func mend() -> void:
+	if _whole.is_empty():
+		return
+	health = float(_whole[0])
+	set_deferred(&"collision_layer", int(_whole[1]))
+	set_deferred(&"collision_mask", int(_whole[2]))
+	if visual != null:
+		visual.visible = true
+	_broken = false
+	_whole = []
+
+
 func _shatter(at: Vector3, by: StringName) -> void:
+	_remember()
 	_broken = true
 	health = 0.0
 	set_deferred(&"collision_layer", 0)

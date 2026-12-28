@@ -13,6 +13,13 @@ func _input(io: RefCounted, name: String, param: String, _activator: Variant, _c
 					"default": name == "setdefaultanimation"})
 		"skin":
 			io.event("prop_skin", {"entity": index, "name": targetname, "skin": int(param.strip_edges())})
+		"enablecollision":
+			set_solid(node, true)
+		"disablecollision":
+			set_solid(node, false)
+		"break":
+			fire(io, "OnBreak", _activator)
+			io.kill(self)
 		_:
 			return false
 	return true

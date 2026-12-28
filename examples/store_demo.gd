@@ -2,7 +2,7 @@ extends Node
 ## Proves GSMapCredits and GSMapStore on a hand-written manifest and a stand-in cloud client.
 ## godot --headless --path . res://examples/store_demo.tscn
 
-const CHECKS := 91
+const CHECKS := 103
 const SECTIONS := 11
 
 var _passed := 0
@@ -78,6 +78,30 @@ class TightStore:
 class TightCloud:
 	extends PlanCloud
 	var store := TightStore.new()
+
+
+## A cloud whose download of a tier pack stays open until `done` is emitted.
+class TierCloud:
+	extends FakeCloud
+	signal done
+	var resolved := 0
+	var downloads: Array = []
+	var cancelled := PackedStringArray()
+
+	func resolve_manifest(_id: StringName, _version: String, _url: String = "") -> GSResult:
+		resolved += 1
+		return GSResult.success(PlanManifest.new())
+
+	func plan_for(_m: Object, _groups: PackedStringArray = PackedStringArray()) -> Dictionary:
+		return {"missing_bytes": 1 << 30}
+
+	func download_manifest(_m: Object, groups: PackedStringArray) -> GSResult:
+		downloads.append(groups)
+		await done
+		return GSResult.success(null)
+
+	func cancel(key: String = "") -> void:
+		cancelled.append(key)
 
 
 class PlanManifest:
@@ -181,6 +205,45 @@ func _store() -> void:
 	_completed += 1
 
 
+## The player's opt-in: off until asked, then a background download a map load does not wait for. A map with no slice of its own.
+func _tier_opt_in() -> void:
+	var downloads := GSMapStore.TierDownloads
+	var kept: String = downloads.path
+	downloads.path = "user://store_demo_tiers.cfg"
+	DirAccess.remove_absolute(downloads.path)
+	var cloud := TierCloud.new()
+	GSMapStore.tier_download = false
+	GSMapTextureTier.current_quality = 3
+	GSMapStore.ensure_tier({}, cloud)
+	_check("not opted in: a map with no slice asks for nothing", cloud.resolved == 0 and not downloads.wanted("2k"))
+	downloads.set_wanted("2k", true)
+	_check("the tier opted into comes before the quality's own", GSMapStore.tier_pack_of({})["folder"] == "2k")
+	GSMapStore.ensure_tier({}, cloud)
+	_check("the load returns with the download still running", downloads.downloading("2k") and cloud.ensured == 0)
+	_check("it downloads this game's group only", cloud.downloads.size() == 1 and cloud.downloads[0] == PackedStringArray(["game-x"]))
+	GSMapStore.ensure_tier({}, cloud)
+	_check("a second load starts no second download", cloud.downloads.size() == 1)
+	downloads.stop(cloud, "2k")
+	_check("stop cancels that pack's download", cloud.cancelled == PackedStringArray(["gamemann/props-2k@1.0.0"]))
+	_check("and turns the tier off", not downloads.wanted("2k"))
+	cloud.done.emit()
+	_check("the download is over", not downloads.downloading("2k"))
+	cloud.mounted["gamemann/props-4k@1.0.0"] = "res://gs_cloud/gamemann/props-4k/1.0.0/"
+	var surfaces := GSMapSurfaces.new()
+	var world := GSMapBspMesh.new()
+	_check("apply still says the map has no slice", not GSMapStore.apply({}, cloud, surfaces, world))
+	_check("but the tier pack is drawn from", surfaces.pbr_libraries[0].contains("props-4k") and world.model_libraries[0].contains("props-4k"))
+	var alone := GSMapBspMesh.new()
+	var drawn := GSMapSurfaces.new()
+	GSMapStore.attach_tier({}, cloud, drawn, alone)
+	_check("a world built on its own draws from the tier pack", drawn.pbr_libraries[0].contains("props-4k") and alone.model_libraries[0].contains("props-4k"))
+	var sliced := GSMapBspMesh.new()
+	GSMapStore.attach_tier(MANIFEST["licence"], cloud, null, sliced)
+	_check("a map with a slice is left to its own apply", sliced.model_libraries.is_empty())
+	DirAccess.remove_absolute(downloads.path)
+	downloads.path = kept
+
+
 func _tier_pack() -> void:
 	_entered += 1
 	var lic: Dictionary = MANIFEST["licence"]
@@ -208,6 +271,7 @@ func _tier_pack() -> void:
 	_check("the slice stays the map's own library", not surfaces.pbr_library.contains("props-2k") and not world.model_library.contains("props-2k"))
 	GSMapTextureTier.current_quality = -1
 	_check("no quality set, no tier pack", GSMapStore.tier_pack_of(lic).is_empty())
+	_tier_opt_in()
 	GSMapStore.tier_pack = {}
 	GSMapStore.tier_packs_headless = false
 	GSMapStore.tier_download = false
@@ -484,7 +548,8 @@ func _missing_models() -> void:
 	_check("and the same on a server", server_tree.is_equal_approx(Vector3(0.54, 11.7, 0.54)))
 	_check("its proxy is a trunk with a crown that does not collide", (proxies[4] as MeshInstance3D).get_aabb().size.x < 1.0 and proxies[4].get_child_count() == 1)
 	_check("a street lamp is not a tree", GSMapBspMesh.is_tree({"stand_in": "lib/ph_street_lamp_01"}) == false
-			and GSMapBspMesh.is_tree({"stand_in": "tree"}) and GSMapBspMesh.is_tree({"stand_in": "lib/kenney_retro-urban-kit_tree-large"}))
+			and GSMapBspMesh.is_tree({"stand_in": "tree"}) and GSMapBspMesh.is_tree({"stand_in": "lib/kenney_retro-urban-kit_tree-large"})
+			and GSMapBspMesh.is_tree({"stand_in": "lib/fxbaretreewide"}) and GSMapBspMesh.is_tree({"stand_in": "lib/fxbaretreetall"}))
 	GSLog.remove_sink(sink)
 	GSLog.set_level(GSLog.Level.ERROR)
 	server.free()

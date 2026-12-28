@@ -3,6 +3,8 @@ extends RefCounted
 ## Finds the shared PBR and model stores of a converted map, shipped as a GameSpice Cloud slice (`licence.store_pack`) plus the shared slices it names.
 
 const CHANNEL := "gs_map.store"
+## The player's opt-in and the background download behind the menu row (ui/gs_map_tier_row.gd).
+const TierDownloads := preload("gs_map_tier_downloads.gd")
 ## What the one warning tells a developer to do; the steps are in docs/content.md#without-the-slices.
 const HOW_TO_GET := "run gs-map-convert/tools/stage_stores.sh, or point the game's gs-cloud at a server that publishes them (gs-map docs/content.md#without-the-slices)"
 
@@ -10,7 +12,8 @@ const HOW_TO_GET := "run gs-map-convert/tools/stage_stores.sh, or point the game
 ## it once (`{"id": "gamemann/common-props-{tier}", "version": "1.0.0", "group": "game-zombie-zone"}`), a map's `licence.store_pack.tiers`
 ## overrides it. Empty (the default) uses none.
 static var tier_pack: Dictionary = {}
-## Whether a tier pack that is not on disk yet is downloaded. Off, only one the player already has is used: these packs are gigabytes.
+## Whether a map load downloads a tier pack that is not on disk, and waits for it. Off (these packs are gigabytes), only one already on disk is
+## used, and one the player opted into ([constant TierDownloads]) is fetched in the background.
 static var tier_download: bool = false
 ## Whether a headless process (a server, a solo server child) takes tier packs too. It draws nothing, so it does not by default.
 static var tier_packs_headless: bool = false
@@ -61,19 +64,25 @@ static func mount_dir(licence: Dictionary, cloud: Object) -> String:
 	return prefix.trim_suffix("/")
 
 
-## The tier pack for the player's texture quality ([member GSMapTextureTier.current_quality]) as `{id, version, group}`, or {} when there is
+## The tier pack for the player's texture quality ([member GSMapTextureTier.current_quality]) as `{id, version, group, folder}`, or {} when there is
 ## none to fetch: no pack named, no quality set, or Medium, whose 1k art the map's own slice holds. Ultra takes the 4k pack (there is no 8k one).
+## The best tier the player opted into comes first, else the quality's own.
 static func tier_pack_of(licence: Dictionary) -> Dictionary:
 	var spec: Variant = pack_of(licence).get("tiers", tier_pack)
 	if not spec is Dictionary or str(spec.get("id", "")).is_empty() or str(spec.get("version", "")).is_empty():
 		return {}
+	var best := {}
 	for folder in GSMapTextureTier.tier_folders(GSMapTextureTier.current_quality):
 		if folder == "8k":
 			continue
 		if folder == "1k":
 			break
-		return {"id": str(spec["id"]).replace("{tier}", folder), "version": str(spec["version"]), "group": str(spec.get("group", ""))}
-	return {}
+		var found := {"id": str(spec["id"]).replace("{tier}", folder), "version": str(spec["version"]), "group": str(spec.get("group", "")), "folder": folder}
+		if TierDownloads.wanted(folder):
+			return found
+		if best.is_empty():
+			best = found
+	return best
 
 
 ## Where [method tier_pack_of] is mounted on [param cloud], or "".
@@ -85,18 +94,23 @@ static func tier_dir(licence: Dictionary, cloud: Object) -> String:
 	return prefix.trim_suffix("/")
 
 
-## Mounts the tier pack when the player has it, or downloads it under [member tier_download]. Never fails the map: without it the slice's own art is drawn.
+## Mounts the tier pack when the player has it, downloads it first under [member tier_download], or starts the background download of one the
+## player opted into. Never fails the map: without it the map's own art is drawn.
 static func ensure_tier(licence: Dictionary, cloud: Object) -> void:
 	var p := tier_pack_of(licence)
 	if p.is_empty() or cloud == null or (not tier_packs_headless and DisplayServer.get_name() == "headless") or not tier_dir(licence, cloud).is_empty():
 		return
 	var id := StringName(p["id"])
-	var groups := PackedStringArray() if str(p["group"]).is_empty() else PackedStringArray([p["group"]])
+	var groups := TierDownloads.groups_of(p)
 	if not tier_download:
-		if not cloud.has_method("resolve_manifest") or not cloud.has_method("plan_for"):
+		var wanted := TierDownloads.wanted(p["folder"])
+		# A map with no slice of its own asks the network for nothing until the player has opted in.
+		if (not wanted and pack_of(licence).is_empty()) or not cloud.has_method("resolve_manifest") or not cloud.has_method("plan_for"):
 			return
 		var got: GSResult = await cloud.call("resolve_manifest", id, p["version"])
 		if not got.ok or int((cloud.call("plan_for", got.value, groups) as Dictionary).get("missing_bytes", 1)) > 0:
+			if wanted and got.ok:
+				TierDownloads.start(cloud, p)
 			return
 	var res: GSResult = await cloud.call("ensure", id, p["version"], groups, "")
 	if not res.ok:
@@ -165,8 +179,8 @@ static func reset() -> void:
 ## With no [param cloud], a [param folder] (the pack's own) whose `licence.pbr_store` holds the art counts as installed: a checkout with the raw stores staged beside it.
 static func ensure(licence: Dictionary, cloud: Object, manifest_url: String = "", folder: String = "") -> GSResult:
 	var res: GSResult = await _ensure_slice(licence, cloud, manifest_url, folder)
-	if res.ok and not pack_of(licence).is_empty():
-		await ensure_tier(licence, cloud)
+	# Also when the slice cannot be had: the tier pack then stands in for its common props and surfaces.
+	await ensure_tier(licence, cloud)
 	return res
 
 
@@ -310,11 +324,33 @@ static func _show(licence: Dictionary) -> void:
 		gate.set_progress(gate.progress(), notice(licence))
 
 
+static func _use_tier(tier: String, surfaces: Object, world: Object) -> void:
+	if surfaces != null:
+		surfaces.set("pbr_libraries", PackedStringArray([tier.path_join("pbr")]))
+	if world != null:
+		world.set("model_libraries", PackedStringArray([tier.path_join("models")]))
+
+
+## The tier pack for a map with no slice that nothing else prepared ([method GSMapWorld.build] on its own): starts
+## [method ensure_tier] (await it first to have the pack on this load) and draws from the pack once it is mounted.
+static func attach_tier(licence: Dictionary, cloud: Object, surfaces: Object, world: Object) -> void:
+	if cloud == null or not pack_of(licence).is_empty() or not (world.get("model_libraries") as PackedStringArray).is_empty():
+		return
+	ensure_tier(licence, cloud)
+	var tier := tier_dir(licence, cloud)
+	if not tier.is_empty():
+		_use_tier(tier, surfaces, world)
+
+
 ## Points [param surfaces] (GSMapSurfaces) and [param world] (GSMapBspMesh) at a mounted slice. Returns whether it was.
 static func apply(licence: Dictionary, cloud: Object, surfaces: Object, world: Object) -> bool:
 	var dirs := mount_dirs(licence, cloud) if cloud != null else PackedStringArray()
+	var tier := tier_dir(licence, cloud)
 	if dirs.is_empty():
 		_report(licence, world)
+		# A map with no mounted slice (none named, or one that could not be had) still takes the tier pack.
+		if not tier.is_empty():
+			_use_tier(tier, surfaces, world)
 		return false
 	var pbr := PackedStringArray()
 	var models := PackedStringArray()
@@ -324,7 +360,6 @@ static func apply(licence: Dictionary, cloud: Object, surfaces: Object, world: O
 	var own_pbr := pbr[0]
 	var own_models := models[0]
 	# First, so its copy of a model (with the tier siblings beside it) is the one found.
-	var tier := tier_dir(licence, cloud)
 	if not tier.is_empty():
 		pbr.insert(0, tier.path_join("pbr"))
 		models.insert(0, tier.path_join("models"))

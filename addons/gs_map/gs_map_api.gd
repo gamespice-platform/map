@@ -47,5 +47,10 @@ extends RefCounted
 # 58: GSMapVolumes.step, GSMapVolumeNode, the soundscapes and GSMapTouchDoors run whole in gs-sim (needs its API 209): their `native` switches and script walks are gone.
 # 59: movers push, carry and show their models whole in gs-sim (GSSimMapMovers, API 210); GSMapMoverSet, GSMapMoverSweep and GSMapMoverNode.push_bodies are gone; GSMapIO.show_mover(m), GSMapEntity.moves_rev.
 # 60: GSMapStore.tier_pack (tier_download, tier_packs_headless, tier_pack_of, tier_dir, ensure_tier): an optional per-tier prop pack for the player's texture quality, drawn over the map's slice; tiered_model_path takes a glb's siblings too.
-const LEVEL := 60
+# 61: props with physics: GSMapBspMesh.skip_props(rows) leaves them out of the drawn world and the static bodies (GSMapDrawnWorld and GSMapWorld option phys_props does it), prop_stand_ins / prop_stand_ins_async return each one's stand-in and boxes for a body of the game's own, phys_props() lists the manifest's.
+# 62: the player's tier pack opt-in (store/gs_map_tier_downloads.gd, the ui/gs_map_tier_row.gd menu row, background download); maps with no store_pack take the tier pack too.
+# 63: props parented to a mover (a record's `follows`) ride it: GSMapWorld.followers, option `followers` of GSMapWorld and GSMapDrawnWorld, GSMapBspMesh.follower_rows() / mover_models() / followers_carried.
+# 64: rounds: GSMapRound.restart / setup_seconds / begin / point_captured / capture_started / capture_broken / round_won / flag_event, GSMapRoundTimer (team_round_timer), GSMapGameRules, GSMapEntity.reset_round, GSMapGlass.mend.
+# 65: team barriers (the manifest's `barriers`): GSMapWorld.barriers, options layers.barrier_2 / barrier_3, GSMapTeamBarrier (func_respawnroomvisualizer, func_team_wall, func_teamblocker), GSMapSpawnRoom.
+const LEVEL := 65
 const OLDEST := 1

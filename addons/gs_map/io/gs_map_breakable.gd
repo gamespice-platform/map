@@ -58,6 +58,17 @@ func on_map_spawn(io: RefCounted) -> void:
 			set_propdata(d)
 
 
+func reset_keeps() -> PackedStringArray:
+	return super.reset_keeps() + PackedStringArray(["glass", "material", "max_health", "min_damage", "_damage_blocked"])
+
+
+func reset_round(io: RefCounted) -> void:
+	super.reset_round(io)
+	health = max_health
+	if glass != null:
+		glass.mend()
+
+
 ## Whether damage can break it at all.
 func is_breakable() -> bool:
 	return alive and not broken and health > 0.0 and not _damage_blocked
@@ -133,6 +144,8 @@ func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
 		"health":
 			health = float(value)
 		"broken":
+			if broken and not bool(value) and glass != null:
+				glass.mend()
 			broken = bool(value)
 		_:
 			return false

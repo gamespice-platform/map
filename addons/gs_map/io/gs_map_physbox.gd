@@ -12,6 +12,8 @@ var _pose_sent := Transform3D()
 var _pose_tick := -1000000
 var _pose_target := Transform3D()
 var _has_target := false
+## Where the body stood when it was bound; a round restart puts it back.
+var _home := Transform3D.IDENTITY
 
 
 func _configure() -> void:
@@ -24,8 +26,23 @@ func _configure() -> void:
 ## Takes the world's rigid body for this model; mass follows [code]massscale[/code].
 func bind_body(rb: RigidBody3D, authoritative: bool) -> void:
 	body = rb
+	_home = rb.transform
 	rb.mass = maxf(key_float("massscale", 1.0), 0.01) * rb.mass
 	_apply_motion(authoritative)
+
+
+func reset_keeps() -> PackedStringArray:
+	return super.reset_keeps() + PackedStringArray(["body", "_home", "_pose_sent", "_pose_tick", "_pose_target", "_has_target"])
+
+
+func reset_round(io: RefCounted) -> void:
+	super.reset_round(io)
+	if body == null:
+		return
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	body.transform = _home
+	_apply_motion(io.authoritative)
 
 
 func _apply_motion(authoritative := true) -> void:
