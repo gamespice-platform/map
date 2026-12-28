@@ -2,7 +2,7 @@ extends Node
 ## Proves GSMapCredits and GSMapStore on a hand-written manifest and a stand-in cloud client.
 ## godot --headless --path . res://examples/store_demo.tscn
 
-const CHECKS := 103
+const CHECKS := 111
 const SECTIONS := 11
 
 var _passed := 0
@@ -550,6 +550,8 @@ func _missing_models() -> void:
 	_check("a street lamp is not a tree", GSMapBspMesh.is_tree({"stand_in": "lib/ph_street_lamp_01"}) == false
 			and GSMapBspMesh.is_tree({"stand_in": "tree"}) and GSMapBspMesh.is_tree({"stand_in": "lib/kenney_retro-urban-kit_tree-large"})
 			and GSMapBspMesh.is_tree({"stand_in": "lib/fxbaretreewide"}) and GSMapBspMesh.is_tree({"stand_in": "lib/fxbaretreetall"}))
+	for id: String in ["fxleaftree", "fxleaftreebig", "fxleaftreewide", "fxpalm", "fxpalmtall", "fxpine", "fxpinetall", "fxpinecluster"]:
+		_check("%s collides as a trunk, not as its crown" % id, GSMapBspMesh.is_tree({"stand_in": "lib/" + id}))
 	GSLog.remove_sink(sink)
 	GSLog.set_level(GSLog.Level.ERROR)
 	server.free()

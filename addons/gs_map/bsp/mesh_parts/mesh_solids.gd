@@ -407,9 +407,11 @@ const THIN_FOOTPRINT_RATIO := 4.0
 const TRUNK_SHARE := 0.15
 const TRUNK_MIN := 0.3
 const TRUNK_MAX := 0.8
-const TREE_WORDS: PackedStringArray = ["tree", "pine", "palm", "conifer", "spruce", "birch", "oak", "fxbaretreewide", "fxbaretreetall"]
+const TREE_WORDS: PackedStringArray = ["tree", "pine", "palm", "conifer", "spruce", "birch", "oak",
+	"fxbaretreewide", "fxbaretreetall", "fxleaftree", "fxleaftreebig", "fxleaftreewide", "fxpalm", "fxpalmtall", "fxpine", "fxpinetall", "fxpinecluster"]
 ## Words of a stand-in that is leaves a body walks through: over [member solid_max_side] it is a planted patch, and a split of it would be an unseen wall.
-const FOLIAGE_WORDS: PackedStringArray = ["bush", "shrub", "fern", "plant", "grass", "ivy", "flower", "flowers"]
+const FOLIAGE_WORDS: PackedStringArray = ["bush", "shrub", "fern", "plant", "grass", "ivy", "flower", "flowers",
+	"fxfern", "fxfernlarge", "fxshrub", "fxbramble", "fxcattails", "fxgrasstuft"]
 
 
 ## Whether a prop record's stand-in is a tree (a word of its id, so a street lamp is not).
