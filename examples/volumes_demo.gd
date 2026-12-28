@@ -4,8 +4,8 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 214
-const SECTIONS := 23
+const CHECKS := 219
+const SECTIONS := 24
 
 
 func _ready() -> void:
@@ -20,6 +20,7 @@ func _run() -> void:
 	_test_native_touched()
 	_test_native_movers()
 	_test_box_cache()
+	_test_body_box()
 	_test_hurt_cycle()
 	_test_hurt_model_and_kind()
 	_test_hurt_team_filter()
@@ -43,6 +44,27 @@ func _run() -> void:
 		_test_office_timing(doc)
 		_test_office_second_entry(doc)
 	_finish(CHECKS, SECTIONS)
+
+
+func _test_body_box() -> void:
+	_section("a body touches with its sides: a trigger that ends 0.27 m before a shut door catches who stands at the door")
+	var w := _world([_rec(0, "trigger_multiple", "lift", [["wait", "0"]])],
+			[_vol(0, "multiple", "trigger_multiple", Vector3(0, 0, 0), Vector3(4, 3, 1), {"targetname": "lift"})])
+	var io: GSMapIO = w[0]
+	var vols: GSMapVolumes = w[1]
+	var node := vols.nodes[0]
+	var at := func(z: float, r: float) -> bool:
+		var b := _body(1, Vector3(2, 0, z))
+		if r > 0.0:
+			b["radius"] = r
+		vols.step([b])
+		return node.inside.has(1) and node._touches(b)
+	_check(at.call(1.3, 0.0), "0.3 m beside the trigger is in it at the default 0.4 m")
+	_check(not at.call(1.5, 0.0) and not node._touches(_body(1, Vector3(2, 0, 1.5))), "0.5 m beside it is not")
+	_check(at.call(1.5, 0.6), "and is with a radius of 0.6 m")
+	_check(not at.call(1.3, 0.2), "a thin body 0.3 m beside it is not")
+	io.settle()
+	_done()
 
 
 func _test_hurt_cycle() -> void:

@@ -5,6 +5,7 @@ extends RefCounted
 ## [GSMapEntity] that carries its outputs. [method step] finds who is inside and tells the entity
 ## (and, for push, teleport and gravity, the game) about entries, exits and bodies that stay.
 
+const NativeClass := preload("../core/gs_map_native.gd")
 const TRIGGER_KINDS := ["multiple", "once", "teleport", "push", "hurt", "gravity", "soundscape"]
 ## Body kind to the trigger spawnflag that admits it (clients, NPCs, pushables, physics objects).
 const KIND_FLAG := {"player": 1, "npc": 2, "pushable": 4, "physics": 8}
@@ -24,6 +25,8 @@ var _inv := Transform3D.IDENTITY
 var _now_in: Dictionary[Variant, Dictionary] = {}
 ## Whether [method GSMapVolume.culls_columns] holds (-1 until asked: the brushes do not change after load).
 var _culls := -1
+## gs-sim's class for [method _touches], made at the first call.
+static var _one: Object = null
 
 func _init(v: GSMapVolume, e: GSMapEntity) -> void:
 	volume = v
@@ -84,13 +87,12 @@ func _all_in(now_in: Dictionary[Variant, Dictionary]) -> bool:
 	return true
 
 
-## Whether a body touches a brush now, for a check of one body: a tick asks gs-sim.
+## Whether a body touches a brush now, by gs-sim's own test, for a check of one body: a tick asks it for all of them.
+# native-twin: GSSimMapVolumes.touches
 func _touches(info: Dictionary) -> bool:
-	if _frame == Transform3D.IDENTITY:
-		return volume.touches_column(info["position"], float(info.get("height", 1.8)))
-	var feet := (info["position"] as Vector3) - Vector3(0.0, GSMapVolume.COLUMN_SLACK, 0.0)
-	var span := Vector3(0.0, float(info.get("height", 1.8)) + GSMapVolume.COLUMN_SLACK, 0.0)
-	return volume.touches_segment(_inv * feet, _inv.basis * span)
+	if _one == null:
+		_one = NativeClass.make(&"GSSimMapVolumes", &"touches", 239)
+	return _one != null and _one.touches(self, info)
 
 
 ## A volume parented to a door, lift, train or spinner goes where it goes, as in the engine: the brushes stay in

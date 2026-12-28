@@ -6,7 +6,7 @@ addons/gs_map/bsp/gs_map_glass_sight.gd::problem::hot_gdscript	3
 addons/gs_map/bsp/gs_map_glass_sight.gd::shot_mask::hot_gdscript	3
 addons/gs_map/bsp/gs_map_glass_sight.gd::sight_fn::hot_gdscript	4
 addons/gs_map/bsp/gs_map_lit_world.gd::_process::hot_gdscript	19
-addons/gs_map/bsp/gs_map_lit_world.gd::lifted::hot_gdscript	8
+addons/gs_map/bsp/gs_map_lit_world.gd::lifted::hot_gdscript	7
 addons/gs_map/bsp/gs_map_mover.gd::_vec::hot_gdscript	3
 addons/gs_map/bsp/gs_map_mover.gd::advance::hot_gdscript	4
 addons/gs_map/bsp/gs_map_mover.gd::is_animatable::hot_gdscript	2
@@ -165,7 +165,6 @@ addons/gs_map/io/gs_map_volume_node.gd::_pose::hot_gdscript	5
 addons/gs_map/io/gs_map_volume_node.gd::_stay::hot_gdscript	7
 addons/gs_map/io/gs_map_volume_node.gd::_team_filtered::hot_gdscript	4
 addons/gs_map/io/gs_map_volume_node.gd::_teleport::hot_gdscript	27
-addons/gs_map/io/gs_map_volume_node.gd::_touches::hot_gdscript	5
 addons/gs_map/io/gs_map_volume_node.gd::active::hot_gdscript	3
 addons/gs_map/io/gs_map_volume_node.gd::cull_box::hot_gdscript	3
 addons/gs_map/io/gs_map_volume_node.gd::step::hot_gdscript	23
@@ -191,7 +190,7 @@ addons/gs_map/io/gs_map_world.gd::_push_boxes::hot_gdscript	4
 addons/gs_map/io/gs_map_world.gd::_ride_body::hot_gdscript	3
 addons/gs_map/io/gs_map_world.gd::add_peer::hot_gdscript	2
 addons/gs_map/io/gs_map_world.gd::apply_state::hot_gdscript	1
-addons/gs_map/io/gs_map_world.gd::draw_deferred::hot_gdscript	11
+addons/gs_map/io/gs_map_world.gd::draw_deferred::hot_gdscript	10
 addons/gs_map/io/gs_map_world.gd::draw_deferred_async::hot_gdscript	32
 addons/gs_map/io/gs_map_world.gd::ladder_boxes::hot_gdscript	1
 addons/gs_map/io/gs_map_world.gd::light_with::hot_gdscript	4

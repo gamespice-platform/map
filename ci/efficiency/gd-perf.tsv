@@ -91,7 +91,7 @@ addons/gs_map/io/gs_map_io.gd::stream_for::alloc	1
 addons/gs_map/io/gs_map_io.gd::stream_for::string_build	1
 addons/gs_map/io/gs_map_io.gd::touch::string_build	1
 addons/gs_map/io/gs_map_io.gd::use::string_build	1
-addons/gs_map/io/gs_map_mover_node.gd::<members>::untyped_array	2
+addons/gs_map/io/gs_map_mover_node.gd::<members>::untyped_array	1
 addons/gs_map/io/gs_map_mover_node.gd::_apply::untyped_array	2
 addons/gs_map/io/gs_map_mover_node.gd::_arrived::string_build	1
 addons/gs_map/io/gs_map_mover_node.gd::_blocked::untyped_array	1

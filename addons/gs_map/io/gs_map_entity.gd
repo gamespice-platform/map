@@ -11,6 +11,8 @@ extends RefCounted
 static var state_rev := 0
 ## Counts every change of any mover's motion, box or model, so gs-sim asks each mover for its own count only then.
 static var moves_rev := 0
+## Counts every change of any entity's parent, so gs-sim looks at what each volume hangs from only then.
+static var parents_rev := 0
 
 var index := -1
 var classname := ""
@@ -20,6 +22,7 @@ var parentname := "":
 		if v != parentname:
 			parentname = v
 			state_rev += 1
+			parents_rev += 1
 ## Lower-cased key to its last written value; output keys are not here, they are [member links].
 var keys: Dictionary = {}
 ## Outputs in the order they fire: [code]{output (lower case), target, input, param, delay, times}[/code]. That is the last
