@@ -56,5 +56,6 @@ extends RefCounted
 # 67: GSMapBombTarget (dod_bomb_target: events bomb_planted / bomb_defused / bomb_exploded), GSMapIO.user_team, GSMapEntity.use_state / use_state_for, the team of GSMapUse.aim / press / press_entity and GSMapUse.use_layer, GSMapWorld.bind_panes and option `glass`, GSMapGlass.hurt_fn / shot / remove, GSMapShotBody, GSMapMoverNode.hears_shots.
 # 68: a brush entity parented to a mover rides it, mesh and body (io/gs_map_hung.gd): its node is under the mover's, not a child of GSMapWorld.visual, so look models up with find_children.
 # 69: a map in stages runs its timers again for each stage (GSMapRound.stage_won, open): the setup gates of the next stage
-const LEVEL := 69
+# 70: a touch opens a door and never shuts it (GSMapWorld.touch_doors)
+const LEVEL := 70
 const OLDEST := 1

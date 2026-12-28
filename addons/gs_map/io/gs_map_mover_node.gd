@@ -277,7 +277,8 @@ func use_state() -> StringName:
 	return &"ready"
 
 
-## A body used or touched it: a button presses, a door toggles; locked ones fire OnLockedUse.
+## A body used or touched it: a button presses, a door opens, and a use may shut it again; locked ones fire OnLockedUse.
+## A touch never shuts a door: whoever stands in the open doorway still touches where it stood.
 func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
 	if mover == null or not alive:
 		return false
@@ -288,7 +289,7 @@ func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
 		return true
 	if mover.kind in [GSMapMover.KIND_BUTTON, GSMapMover.KIND_HINGE_BUTTON]:
 		_press(io, activator)
-	elif _to < 1.0 or mover.toggle or mover.wait < 0.0:
+	elif _to < 1.0 or use and (mover.toggle or mover.wait < 0.0):
 		accept(io, "Toggle", "", activator, null)
 	return true
 

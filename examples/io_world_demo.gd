@@ -2,7 +2,7 @@ extends "io_world_base.gd"
 
 ## Toggle brushes, breakables, movers and their replication on [GSMapIO] (work package 6).
 
-const CHECKS := 217
+const CHECKS := 223
 const SECTIONS := 17
 const TUNNEL := "res://examples/bsp_mesh/zm_4way_tunnel.entities.json"
 
@@ -257,6 +257,12 @@ func _test_button_chain() -> void:
 	io2.use(0)
 	io2.advance(40)
 	_check(io2.entity_of(0).state()["motion"][1] == 0.0, "using it again closes it")
+	for toggles: bool in [false, true]:
+		var io3 := _io([_rec(0, "func_door", "lift")])
+		io3.bind_movers([_door_rec(0, "slide", {"touch": true, "toggle": toggles, "wait": -1.0})])
+		_check(io3.touch(0).ok and io3.entity_of(0).state()["motion"][1] == 1.0, "touching a touch door opens it (toggle %s)" % toggles)
+		io3.advance(40)
+		_check(io3.touch(0).ok and io3.entity_of(0).state()["motion"][1] == 1.0, "and standing in it never shuts it (toggle %s)" % toggles)
 	_check(not io2.use(99).ok and io2.hurt(0, 5.0) and io2.entity_of(0).state()["motion"][1] == 0.0, "use of nothing is refused, a shot at a door only fires OnDamaged and moves nothing")
 	_done()
 

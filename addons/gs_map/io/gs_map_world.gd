@@ -63,8 +63,9 @@ var swim_fn := Callable()
 var effect_fn := Callable()
 
 var _boxes_dirty := false
-## When true, [method step] opens every touch door (a mover with `touch`) a body in [param bodies] overlaps, as a
-## body walking in would; for stand-ins, since a person's own movement is not helped. Rate: seconds between touches.
+## When true, [method step] opens every touch door (a mover with `touch`, Source's "touch opens") a body in
+## [param bodies] walks into. Off by default: without it such a door never opens for anyone, so a game that plays
+## Source maps sets it. [member touch_interval_steps]: steps between two touches of one body.
 var touch_doors := false
 var touch_interval_steps := 64
 var _touch_doors := _TouchDoors.new()
