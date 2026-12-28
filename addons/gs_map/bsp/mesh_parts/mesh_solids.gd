@@ -225,7 +225,13 @@ static func _fill_cells(tris: PackedVector3Array, lo: Vector3, cell: float, dims
 				solid[ci] = true
 				var prev := seen[ci]
 				seen[ci] = AABB(q, Vector3.ZERO) if prev.size.x < 0.0 else prev.expand(q)
-	# Flood the empty cells from every border cell; what stays unreached is enclosed.
+	_fill_enclosed(solid, dims)
+	return solid
+
+
+## Marks the empty cells of [param solid] that no path of empty cells joins to the border: the inside of a closed shell.
+static func _fill_enclosed(solid: Array[bool], dims: Vector3i) -> void:
+	var top := Vector3i(dims.x - 1, dims.y - 1, dims.z - 1)
 	var outside: Array[bool] = solid.duplicate()
 	var queue := PackedInt32Array()
 	for y in dims.y:
@@ -264,7 +270,6 @@ static func _fill_cells(tris: PackedVector3Array, lo: Vector3, cell: float, dims
 	# What the flood never marked is enclosed; solid cells were marked from the start.
 	for i in solid.size():
 		solid[i] = solid[i] or not outside[i]
-	return solid
 
 
 ## Occupied cells joined greedily into boxes: along x, then z while the whole run is occupied, then y while the whole slab is.
