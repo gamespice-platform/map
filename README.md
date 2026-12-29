@@ -4,6 +4,14 @@ Maps as content, not as builds. One Godot game can carry a hundred maps and swit
 
 > gs-map is a [GameSpice](https://gamespice.net) addon, MIT licensed, built with Claude Code. Test it with `examples/map_selftest.tscn`. Every map in [Zee's Games](https://zeesgames.com) goes through it on live servers, so it runs under real players.
 
+## In game
+
+Fatal Contact's map list and arenas go through this addon.
+
+| ![map picker for a solo or hosted match](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/play_solo.jpg) | ![a built-in arena from above](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/map_overview.jpg) |
+| --- | --- |
+| Fatal Contact: map picker for a solo or hosted match | Fatal Contact: a built-in arena from above |
+
 ## Why
 
 The obvious way to ship a hundred maps is a hundred Godot projects: a hundred export pipelines, a hundred copies of every addon, and a player who downloads a whole game to try one map. Here a map is an id, a version, a scene path and optionally a content pack. The server switches between them, the client fetches the one it needs, and a leaderboard can span all of them.
