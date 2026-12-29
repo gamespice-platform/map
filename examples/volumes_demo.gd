@@ -4,8 +4,8 @@ extends "volumes_parts/tests_office.gd"
 ## gravity, trigger, ladder and water, the effects and sounds, the command allow-list, and Office's timed
 ## hurt reproduced from its own links.
 
-const CHECKS := 219
-const SECTIONS := 24
+const CHECKS := 231
+const SECTIONS := 25
 
 
 func _ready() -> void:
@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_hurt_model_and_kind()
 	_test_hurt_team_filter()
 	_test_triggers()
+	_test_disable_while_inside()
 	_test_push_teleport_gravity()
 	_test_teleport_engine()
 	_test_parented_volumes()

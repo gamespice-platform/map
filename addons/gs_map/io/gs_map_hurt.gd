@@ -54,23 +54,29 @@ func body_enter(io: RefCounted, info: Dictionary) -> void:
 	_touching[info["id"]] = info
 	fire(io, "OnStartTouch", info.get("body"))
 	if not _thinking:
-		_thinking = true
-		_gen += 1
-		io.schedule_self(self, "__think", str(_gen), 0.0)
+		_start(io)
+
+
+# hot-script: rules somebody came in, or the volume was switched on with them inside
+func _start(io: RefCounted) -> void:
+	_thinking = true
+	_gen += 1
+	io.schedule_self(self, "__think", str(_gen), 0.0)
 
 
 func body_leave(io: RefCounted, info: Dictionary) -> void:
-	_touching.erase(info["id"])
+	if not _touching.erase(info["id"]):
+		return
 	_hits.erase(info["id"])
-	if enabled:
-		fire(io, "OnEndTouch", info.get("body"))
+	fire(io, "OnEndTouch", info.get("body"))
+	if not enabled and _touching.is_empty():
+		_thinking = false    # the next one in is hit on entry
 
 
-func _enabled_changed(_io: RefCounted, _on: bool) -> void:
-	_touching.clear()
-	_hits.clear()
-	_thinking = false
-	_gen += 1
+## Switched off, the volume ends each touch at its next step; on again before that, it goes on hurting.
+func _enabled_changed(io: RefCounted, on: bool) -> void:
+	if on and not _thinking and not _touching.is_empty():
+		_start(io)
 
 
 func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
@@ -86,7 +92,7 @@ func _input(io: RefCounted, name: String, param: String, _activator: Variant, _c
 
 
 func _think(io: RefCounted) -> void:
-	if _touching.is_empty():
+	if _touching.is_empty() or not enabled:
 		_thinking = false
 		return
 	for id: Variant in _touching.keys():

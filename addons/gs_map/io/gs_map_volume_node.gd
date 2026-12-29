@@ -49,14 +49,14 @@ func active() -> bool:
 ## [param bodies], dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code]. The volume's filter
 ## says who of them counts; the entity is told who came in, left and stayed.
 func step(io: GSMapIO, bodies: Array, who: PackedInt32Array) -> void:  # perf-lint: allow untyped_array the list GSMapVolumes.step is handed, passed on
-	if not active():
-		inside.clear()
-		return
 	var now_in := _now_in
 	now_in.clear()
-	for i in who:
-		if _admits(io, bodies[i]):
-			now_in[bodies[i]["id"]] = bodies[i]
+	if active():
+		for i in who:
+			if _admits(io, bodies[i]):
+				now_in[bodies[i]["id"]] = bodies[i]
+	elif entity != null and not entity.alive: # Switched off, those inside leave; killed, nobody is told.
+		inside.clear()
 	for id: Variant in now_in:
 		if not inside.has(id):
 			inside[id] = now_in[id]

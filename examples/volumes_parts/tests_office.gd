@@ -340,3 +340,65 @@ func _test_body_box() -> void:
 	_check(not at.call(1.3, 0.2), "a thin body 0.3 m beside it is not")
 	io.settle()
 	_done()
+
+
+func _test_disable_while_inside() -> void:
+	_section("disabled or killed with somebody inside: a disabled trigger still sends the end touch")
+	var w := _world([
+		_rec(0, "trigger_multiple", "near", [["wait", "1"]], [["OnStartTouchAll", "door", "Add", "1"], ["OnEndTouch", "e", "Add", "1"],
+				["OnEndTouchAll", "door", "Subtract", "1"]]),
+		_rec(1, "trigger_hurt", "lava", [["damage", "20"]], [["OnEndTouch", "h", "Add", "1"]]),
+		_rec(2, "trigger_gravity", "low", [["gravity", "0.5"]], [["OnEndTouch", "g", "Add", "1"]]),
+		_rec(3, "trigger_multiple", "selfoff", [["wait", "1"]], [["OnTrigger", "selfoff", "Disable", ""], ["OnEndTouchAll", "s", "Add", "1"]]),
+		_rec(4, "trigger_multiple", "doomed", [["wait", "1"]], [["OnEndTouch", "k", "Add", "1"], ["OnEndTouchAll", "k", "Add", "1"]]),
+		_rec(5, "math_counter", "door"), _rec(6, "math_counter", "e"), _rec(7, "math_counter", "h"),
+		_rec(8, "math_counter", "g"), _rec(9, "math_counter", "s"), _rec(10, "math_counter", "k"),
+	], [
+		_vol(0, "multiple", "trigger_multiple", Vector3(0, 0, 0), Vector3(2, 2, 2), {"wait": 1.0}),
+		_vol(1, "hurt", "trigger_hurt", Vector3(10, 0, 0), Vector3(12, 2, 2)),
+		_vol(2, "gravity", "trigger_gravity", Vector3(20, 0, 0), Vector3(22, 2, 2), {"gravity": 0.5}),
+		_vol(3, "multiple", "trigger_multiple", Vector3(30, 0, 0), Vector3(32, 2, 2), {"wait": 1.0}),
+		_vol(4, "multiple", "trigger_multiple", Vector3(40, 0, 0), Vector3(42, 2, 2), {"wait": 1.0}),
+	])
+	var io: GSMapIO = w[0]
+	var vols: GSMapVolumes = w[1]
+	var cv := func(n: String) -> float: return (io.find(n)[0] as GSMapCounter).value
+	var hits := [0]
+	io.damage_fn = func(_b: Variant, _a: float, _k: String, _s: Variant) -> void: hits[0] += 1
+	var scales: Array[float] = []
+	io.event_fn = func(kind: String, info: Dictionary) -> void:
+		if kind == "gravity":
+			scales.append(float(info["scale"]))
+	var still := [_body(1, Vector3(1, 0, 1)), _body(2, Vector3(1.5, 0, 1.5)), _body(3, Vector3(11, 0, 1)),
+			_body(4, Vector3(21, 0, 1)), _body(5, Vector3(31, 0, 1)), _body(6, Vector3(41, 0, 1))]
+	var provider := func(_t: int) -> Array: return still
+	_run_ticks(io, vols, 5, provider)
+	_check(cv.call("door") == 1.0 and cv.call("e") == 0.0, "two bodies in the trigger hold its door open")
+	_check(cv.call("s") == 1.0, "a trigger its own OnTrigger disabled still ends the touch, once")
+	io.send("near", "Disable")
+	io.send("near", "Enable")
+	_run_ticks(io, vols, 5, provider)
+	_check(cv.call("door") == 1.0 and cv.call("e") == 0.0, "off and on between two steps ends no touch")
+	io.send("lava", "Disable")
+	io.send("lava", "Enable")
+	var before: int = hits[0]
+	_run_ticks(io, vols, 60, provider)
+	_check(hits[0] > before and cv.call("h") == 0.0, "and a hurt volume switched off and on goes on hurting")
+	for n: String in ["near", "lava", "low"]:
+		io.send(n, "Disable")
+	io.send("doomed", "Kill")
+	_run_ticks(io, vols, 2, provider)
+	_check(cv.call("e") == 2.0, "disabled with two inside: OnEndTouch for each")
+	_check(cv.call("door") == 0.0, "and one OnEndTouchAll, which shuts the door")
+	_check(cv.call("h") == 1.0 and cv.call("g") == 1.0, "a hurt and a gravity volume end their touch too")
+	_check(scales == ([0.5, 1.0] as Array[float]), "and the body gets its gravity back")
+	_check(cv.call("k") == 0.0, "a killed trigger sends nothing")
+	before = hits[0]
+	_run_ticks(io, vols, 60, provider)
+	_check(cv.call("e") == 2.0 and cv.call("door") == 0.0 and hits[0] == before, "nothing repeats while it stays off, and nobody is hurt")
+	io.send("near", "Enable")
+	_run_ticks(io, vols, 2, provider)
+	_check(cv.call("door") == 1.0, "enabled again with them inside is a new entry")
+	io.damage_fn = Callable()
+	io.event_fn = Callable()
+	_done()

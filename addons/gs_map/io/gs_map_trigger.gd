@@ -22,9 +22,9 @@ func touch(io: RefCounted, activator: Variant) -> void:
 	_activate(io, activator)
 
 
+## Sent by a disabled trigger too, as in the engine: whoever was inside when it went off still leaves.
 func end_touch(io: RefCounted, activator: Variant) -> void:
-	if enabled:
-		fire(io, "OnEndTouch", activator)
+	fire(io, "OnEndTouch", activator)
 
 
 func body_enter(io: RefCounted, info: Dictionary) -> void:
@@ -48,11 +48,6 @@ func body_leave(io: RefCounted, info: Dictionary) -> void:
 func body_inside(io: RefCounted, info: Dictionary) -> void:
 	if enabled and alive:
 		_activate(io, info.get("body"))
-
-
-func _enabled_changed(_io: RefCounted, on: bool) -> void:
-	if not on:
-		_touching.clear()
 
 
 func _activate(io: RefCounted, activator: Variant) -> void:
