@@ -216,6 +216,23 @@ A hand-built level gets the same from `GSOccluderBaker` (large walls and floors 
 
 [docs/README.md](docs/README.md) indexes the design notes: why the catalogue is not the rotation, the order a map change must happen in, and why the loader reaches GameSpice Cloud through the registry.
 
+- [`docs/brush-entities.md`](docs/brush-entities.md): The converter's doors, buttons, lifts, triggers and output links as manifest data, and GSMapEntities reading them.
+- [`docs/brushes.md`](docs/brushes.md): GSMapBrush: map-building solids as data, convex collision, UVs in metres.
+- [`docs/cfg-layout.md`](docs/cfg-layout.md): Design for task cfg-layout-split.
+- [`docs/changing.md`](docs/changing.md): The order of a change, the five-message sync protocol and its rules, game vs map changes, the commands, what a host may name, template scenes,...
+- [`docs/content.md`](docs/content.md): Why one game with many maps, GSMapDef, the catalogue, reaching GameSpice Cloud through the registry, zones as text.
+- [`docs/converter-v2.md`](docs/converter-v2.md): The next converter: a lossless store of each source map, a replacement layer with a coverage report, the entity-class library and the I/O runtime,...
+- [`docs/culling.md`](docs/culling.md): Culling for a hand-built level without BSP: what Godot 4.7 does natively, GSOccluderBaker, GSAreaPortal, measurements.
+- [`docs/fidelity-audit.md`](docs/fidelity-audit.md): Every source BSP's gameplay fidelity: entity classes implemented / approximated / ignored / unknown, each loss as a finding, per-map numbers, how...
+- [`docs/history.md`](docs/history.md): The bugs, and how each looked.
+- [`docs/io.md`](docs/io.md): GSMapIO: the queue, the tick, delays and fire-once counts, the logic classes, the loop guard, a game's handlers and callables, recorded commands,...
+- [`docs/load-threads.md`](docs/load-threads.md): map_load_threads: which load stages run on workers, why the output is identical, where the load time goes, how a game binds the cvar.
+- [`docs/map-config.md`](docs/map-config.md): GSMapConfig: per-map settings files with wildcards, the whitelist, applying on load and restoring on the next map, and the converter's starter file.
+- [`docs/nav-links.md`](docs/nav-links.md): GSMapNavLinks: closed doors and teleports with their openers, as data for a navigation bake or an AI.
+- [`docs/rotation.md`](docs/rotation.md): The rotation's cooldown and seed, GSMapVote, GSMapTimeLimit, map_over, hibernation.
+- [`docs/surfaces.md`](docs/surfaces.md): GSMapSurfaces: a material per surface kind, world-space triplanar, loaded by path for packs, sizes and credits; see-through generics and...
+- [`docs/visibility.md`](docs/visibility.md): GSMapVisibility: the converter's precomputed visibility and occluders, culling by the camera's cluster, area portals and doors, the no-holes test,...
+
 ## Testing
 
 ```bash

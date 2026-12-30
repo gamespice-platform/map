@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Threaded map loading (`map_load_threads`)
 
 Off by default and never on the web. `0` is today's behaviour, `N` is N workers on the engine's pool, `-1` is automatic (processor count less one, at most 8): the meaning gs-core's `GSParallel.resolve_workers` gives every threading cvar. `GSParallel.available()` decides, so the web, a build without threads and a one-core machine run inline whatever the cvar says.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Changing a map, locally and for everybody
 
 ## The order of a change

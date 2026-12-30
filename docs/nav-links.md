@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Doors and teleports for a navigation mesh
 
 A navigation mesh is baked from static colliders, so the map's own logic is invisible to it: a door shut at the bake is a wall, a teleport is a box in the floor, and a door that a button, a trigger volume or a shot opens looks the same as one nothing opens. `GSMapNavLinks` (`addons/gs_map/io/gs_map_nav_links.gd`) reads that logic from a built map world and returns plain data. It moves nothing and runs no input; a bake, a bot or a tool decides what to do with it.

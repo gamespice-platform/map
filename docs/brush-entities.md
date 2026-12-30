@@ -1,6 +1,8 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Brush entities: doors, buttons, lifts, triggers and the links between them
 
-The converter (`gs-map-convert/bsp.py mesh`) writes everything a game needs to run a community map's mechanics into the mesh manifest, and `GSMapEntities` reads it back. This is the only place the logic exists: a game animates records, it never parses a map. The class-by-class table is [entity-classes](../gs-map-convert/docs/entity-classes.md).
+The converter (`gs-map-convert/bsp.py mesh`) writes everything a game needs to run a community map's mechanics into the mesh manifest, and `GSMapEntities` reads it back. This is the only place the logic exists: a game animates records, it never parses a map. The class-by-class table is [entity-classes](../../gs-map-convert/docs/entity-classes.md).
 
 All lengths are metres, directions Godot axes, angles degrees, speeds per second. A mover's node sits at its `origin` (`GSMapBspMesh.build_node`), and its model's surfaces and hulls are found by `model`.
 

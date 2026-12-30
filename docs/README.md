@@ -1,3 +1,5 @@
+<p align="right"><a href="../README.md">← Back to README</a></p>
+
 # GameSpice Map docs
 
 The reasoning behind maps as content, one subject per file. [CLAUDE.md](../CLAUDE.md) has the short rules; these say why.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Visibility: drawing only what the camera can see
 
 A converted map is drawn as 16 m chunks (a 6 m height band each) of merged faces plus stand-in props. Without culling every chunk inside the frustum is drawn, including the shop behind three walls. `GSMapVisibility` (`addons/gs_map/bsp/gs_map_visibility.gd`) uses the map's own precomputed visibility data to draw only the chunks the camera's position could see, and adds occluders made from the map's large solid brushes for whatever that data cannot cover.

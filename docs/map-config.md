@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Per-map settings
 
 A map can ask for settings (the commands its entities send, such as `sv_airaccelerate`, or anything an author wants per map) without ever running a command. `GSMapConfig` reads them from files, checks every key against a whitelist the game declares, applies them when the map loads and puts the previous values back on the next map.

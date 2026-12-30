@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Gameplay fidelity audit
 
 Every BSP the converter can be asked for, read by `gs-map-convert/tools/fidelity_audit.py` (converter 3089e8a): each entity class is classed implemented / approximated / ignored / unknown, and every way a map's gameplay (teleports, triggers, doors, buttons, logic, filters, push, hurt, water, spawns, checkpoints, timers) can be lost is a finding. Severity: **lost** (the converter drops it; a bug), **unsupported** (listed, fails loudly in the report, needs a runtime component), **source** (the original map does the same nothing), **handled** (counted so a regression shows).

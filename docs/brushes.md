@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Brushes
 
 `GSMapBrush` (`addons/gs_map/brushes/`) is the family's one set of map-building solids: box, wedge (alias ramp), stairs, cylinder, cone, spike, arch, quarter_pipe and slab_holes. A brush is a dictionary (`{"kind": "stairs", "size": [4, 3, 6], "params": {"steps": 6}, "uv_metres": 1.0}`), so a map document can carry one and a generator can write one; `GSMapBrush.build_body(spec, material)` returns a `StaticBody3D` with the mesh, one convex collision shape per piece and the material in the slot, and `validate(spec)` says what is wrong with a spec (`GSError.CODE_INVALID`).

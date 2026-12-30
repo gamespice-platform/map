@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Surfaces: a material per kind of surface
 
 `GSMapSurfaces` (`addons/gs_map/surfaces/`) turns a surface kind into a `StandardMaterial3D`, so a map generator names what a thing is made of and never what colour it is.

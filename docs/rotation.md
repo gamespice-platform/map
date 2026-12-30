@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Rotation, voting and the time limit
 
 ## Rotation

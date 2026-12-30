@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The `cfg/` layout: per addon, per game, one generic `server.yml`
 
 Design for task `cfg-layout-split`. It lives in GameSpice Map because the rotation file (`maps.yml`) is the first setting to move, but the rule is family-wide and the code is in GameSpice Core and GameSpice Server Deploy.

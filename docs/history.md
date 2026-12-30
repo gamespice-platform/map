@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # History
 
 Bugs worth recognising if they come back. The rule each left is in [content.md](content.md), [changing.md](changing.md) or [rotation.md](rotation.md).

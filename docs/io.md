@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The input/output runtime
 
 `addons/gs_map/io/`, work package 5 of [converter-v2.md](converter-v2.md). It runs the logic a converted map carries as outputs (a trigger enables a hazard after 3 s, a timer adds to a counter, a counter breaks a window) on the server, from the game's tick. Only gs-core is needed.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Maps as content: the definition, the catalogue, and loading
 
 ## One game, many maps
