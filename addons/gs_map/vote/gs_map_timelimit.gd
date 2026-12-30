@@ -6,6 +6,7 @@ extends RefCounted
 ## The same choice as [GSPropSpawner].
 
 const CHANNEL := "map.timelimit"
+const NativeClass := preload("../core/gs_map_native.gd")
 
 ## The map's time is up, or enough players asked for it to be. [param reason] is [constant REASON_TIME] or
 ## [constant REASON_RTV]. Emitted once per map; the host runs the vote and changes the map.
@@ -63,6 +64,7 @@ var _rtv: Dictionary = {}
 
 var _warned: bool = false
 var _expired: bool = false
+static var _clock: Object = NativeClass.make(&"GSSimMapClock", &"count_down", 405)
 
 
 static func of(p_duration: float) -> GSMapTimeLimit:
@@ -88,18 +90,10 @@ func stop() -> void:
 
 
 ## Advances the clock by one tick of simulated time.
+# native-twin: GSSimMapClock.count_down
 func advance(delta: float) -> void:
-	if not running or _expired:
-		return
-
-	remaining = maxf(remaining - delta, 0.0)
-
-	if warn_at > 0.0 and not _warned and remaining <= warn_at:
-		_warned = true
-		warning.emit(remaining)
-
-	if remaining <= 0.0:
-		_fire(REASON_TIME)
+	if _clock != null:
+		_clock.count_down(self, delta)
 
 
 func _fire(reason: StringName) -> void:

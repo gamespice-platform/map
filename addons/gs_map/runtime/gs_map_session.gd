@@ -6,6 +6,7 @@ extends Node
 ## Order of a change, each step because leaving it out breaks something: announce before teardown; fetch and load the new scene before freeing the old, so a failed download leaves a working map; free the old world and add the new in one frame; announce done.
 ## Freeing first is simpler and turns a CDN having a bad day into a server with no map.
 
+const NativeClass := preload("../core/gs_map_native.gd")
 const CHANNEL := "map.session"
 
 ## About to change. Emitted before anything is freed. Abandon runs here.
@@ -70,6 +71,7 @@ var loader: GSMapLoader = null
 ## wall clock — a server that stalls should not lose that time off its map, and a test must be able to run an
 ## hour of it in a millisecond.
 var time_limit := GSMapTimeLimit.new()
+static var _clock: Object = NativeClass.make(&"GSSimMapClock", &"advance", 405)
 
 ## The map currently loaded, or null.
 var current: GSMapDef = null
@@ -265,11 +267,10 @@ func _install(map: GSMapDef, scene: PackedScene, zones_value: Variant, parent: N
 ## Advances the map clock. Call once per simulated tick. Separate from a timer inside this node because the
 ## host owns the tick — the same reason [GSPropSpawner.advance] takes one. A node that ran its own [Timer]
 ## would count wall-clock seconds, and a server that stalled would lose them off its map.
+# native-twin: GSSimMapClock.advance
 func advance(delta: float) -> void:
-	if hibernating:
-		return
-
-	time_limit.advance(delta)
+	if _clock != null:
+		_clock.advance(self, delta)
 
 
 ## Stops (true) or starts (false) the map's time limit, for a server that hibernates while it is empty. An

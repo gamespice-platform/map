@@ -61,5 +61,6 @@ extends RefCounted
 # 72: a charge is set and taken off by holding the use key: GSMapUse.release / hold_time / hold_fn / plant_time / defuse_time, GSMapBombTarget.hold / let_go
 # 73: needs GameSpice Sim API 379: ambient samples, GSMapLitWorld and GSMapVisibility frames are native; the internal GSMapAmbientGrid and ambient_nearest_scan are gone
 # 74: needs GameSpice Sim API 385: GSMapWorld.step, GSMapVolumes.step and GSMapFilter.passes are native; GSMapVolumeNode.step and its TRIGGER_KINDS and KIND_FLAG are gone
-const LEVEL := 74
+# 75: needs GameSpice Sim API 405: GSMapSession.advance and GSMapTimeLimit.advance count down natively
+const LEVEL := 75
 const OLDEST := 1
