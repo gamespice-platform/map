@@ -62,7 +62,6 @@ addons/gs_map/io/gs_map_io.gd::_next_index::hot_gdscript	4
 addons/gs_map/io/gs_map_io.gd::_settle::hot_gdscript	3
 addons/gs_map/io/gs_map_io.gd::_to_entity::hot_gdscript	6
 addons/gs_map/io/gs_map_io.gd::active_uis::hot_gdscript	1
-addons/gs_map/io/gs_map_io.gd::advance::hot_gdscript	8
 addons/gs_map/io/gs_map_io.gd::cancel_pending::hot_gdscript	7
 addons/gs_map/io/gs_map_io.gd::carry_body::hot_gdscript	4
 addons/gs_map/io/gs_map_io.gd::class_def::hot_gdscript	1

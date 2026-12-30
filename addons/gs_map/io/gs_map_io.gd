@@ -81,6 +81,8 @@ var delivered_from := {}
 var loop_trips := 0
 var unresolved: Dictionary = {}
 
+## gs-sim's clock ([method advance]).
+var _clock: Object = NativeClass.make(&"GSSimMapIo", &"advance", 357)
 var _animated: Array = []
 ## gs-sim's placing of the movers' models, made when the map has any, and how many of [member _animated] it holds.
 var _mover_views: Object = null
@@ -282,15 +284,10 @@ func start() -> void:
 
 
 ## Moves time forward by [param ticks] and runs every event that falls due, in (tick, order).
+# native-twin: GSSimMapIo.advance
 func advance(ticks: int = 1) -> void:
-	for i in ticks:
-		now += 1
-		_tick_events = 0
-		if authoritative:
-			_flush()
-		_views()
-	if authoritative:
-		settled.emit(now)
+	if _clock != null:
+		_clock.advance(self, ticks)
 
 
 func seconds() -> float:
