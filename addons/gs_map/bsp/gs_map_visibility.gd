@@ -290,38 +290,25 @@ func _apply_view_distance(mesh: GSMapBspMesh) -> void:
 			gi.visibility_range_end = far + 0.5 * gi.get_aabb().size.length()
 
 
+# native-twin: GSSimMapVis.frame
 func _process(_delta: float) -> void:
-	if not _pvs_on() or (GSPlatform.is_headless() and not run_headless) or root == null:
-		return
-	var cam := _camera()
-	if cam == null:
-		return
-	update_from(root.global_transform.affine_inverse() * cam.global_position)
-
-
-func _camera() -> Camera3D:
-	if camera_ref != null:
-		return camera_ref.resolve_or_null(self, CHANNEL) as Camera3D
-	return get_viewport().get_camera_3d()
+	if _native != null:
+		_native.frame(self)
 
 
 ## Shows and hides for a camera at [param local] (the drawn tree's space). Cheap when it has not moved.
+# native-twin: GSSimMapVis.update_from
 func update_from(local: Vector3) -> void:
-	if not _pvs_on() or local.distance_to(_last_pos) < move_step:
-		return
-	_last_pos = local
-	_look_native(local)
+	if _native != null:
+		_native.update_from(self, local)
 
 
-## [method update_from] past its gate, walked in gs-sim. The lights are read here once, and only the items that change come back.
-func _look_native(local: Vector3) -> void:
-	var found: int = _native.call(&"look", local, margin, _dirty)  # perf-lint: allow dynamic_call optional native class, once a camera step
-	if found == 0:
-		return
+## The camera's clusters changed, or it left the map ([param outside]: everything is drawn). The lights are read here once, and only the items that change come back.
+func _look_native(local: Vector3, outside: bool) -> void:
 	_dirty = false
 	_camera_clusters = _native.call(&"camera_clusters")  # perf-lint: allow dynamic_call only when the camera's clusters change
 	_updates += 1
-	if found == 2:
+	if outside:
 		_show_all()
 		clusters_changed.emit(_camera_clusters)
 		return

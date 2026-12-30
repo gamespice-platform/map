@@ -134,10 +134,6 @@ addons/gs_map/io/gs_map_volume_node.gd::_teleport::untyped_array	3
 addons/gs_map/io/gs_map_volume_node.gd::_touches::untyped_array	1
 addons/gs_map/io/gs_map_volume_node.gd::step::untyped_array	1
 addons/gs_map/io/gs_map_volumes.gd::<members>::untyped_array	1
-addons/gs_map/io/gs_map_volumes.gd::_blasts::alloc	1
-addons/gs_map/io/gs_map_volumes.gd::_blasts::string_build	1
-addons/gs_map/io/gs_map_volumes.gd::_blasts::untyped_array	1
-addons/gs_map/io/gs_map_volumes.gd::_fires::untyped_array	1
 addons/gs_map/io/gs_map_volumes.gd::_movers::untyped_array	1
 addons/gs_map/io/gs_map_volumes.gd::build::untyped_array	1
 addons/gs_map/io/gs_map_volumes.gd::describe::untyped_array	1

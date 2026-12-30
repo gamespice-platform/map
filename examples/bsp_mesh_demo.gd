@@ -726,7 +726,7 @@ func _test_lightmap() -> GSMapBspMesh:
 
 
 func _test_ambient_nearest() -> void:
-	_section("ambient: the grid's nearest sample is the full scan's (seeded, with duplicates for ties)")
+	_section("ambient: the nearest sample is the full scan's (seeded, with duplicates for ties)")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 14229
 	var n := 6000
@@ -759,18 +759,16 @@ func _test_ambient_nearest() -> void:
 		points.append(Vector3(amb[21 * j], amb[21 * j + 1], amb[21 * j + 2]))
 	var bad := 0
 	for p in points:
-		if w.ambient_nearest(p) != w.ambient_nearest_scan(p):
+		if w.ambient_nearest(p) != _scan_nearest(amb, p):
 			bad += 1
-	_check(bad == 0, "grid == scan at %d points (%d differ)" % [points.size(), bad])
-	var t0 := Time.get_ticks_usec()
-	for q in 200:
-		w.ambient_nearest(points[q])
-	var t1 := Time.get_ticks_usec()
-	for q in 200:
-		w.ambient_nearest_scan(points[q])
-	var t2 := Time.get_ticks_usec()
-	print("ambient nearest over %d samples: grid %.1f us/call, scan %.1f us/call" % [n, (t1 - t0) / 200.0, (t2 - t1) / 200.0])
+	_check(bad == 0, "native == scan at %d points (%d differ)" % [points.size(), bad])
 	_done()
+
+
+## The nearest of [param amb]'s 21-float samples by asking all of them, the lower index on a tie.
+func _scan_nearest(amb: PackedFloat32Array, p: Vector3) -> int:
+	var far := range(amb.size() / 21).map(func(i: int) -> float: return Vector3(amb[21 * i], amb[21 * i + 1], amb[21 * i + 2]).distance_squared_to(p))
+	return far.find(far.min())
 
 
 func _test_drawn(world: GSMapBspMesh, lit_world: GSMapBspMesh) -> void:

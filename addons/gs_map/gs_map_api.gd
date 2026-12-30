@@ -59,5 +59,6 @@ extends RefCounted
 # 70: a touch opens a door and never shuts it (GSMapWorld.touch_doors)
 # 71: a disabled path_track ends a train's path (GSMapPathTrack)
 # 72: a charge is set and taken off by holding the use key: GSMapUse.release / hold_time / hold_fn / plant_time / defuse_time, GSMapBombTarget.hold / let_go
-const LEVEL := 72
+# 73: needs GameSpice Sim API 379: ambient samples, GSMapLitWorld and GSMapVisibility frames are native; the internal GSMapAmbientGrid and ambient_nearest_scan are gone
+const LEVEL := 73
 const OLDEST := 1

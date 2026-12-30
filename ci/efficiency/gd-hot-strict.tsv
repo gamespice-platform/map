@@ -14,9 +14,6 @@ addons/gs_map/brushes/gs_map_brush.gd::_unique_points::unported_gdscript	9
 addons/gs_map/brushes/gs_map_brush.gd::pieces::unported_gdscript	47
 addons/gs_map/brushes/gs_map_brush.gd::resolve::unported_gdscript	1
 addons/gs_map/brushes/gs_map_brush.gd::size_of::unported_gdscript	5
-addons/gs_map/bsp/gs_map_ambient_grid.gd::_cell_best::unported_gdscript	7
-addons/gs_map/bsp/gs_map_ambient_grid.gd::nearest::unported_gdscript	45
-addons/gs_map/bsp/gs_map_ambient_grid.gd::nearest_scan::unported_gdscript	8
 addons/gs_map/bsp/gs_map_entities.gd::mover_for_model::unported_gdscript	1
 addons/gs_map/bsp/gs_map_footing.gd::_cell::unported_gdscript	1
 addons/gs_map/bsp/gs_map_fx.gd::_origin::unported_gdscript	4
@@ -35,8 +32,6 @@ addons/gs_map/bsp/gs_map_volume.gd::culls_columns::unported_gdscript	1
 addons/gs_map/bsp/gs_map_volume.gd::push_velocity::unported_gdscript	1
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_ambient_count::unported_gdscript	10
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_limit_tint::unported_gdscript	3
-addons/gs_map/bsp/mesh_parts/mesh_core.gd::ambient_at::unported_gdscript	17
-addons/gs_map/bsp/mesh_parts/mesh_core.gd::ambient_nearest::unported_gdscript	5
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::concave_shapes::unported_gdscript	3
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::entities::unported_gdscript	3
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::environment_data::unported_gdscript	1
