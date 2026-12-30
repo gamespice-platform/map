@@ -1,3 +1,2 @@
 # frame-hazards
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-addons/gs_map/bsp/gs_map_visibility.gd::_set_shown::find_children	2

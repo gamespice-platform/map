@@ -2,7 +2,7 @@ class_name GSMapTouchDoors
 extends RefCounted
 
 ## Opens a map's touch doors (a mover with `touch`) for the bodies that overlap them, as a body walking in
-## would: [member GSMapWorld.touch_doors] calls [method step] every tick.
+## would, when [member GSMapWorld.touch_doors] is on: gs-sim runs them with the world's step.
 
 ## gs-sim's tick of the doors: bodies, boxes and the wait between touches; it calls [method GSMapIO.touch].
 const NATIVE_CLASS := &"GSSimTouchDoors"
@@ -12,17 +12,7 @@ var _read := false
 var _native: Object = NativeClass.make(NATIVE_CLASS, &"add_door", 209)
 
 
-## Each body ({id, position (feet), radius, height, body}) overlapping a touch door's box touches it, once per
-## [param interval] steps; [param now] counts them.
-# native-twin: GSSimTouchDoors.step
-func step(io: GSMapIO, bodies: Array, now: int, interval: int) -> void:  # perf-lint: allow untyped_array the list GSMapWorld.step is handed, passed on
-	if _native == null or bodies.is_empty():
-		return
-	if not _read:
-		_read_doors(io)
-	_native.step(io, bodies, now, interval) # perf-lint: allow dynamic_call the library has no script type
-
-
+## The doors, handed over once, before the first tick that has bodies.
 func _read_doors(io: GSMapIO) -> void:
 	_read = true
 	for ent: GSMapEntity in io.entities:

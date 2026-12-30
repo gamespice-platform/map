@@ -19,16 +19,9 @@ var _mover_nodes: Array[GSMapMoverNode] = []
 var _movers_checked := false
 ## gs-sim's push of the bodies in the movers' way: it calls a mover only for a body it cannot move.
 var _mover_push: Object = NativeClass.make(&"GSSimMapMovers", &"push", 210)
-## The step's bodies as columns (feet, height, radius), written by gs-sim for every mover.
-var _feet := PackedVector3Array()
-var _heights := PackedFloat32Array()
-var _radii := PackedFloat32Array()
 var _scapes: Array[GSMapSoundscape] = []
 var _heard: Dictionary = {}
-## [method _scapes_wired] and the [member GSMapEntity.state_rev] it was found at.
-var _wired := false
-var _wired_rev := -1
-var _native: Object = NativeClass.make(NATIVE_CLASS, &"hurt", 250)
+var _native: Object = NativeClass.make(NATIVE_CLASS, &"step", 385)
 ## How many nodes [member _native] holds; it is given them again when that changes.
 var _given := -1
 ## The ladder and water brushes' boxes by kind, and the node count they were gathered at.
@@ -47,20 +40,10 @@ static func build(entities: GSMapEntities, io: GSMapIO, destinations: Dictionary
 	return vols
 
 
-## Runs one step for [param bodies] (see [method GSMapVolumeNode.step]), then the area damage
-## explosions and fires queued.
+## Runs one step for [param bodies], dictionaries [code]{id, body, position (feet), height, kind, name, class}[/code],
+## then the area damage explosions and fires queued.
 func step(bodies: Array) -> void:
-	if _native == null:
-		return
-	if _given != nodes.size():
-		_native_ready()
-	_native.touch(self, bodies, GSMapEntity)
-	_native.hurt(self, bodies, GSMapEffect)
-	# A host that plays no ambience has neither, and the soundscapes are not looked at.
-	if io.event_fn.is_valid() or _scapes_wired():
-		_native.hear(self, bodies, GSMapEntity)
-	_movers(bodies)
-	io.settle()
+	if _native != null: _native.step(self, bodies)
 
 
 func _native_ready() -> void:
@@ -92,15 +75,6 @@ func _boxes(kind: String) -> Array[AABB]:
 	return _box_kinds[kind].current()
 
 
-## Bodies in the way of a moving door, lift or spinner are pushed, then hurt and turned back.
-# native-twin: GSSimMapMovers.push
-func _movers(bodies: Array) -> void:
-	if not _movers_checked:
-		_bind_movers()
-	if _mover_push != null and not _mover_nodes.is_empty():
-		_mover_push.push(io, bodies, _feet, _heights, _radii)
-
-
 func _bind_movers() -> void:
 	_movers_checked = true
 	for e: GSMapEntity in io.entities:
@@ -119,15 +93,6 @@ func _hear(info: Dictionary, best: GSMapSoundscape) -> void:  # perf-lint: allow
 	io.event("soundscape", {  # perf-lint: allow alloc once per change of soundscape
 			"body": info.get("body"), "name": best.resolved_name(io) if best != null else "",
 			"entity": best, "positions": best.positions(io) if best != null else []})
-
-
-## True when a soundscape's OnPlay is linked to anything (map logic runs on it even with no listener).
-func _scapes_wired() -> bool:
-	if _wired_rev != GSMapEntity.state_rev:
-		_wired_rev = GSMapEntity.state_rev
-		_wired = _scapes.any(func(s: GSMapSoundscape) -> bool:  # perf-lint: allow lambda only when an entity changed
-			return s.links.any(func(link: Dictionary) -> bool: return link["output"] == "onplay"))
-	return _wired
 
 
 func describe() -> Dictionary:

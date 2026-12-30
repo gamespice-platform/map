@@ -60,5 +60,6 @@ extends RefCounted
 # 71: a disabled path_track ends a train's path (GSMapPathTrack)
 # 72: a charge is set and taken off by holding the use key: GSMapUse.release / hold_time / hold_fn / plant_time / defuse_time, GSMapBombTarget.hold / let_go
 # 73: needs GameSpice Sim API 379: ambient samples, GSMapLitWorld and GSMapVisibility frames are native; the internal GSMapAmbientGrid and ambient_nearest_scan are gone
-const LEVEL := 73
+# 74: needs GameSpice Sim API 385: GSMapWorld.step, GSMapVolumes.step and GSMapFilter.passes are native; GSMapVolumeNode.step and its TRIGGER_KINDS and KIND_FLAG are gone
+const LEVEL := 74
 const OLDEST := 1

@@ -15,8 +15,6 @@ addons/gs_map/brushes/gs_map_brush.gd::pieces::unported_gdscript	47
 addons/gs_map/brushes/gs_map_brush.gd::resolve::unported_gdscript	1
 addons/gs_map/brushes/gs_map_brush.gd::size_of::unported_gdscript	5
 addons/gs_map/bsp/gs_map_entities.gd::mover_for_model::unported_gdscript	1
-addons/gs_map/bsp/gs_map_footing.gd::_cell::unported_gdscript	1
-addons/gs_map/bsp/gs_map_fx.gd::_origin::unported_gdscript	4
 addons/gs_map/bsp/gs_map_links.gd::unresolved::unported_gdscript	5
 addons/gs_map/bsp/gs_map_parallel_build.gd::batch_size::unported_gdscript	1
 addons/gs_map/bsp/gs_map_parallel_build.gd::sky_mean::unported_gdscript	5
@@ -29,7 +27,6 @@ addons/gs_map/bsp/gs_map_volume.gd::brush_boxes::unported_gdscript	19
 addons/gs_map/bsp/gs_map_volume.gd::column_box::unported_gdscript	4
 addons/gs_map/bsp/gs_map_volume.gd::contains::unported_gdscript	9
 addons/gs_map/bsp/gs_map_volume.gd::culls_columns::unported_gdscript	1
-addons/gs_map/bsp/gs_map_volume.gd::push_velocity::unported_gdscript	1
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_ambient_count::unported_gdscript	10
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_limit_tint::unported_gdscript	3
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::concave_shapes::unported_gdscript	3
@@ -48,7 +45,6 @@ addons/gs_map/bsp/mesh_parts/mesh_glass.gd::_dab::unported_gdscript	9
 addons/gs_map/bsp/mesh_parts/mesh_glass.gd::decal_material::unported_gdscript	28
 addons/gs_map/bsp/mesh_parts/mesh_glass.gd::decal_shader::unported_gdscript	5
 addons/gs_map/bsp/mesh_parts/mesh_glass.gd::decal_texture::unported_gdscript	73
-addons/gs_map/bsp/mesh_parts/prop_fit.gd::_frame::unported_gdscript	2
 addons/gs_map/config/gs_map_config.gd::allow::unported_gdscript	2
 addons/gs_map/core/gs_map_box_world.gd::colour::unported_gdscript	3
 addons/gs_map/core/gs_map_box_world.gd::id::unported_gdscript	1
@@ -76,14 +72,8 @@ addons/gs_map/core/gs_map_sliced_build.gd::world::unported_gdscript	8
 addons/gs_map/core/gs_map_suggested.gd::filter::unported_gdscript	5
 addons/gs_map/core/gs_map_suggested.gd::is_listed::unported_gdscript	1
 addons/gs_map/data/gs_map_data_sql_schema.gd::spec::unported_gdscript	13
-addons/gs_map/io/gs_map_beats.gd::interval::unported_gdscript	1
 addons/gs_map/io/gs_map_command.gd::judge::unported_gdscript	36
 addons/gs_map/io/gs_map_command.gd::split::unported_gdscript	6
-addons/gs_map/io/gs_map_filter.gd::_admit_unknown::unported_gdscript	3
-addons/gs_map/io/gs_map_filter.gd::_negated::unported_gdscript	4
-addons/gs_map/io/gs_map_filter.gd::entity_passes::unported_gdscript	5
-addons/gs_map/io/gs_map_filter.gd::passes::unported_gdscript	39
-addons/gs_map/io/gs_map_filter.gd::team_based::unported_gdscript	14
 addons/gs_map/io/gs_map_game_ui.gd::feed::unported_gdscript	17
 addons/gs_map/io/gs_map_game_ui.gd::release::unported_gdscript	6
 addons/gs_map/io/gs_map_push.gd::velocity::unported_gdscript	1

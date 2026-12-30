@@ -99,28 +99,7 @@ func _walk(k: int) -> Array:
 func _step_parts(world: GSMapWorld, bodies: Array, t: int) -> void:
 	var io := world.io
 	var vol := world.volumes
-	io.now += 1
-	io._tick_events = 0
-	io._flush()
-	t = _lap("io.flush", t)
-	io._views()
-	t = _lap("io.views", t)
-	io.settled.emit(io.now)
-	t = _lap("io.settled (sync+transport)", t)
-	if vol._given != vol.nodes.size():
-		vol._native_ready()
-	t = _lap("vol.pack", t)
-	vol._native.touch(vol, bodies, GSMapEntity)
-	t = _lap("vol.nodes", t)
-	vol._native.hurt(vol, bodies, GSMapEffect)
-	t = _lap("vol.fires+blasts", t)
-	vol._native.hear(vol, bodies, GSMapEntity)
-	t = _lap("vol.scapes", t)
-	vol._movers(bodies)
-	t = _lap("vol.movers", t)
-	io._flush()
-	t = _lap("settle.flush", t)
-	io._views()
-	t = _lap("settle.views", t)
-	io.settled.emit(io.now)
-	_lap("settle.settled", t)
+	io.advance(1)
+	t = _lap("io (flush, views, sync+transport)", t)
+	vol.step(bodies)
+	_lap("volumes, movers and settle", t)
