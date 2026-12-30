@@ -42,7 +42,6 @@ static func lifted(c: Color) -> Color:
 	return ClassDB.class_call_static(&"GSSimLitWorld", &"lifted", c, GSMapBspMesh.visibility_floor, GSMapBspMesh.lightmap_max_chroma_ratio)
 
 
-# native-twin: GSSimLitWorld.frame
-func _process(delta: float) -> void:
+func _ready() -> void:
 	if _native != null:
-		_native.frame(self, delta)
+		add_child(_native.ticker(self), false, Node.INTERNAL_MODE_BACK)

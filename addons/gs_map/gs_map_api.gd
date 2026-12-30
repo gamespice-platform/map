@@ -62,5 +62,6 @@ extends RefCounted
 # 73: needs GameSpice Sim API 379: ambient samples, GSMapLitWorld and GSMapVisibility frames are native; the internal GSMapAmbientGrid and ambient_nearest_scan are gone
 # 74: needs GameSpice Sim API 385: GSMapWorld.step, GSMapVolumes.step and GSMapFilter.passes are native; GSMapVolumeNode.step and its TRIGGER_KINDS and KIND_FLAG are gone
 # 75: needs GameSpice Sim API 405: GSMapSession.advance and GSMapTimeLimit.advance count down natively
-const LEVEL := 75
+# 76: needs GameSpice Sim API 409: GSMapLitWorld and GSMapVisibility have no _process; a GameSpice Sim child node runs their frames
+const LEVEL := 76
 const OLDEST := 1

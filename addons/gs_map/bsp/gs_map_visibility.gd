@@ -60,6 +60,8 @@ var _last_pos := Vector3.INF
 var _camera_clusters := PackedInt32Array()
 var _updates: int = 0
 var _native: RefCounted = null
+## The Rust child that looks from the camera every drawn frame.
+var _ticker: Node = null
 var _light_rows := PackedFloat32Array()   # 8 floats a light for the native walk, reused by _light_row
 var _dirty: bool = true
 var _light_nodes: Array[Light3D] = []
@@ -101,6 +103,12 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 		_clusters = 0
 	_collect(drawn)
 	_push_items()
+	if _ticker != null:
+		_ticker.queue_free()
+		_ticker = null
+	if _native != null:
+		_ticker = _native.ticker(self)
+		add_child(_ticker, false, Node.INTERNAL_MODE_BACK)
 	_build_occluder(mesh)
 	_apply_view_distance(mesh)
 	_last_pos = Vector3.INF
@@ -288,12 +296,6 @@ func _apply_view_distance(mesh: GSMapBspMesh) -> void:
 		var gi := item["node"] as GeometryInstance3D
 		if gi != null and gi.visibility_range_end == 0.0:
 			gi.visibility_range_end = far + 0.5 * gi.get_aabb().size.length()
-
-
-# native-twin: GSSimMapVis.frame
-func _process(_delta: float) -> void:
-	if _native != null:
-		_native.frame(self)
 
 
 ## Shows and hides for a camera at [param local] (the drawn tree's space). Cheap when it has not moved.
