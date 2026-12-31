@@ -148,23 +148,7 @@ func touches_column(feet: Vector3, height: float) -> bool:
 ## Whether the segment from [param from] along [param span] touches any brush (a column seen from a volume that a
 ## parent has turned is no longer vertical in the brushes' own frame).
 func touches_segment(from: Vector3, span: Vector3) -> bool:
-	for planes: Array in _brushes:
-		var t0 := 0.0
-		var t1 := 1.0
-		for p: Plane in planes:
-			var start := p.normal.dot(from) - p.d - 0.0001
-			var rate := p.normal.dot(span)
-			if absf(rate) < 0.000001:
-				if start > 0.0:
-					t1 = -1.0
-					break
-			elif rate > 0.0:
-				t1 = minf(t1, -start / rate)
-			else:
-				t0 = maxf(t0, -start / rate)
-		if t0 <= t1:
-			return true
-	return false
+	return GSSimMapVolumes.touches_segment(self, from, span)
 
 
 ## The velocity a push volume applies to a body inside (m/s, Godot axes); zero for other kinds.
@@ -175,45 +159,12 @@ func push_velocity() -> Vector3:
 ## The box around every brush (corners found from plane triples). Found once: the brushes do not move after load, and a
 ## map's logic asks per body per tick.
 func bounds() -> AABB:
-	if _bounds_cached:
-		return _bounds_cache
-	var box := AABB()
-	var first := true
-	for planes: Array in _brushes:
-		for i in planes.size():
-			for j in range(i + 1, planes.size()):
-				for k in range(j + 1, planes.size()):
-					var hit: Variant = (planes[i] as Plane).intersect_3(planes[j], planes[k])
-					if hit == null or not _inside(planes, hit):
-						continue
-					box = AABB(hit, Vector3.ZERO) if first else box.expand(hit)
-					first = false
-	_bounds_cache = box
-	_bounds_cached = true
-	return box
+	return GSSimMapVolumes.brush_bounds(self)
 
 
 ## One box per brush (a ladder or a water brush is one convex box; a union would span the gaps).
 func brush_boxes() -> Array[AABB]:
-	if _boxes_cached:
-		return _boxes_cache
-	var out: Array[AABB] = []
-	for planes: Array in _brushes:
-		var box := AABB()
-		var first := true
-		for i in planes.size():
-			for j in range(i + 1, planes.size()):
-				for k in range(j + 1, planes.size()):
-					var hit: Variant = (planes[i] as Plane).intersect_3(planes[j], planes[k])
-					if hit == null or not _inside(planes, hit):
-						continue
-					box = AABB(hit, Vector3.ZERO) if first else box.expand(hit)
-					first = false
-		if not first:
-			out.append(box)
-	_boxes_cache = out
-	_boxes_cached = true
-	return out
+	return GSSimMapVolumes.brush_boxes(self)
 
 
 func _inside(planes: Array, point: Vector3) -> bool:

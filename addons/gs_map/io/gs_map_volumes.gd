@@ -23,11 +23,6 @@ var _heard: Dictionary = {}
 var _native := GSSimMapVolumes.new()
 ## How many nodes [member _native] holds; it is given them again when that changes.
 var _given := -1
-## The ladder and water brushes' boxes by kind, and the node count they were gathered at.
-var _box_kinds: Dictionary[String, BoxKind] = {}
-var _box_kinds_of := -1
-
-
 ## One node per volume of [param entities], each joined to its entity in [param io] by index.
 static func build(entities: GSMapEntities, io: GSMapIO, destinations: Dictionary = {}) -> GSMapVolumes:
 	var vols := GSMapVolumes.new()
@@ -56,23 +51,7 @@ func water_boxes() -> Array[AABB]:
 
 
 func _boxes(kind: String) -> Array[AABB]:
-	if _box_kinds_of != nodes.size():
-		_box_kinds_of = nodes.size()
-		_box_kinds.clear()
-	if not _box_kinds.has(kind):
-		_box_kinds[kind] = BoxKind.new(kind, nodes)
-	return _box_kinds[kind].current()
-
-
-## The body of [param info] hears another soundscape, [param best], or none; gs-sim calls it on a change.
-# hot-script: rules what a change of soundscape fires, once per change
-func _hear(info: Dictionary, best: GSMapSoundscape) -> void:  # perf-lint: allow untyped_array positions of one soundscape, once per change
-	_heard[info["id"]] = best
-	if best != null:
-		best.fire(io, "OnPlay", info.get("body"))
-	io.event("soundscape", {  # perf-lint: allow alloc once per change of soundscape
-			"body": info.get("body"), "name": best.resolved_name(io) if best != null else "",
-			"entity": best, "positions": best.positions(io) if best != null else []})
+	return _native.active_boxes(self, kind)
 
 
 func describe() -> Dictionary:
@@ -80,37 +59,3 @@ func describe() -> Dictionary:
 	for n in nodes:
 		counts[n.volume.kind] = int(counts.get(n.volume.kind, 0)) + 1
 	return {"volumes": nodes.size(), "kinds": counts}
-
-
-## The volumes of one kind and the boxes of the active ones, put together again only when one turns on or off.
-class BoxKind:
-	extends RefCounted
-
-	var nodes: Array[GSMapVolumeNode] = []
-	var on := PackedByteArray()
-	var boxes: Array[AABB] = []
-
-	func _init(kind: String, all: Array[GSMapVolumeNode]) -> void:
-		for n in all:
-			if n.volume.kind == kind:
-				nodes.append(n)
-		on.resize(nodes.size())
-
-	## The active volumes' boxes. A change makes another array, so a caller may keep the one it was given.
-	func current() -> Array[AABB]:
-		var same := true
-		for i in nodes.size():
-			var now := int(nodes[i].active())
-			if on[i] != now:
-				on[i] = now
-				same = false
-		if not same:
-			_gather()
-		return boxes
-
-	func _gather() -> void:
-		var out: Array[AABB] = []  # perf-lint: allow alloc only when a volume turns on or off
-		for i in nodes.size():
-			if on[i] == 1:
-				out.append_array(nodes[i].volume.brush_boxes())
-		boxes = out

@@ -31,29 +31,12 @@ func _configure() -> void:
 
 ## The soundscape name the game should play: a proxy uses the one it points at.
 func resolved_name(io: RefCounted) -> String:
-	if classname.to_lower() == "env_soundscape_proxy":
-		for e: GSMapEntity in io.find(key("mainsoundscapename")):
-			if e is GSMapSoundscape:
-				return (e as GSMapSoundscape).scape
-	return scape
+	return GSSimMapVolumes.sound_name(io, self)
 
 
 ## Named positions (metres) the soundscape's sounds are placed at.
 func positions(io: RefCounted) -> Array[Vector3]:
-	var out: Array[Vector3] = []
-	var src: GSMapEntity = self
-	if classname.to_lower() == "env_soundscape_proxy":
-		for e: GSMapEntity in io.find(key("mainsoundscapename")):
-			src = e
-			break
-	for i in 8:
-		var nm := src.key("position%d" % i)
-		if nm.is_empty():
-			continue
-		for e: GSMapEntity in io.find(nm):
-			out.append(e.origin(io))
-			break
-	return out
+	return GSSimMapVolumes.sound_positions(io, self)
 
 
 ## Whether [param at] (metres) is inside the radius, or body [param id] was put inside by a trigger_soundscape.
