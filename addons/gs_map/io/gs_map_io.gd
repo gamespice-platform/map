@@ -95,6 +95,7 @@ var _by_index: Dictionary = {}
 var _classes: Dictionary = {}
 var _handlers: Dictionary = {}
 var _streams: Dictionary = {}
+var _stream_type: Script = GSRandomStream
 var _catalogue: Dictionary = {}
 var _tick_events := 0
 var _current_depth := 0

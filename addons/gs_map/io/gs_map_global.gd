@@ -18,30 +18,3 @@ func _state(io: RefCounted) -> Dictionary:
 	if not io.globals.has(name):
 		io.globals[name] = {"on": false, "counter": 0}
 	return io.globals[name]
-
-
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	var g := _state(io)
-	match name:
-		"turnon":
-			g["on"] = true
-		"turnoff":
-			g["on"] = false
-		"toggle":
-			g["on"] = not g["on"]
-		"remove":
-			io.globals.erase(key("globalstate", targetname))
-			return true
-		"setcounter":
-			g["counter"] = int(param.to_float())
-			fire(io, "OutCounter", activator, str(g["counter"]))
-		"addtocounter":
-			g["counter"] = int(g["counter"]) + int(param.to_float())
-			fire(io, "OutCounter", activator, str(g["counter"]))
-		"getcounter":
-			fire(io, "OnGetCounter", activator, str(g["counter"]))
-			return true
-		_:
-			return false
-	io.report_state(self, "global", g.duplicate())
-	return true
