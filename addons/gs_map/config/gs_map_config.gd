@@ -9,8 +9,8 @@ const CHANNEL := "map.config"
 const ADDON := "gs-map"
 const SUBDIR := "map"
 const EXTENSIONS: PackedStringArray = ["yml", "yaml"]
-const TIERS_SHIPPED: PackedStringArray = ["addons", "game"]
-const TIERS_SERVER: PackedStringArray = ["server/addons", "server/game"]
+const TIERS_SHIPPED: PackedStringArray = ["addon", "game"]
+const TIERS_SERVER: PackedStringArray = ["server/addon", "server/game"]
 
 ## The game whose `cfg/game/<game>/` tiers are read; empty skips them.
 var game: String = ""
