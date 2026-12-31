@@ -16,10 +16,7 @@ func _configure() -> void:
 
 ## A body touched the trigger: OnStartTouch and OnTrigger, then the wait.
 func touch(io: RefCounted, activator: Variant) -> void:
-	if not enabled:
-		return
-	fire(io, "OnStartTouch", activator)
-	_activate(io, activator)
+	io._clock.trigger_touch(io, self, activator)
 
 
 ## Sent by a disabled trigger too, as in the engine: whoever was inside when it went off still leaves.
@@ -28,21 +25,11 @@ func end_touch(io: RefCounted, activator: Variant) -> void:
 
 
 func body_enter(io: RefCounted, info: Dictionary) -> void:
-	if not enabled:
-		return
-	if _touching.is_empty():
-		fire(io, "OnStartTouchAll", info.get("body"))
-	_touching[info["id"]] = info
-	touch(io, info.get("body"))
+	io._clock.trigger_edge(io, self, info, true)
 
 
 func body_leave(io: RefCounted, info: Dictionary) -> void:
-	if not _touching.has(info["id"]):
-		return
-	_touching.erase(info["id"])
-	end_touch(io, info.get("body"))
-	if _touching.is_empty():
-		fire(io, "OnEndTouchAll", info.get("body"))
+	io._clock.trigger_edge(io, self, info, false)
 
 
 func body_inside(io: RefCounted, info: Dictionary) -> void:
@@ -51,18 +38,8 @@ func body_inside(io: RefCounted, info: Dictionary) -> void:
 
 
 func _activate(io: RefCounted, activator: Variant) -> void:
-	if io.now < _blocked_until:
-		return
-	fire(io, "OnTrigger", activator)
-	if classname.to_lower() == "trigger_once":
-		io.kill(self)
-	elif _wait > 0.0:
-		_blocked_until = io.now + io.ticks_for(_wait)
-	io.report_state(self, "triggered", io.now)
+	io._clock.trigger_activate(io, self, activator)
 
 
-func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
-	if name == "touch":
-		touch(io, activator)
-		return true
-	return false
+func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
+	return io._clock.trigger_input(io, self, name, param, activator)

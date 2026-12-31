@@ -7,9 +7,4 @@ extends GSMapEntity
 
 
 func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	if name == "setremotedestination":
-		keys["target"] = param.strip_edges()
-		_key_changed(io, "target", keys["target"])
-		io.report_state(self, "target", keys["target"])
-		return true
-	return false
+	return io._clock.trigger_input(io, self, name, param, _activator)

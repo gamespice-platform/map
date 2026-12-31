@@ -49,68 +49,16 @@ func _configure() -> void:
 
 
 func body_enter(io: RefCounted, info: Dictionary) -> void:
-	if not enabled:
-		return
-	_touching[info["id"]] = info
-	fire(io, "OnStartTouch", info.get("body"))
-	if not _thinking:
-		_start(io)
-
-
-# hot-script: rules somebody came in, or the volume was switched on with them inside
-func _start(io: RefCounted) -> void:
-	_thinking = true
-	_gen += 1
-	io.schedule_self(self, "__think", str(_gen), 0.0)
+	io._clock.trigger_edge(io, self, info, true)
 
 
 func body_leave(io: RefCounted, info: Dictionary) -> void:
-	if not _touching.erase(info["id"]):
-		return
-	_hits.erase(info["id"])
-	fire(io, "OnEndTouch", info.get("body"))
-	if not enabled and _touching.is_empty():
-		_thinking = false    # the next one in is hit on entry
+	io._clock.trigger_edge(io, self, info, false)
 
 
-## Switched off, the volume ends each touch at its next step; on again before that, it goes on hurting.
 func _enabled_changed(io: RefCounted, on: bool) -> void:
-	if on and not _thinking and not _touching.is_empty():
-		_start(io)
+	io._clock.trigger_enabled(io, self, on)
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"__think":
-			if _thinking and param == str(_gen):
-				_think(io)
-			return true
-		"setdamage":
-			damage = param.to_float()
-			return true
-	return false
-
-
-func _think(io: RefCounted) -> void:
-	if _touching.is_empty() or not enabled:
-		_thinking = false
-		return
-	for id: Variant in _touching.keys():
-		var info: Dictionary = _touching[id]
-		var n: int = _hits.get(id, 0)
-		if once and n > 0:
-			continue
-		var amount := damage * period
-		if model == 1:
-			amount = amount * pow(2.0, n)
-			if cap > 0.0:
-				amount = minf(amount, cap)
-		_hits[id] = n + 1
-		io.damage(info.get("body"), amount, kind, self)
-		if force != Vector3.ZERO:
-			io.event("damage_force", {"body": info.get("body"), "force": force, "source": self})
-		fire(io, "OnHurt", info.get("body"))
-		if str(info.get("kind", "player")) == "player":
-			fire(io, "OnHurtPlayer", info.get("body"))
-	if _thinking:
-		io.schedule_self(self, "__think", str(_gen), period)
+func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
+	return io._clock.trigger_input(io, self, name, param, activator)
