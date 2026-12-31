@@ -19,11 +19,6 @@ func touch(io: RefCounted, activator: Variant) -> void:
 	io._clock.trigger_touch(io, self, activator)
 
 
-## Sent by a disabled trigger too, as in the engine: whoever was inside when it went off still leaves.
-func end_touch(io: RefCounted, activator: Variant) -> void:
-	fire(io, "OnEndTouch", activator)
-
-
 func body_enter(io: RefCounted, info: Dictionary) -> void:
 	io._clock.trigger_edge(io, self, info, true)
 

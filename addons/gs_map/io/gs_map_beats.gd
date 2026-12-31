@@ -29,11 +29,6 @@ func announcer_off() -> bool:
 	return enabled and flag("disableannoucner")
 
 
-## Seconds between beats, or 0 when the beat is off.
-func interval() -> float:
-	return 60.0 / _bpm if _bpm > 0.0 else 0.0
-
-
 func _enabled_changed(io: RefCounted, on: bool) -> void:
 	io._clock.timer_enabled(io, self, on)
 
