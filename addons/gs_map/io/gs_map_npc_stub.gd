@@ -6,10 +6,3 @@ extends GSMapEntity
 ## game that spawns the NPC can apply it. A game with real NPCs registers its own class or handler instead.
 
 var health := -1.0
-
-
-func _apply(_io: RefCounted, key: String, value: Variant, _tick: int) -> bool:
-	if key != "health":
-		return false
-	health = float(value)
-	return true

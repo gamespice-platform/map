@@ -96,6 +96,8 @@ var _classes: Dictionary = {}
 var _handlers: Dictionary = {}
 var _streams: Dictionary = {}
 var _stream_type: Script = GSRandomStream
+## What a record of an unregistered classname becomes.
+var _entity_type: Script = GSMapEntity
 var _catalogue: Dictionary = {}
 var _tick_events := 0
 var _current_depth := 0
@@ -162,10 +164,9 @@ func load_records(records: Array) -> GSResult:
 	for r: Variant in records:
 		if not r is Dictionary:
 			return GSResult.fail(GSError.CODE_PARSE, "entity record is not a dictionary")
-		var rec: Dictionary = r
-		if not rec.has("classname"):
+		if not (r as Dictionary).has("classname"):
 			return GSResult.fail(GSError.CODE_PARSE, "entity record without a classname")
-		_make(rec)
+	_clock.make_entities(self, records)
 	_loaded = entities.size()
 	GSLog.debug(CHANNEL, "loaded", {"entities": _loaded})
 	return GSResult.success(_loaded)
@@ -173,30 +174,7 @@ func load_records(records: Array) -> GSResult:
 
 ## Adds one more entity from a record at run time (a template's copy); its index is the next free one.
 func spawn_record(rec: Dictionary) -> GSMapEntity:
-	var copy := rec.duplicate(true)
-	copy["index"] = _next_index()
-	var e := _make(copy)
-	e.on_map_spawn(self)
-	return e
-
-
-func _next_index() -> int:
-	var top := -1
-	for k: Variant in _by_index:
-		top = maxi(top, int(k))
-	return top + 1
-
-
-func _make(rec: Dictionary) -> GSMapEntity:
-	var script: Variant = _classes.get(str(rec["classname"]).to_lower())
-	var e: GSMapEntity = script.new() if script != null else GSMapEntity.new()
-	e.load_record(rec)
-	entities.append(e)
-	_by_index[e.index] = e
-	_index_name(e)
-	if e.animated:
-		_animated.append(e)
-	return e
+	return _clock.spawn_record(self, rec)
 
 
 ## Gives [param classname] an entity class of its own (a script extending [GSMapEntity]).
@@ -294,7 +272,7 @@ func seconds() -> float:
 
 
 func ticks_for(delay: float) -> int:
-	return maxi(0, int(round(delay * rate)))
+	return _clock.ticks_for(self, delay)
 
 
 ## Queues an input from outside (a button the game saw pressed, a trigger a body entered).
@@ -461,70 +439,13 @@ func report_state(e: GSMapEntity, key: String, value: Variant) -> void:
 	_clock.report_state(self, e, key, value)
 
 
-## A random stream private to [param e]: same seed, same entity, same draws.
-func stream_for(e: GSMapEntity) -> GSRandomStream:
-	if not _streams.has(e.index):
-		_streams[e.index] = GSRandomStream.new(rng_seed).stream(StringName("io%d" % e.index))
-	return _streams[e.index]
-
-
-## Records one map command and sends allowed ones to the game; nothing is ever executed here.
-func record_command(e: GSMapEntity, text: String) -> Dictionary:
-	var rec := {}
-	for part in GSMapCommand.split(text):
-		var v := GSMapCommand.judge(part, command_allow)
-		rec = {"tick": now, "entity": e.index, "text": part, "name": v["name"], "kind": v["kind"] if v["allowed"] else "denied",
-				"allowed": v["allowed"], "reason": v["reason"]}
-		commands.append(rec)
-		if rec["allowed"]:
-			event(str(rec["kind"]), rec)
-		else:
-			GSLog.info(CHANNEL, "map command denied", {"command": part, "reason": v["reason"]})
-	return rec
-
-
-## Replays a lua_run's converter-translated operations to the game's event callable as
-## [code]"script.<op>"[/code]; an untranslated snippet, or an operation outside the whitelist, is recorded as refused.
-func run_script(e: GSMapEntity) -> void:
-	var info: Variant = e.record.get("script")
-	var ops: Array = []
-	if info is Dictionary and str((info as Dictionary).get("status", "")) == "translated" and (info as Dictionary).get("ops") is Array:
-		ops = (info as Dictionary)["ops"]
-	if ops.is_empty():
-		scripts.append({"tick": now, "entity": e.index, "op": "", "allowed": false})
-		GSLog.info(CHANNEL, "map script not run", {"entity": e.targetname})
-		return
-	for op: Variant in ops:
-		var ok := GSMapScript.valid_op(op)
-		scripts.append({"tick": now, "entity": e.index, "op": str((op as Dictionary).get("op", "")) if op is Dictionary else "", "allowed": ok})
-		if ok:
-			event("script." + str((op as Dictionary)["op"]), (op as Dictionary).duplicate())
-		else:
-			GSLog.info(CHANNEL, "map script operation refused", {"entity": e.targetname})
-
-
-## Records a point_clientcommand line. Its own kind, never allowed and never sent to [member event_fn]: it would run on a player's machine, not the server's.
-func record_client_command(e: GSMapEntity, text: String) -> Dictionary:
-	var rec := {}
-	for part in GSMapCommand.split(text):
-		var name := part.split(" ", false, 1)[0].to_lower()
-		rec = {"tick": now, "entity": e.index, "text": part, "name": name, "kind": "clientcommand",
-				"allowed": false, "reason": "client commands are never run"}
-		commands.append(rec)
-		GSLog.info(CHANNEL, "map client command recorded, not run", {"command": part})
-	return rec
-
-
 ## The game's event callable, or a counted no-op.
 func event(kind: String, data: Dictionary) -> void:
 	_clock.event(self, kind, data)
 
 
 func effect(kind: String, e: GSMapEntity, on: bool) -> void:
-	if effect_fn.is_valid():
-		effect_fn.call(kind, e, on)
-	else:
-		_missing("effect." + kind)
+	_clock.effect(self, kind, e, on)
 
 
 func damage(body: Variant, amount: float, kind: String, attacker: Variant) -> void:
@@ -536,10 +457,7 @@ func move_body(body: Variant, motion: Variant) -> void:
 
 
 func carry_body(body: Variant, velocity: Vector3, mover: Variant) -> void:
-	if carry_fn.is_valid():
-		carry_fn.call(body, velocity, mover)
-	else:
-		move_body(body, velocity)
+	_clock.carry_body(self, body, velocity, mover)
 
 
 ## What the map asked for that nothing implemented: for the converter's coverage report.
@@ -582,15 +500,6 @@ func _denied() -> int:
 
 func _missing(what: String) -> void:
 	missing_callables[what] = int(missing_callables.get(what, 0)) + 1
-
-
-func _index_name(e: GSMapEntity) -> void:
-	if e.targetname.is_empty():
-		return
-	var k := e.targetname.to_lower()
-	if not _by_name.has(k):
-		_by_name[k] = []
-	(_by_name[k] as Array).append(e)
 
 
 func _flush() -> void:

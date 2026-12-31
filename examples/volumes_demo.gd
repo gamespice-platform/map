@@ -526,7 +526,7 @@ func _test_commands() -> void:
 	var ev: Array = []
 	io.event_fn = func(kind: String, data: Dictionary) -> void: ev.append([kind, data["name"]])
 	var cmd := io.find("cmd")[0] as GSMapEntity
-	io.record_command(cmd, "sv_gravity 400; say hi there; quit")
+	io._clock.record_commands(io, cmd, "sv_gravity 400; say hi there; quit", false)
 	_check(io.commands.size() == 3 and ev == [["cvar", "sv_gravity"], ["say", "say"]], "a line is split on ; and each part judged: %s" % [ev])
 	var v := GSMapCommand.judge("exec evil.cfg", io.command_allow)
 	_check(not v["allowed"] and v["reason"] == "never allowed", "exec stays denied even when the allow-list names it")
@@ -548,7 +548,7 @@ func _test_commands() -> void:
 	ev.clear()
 	io.commands.clear()
 	var ccmd := io.find("ccmd")[0] as GSMapEntity
-	ccmd.receive(io, "command", "say hi; sv_gravity 400", null, null) if ccmd.has_method("receive") else io.record_client_command(ccmd, "say hi; sv_gravity 400")
+	ccmd.receive(io, "command", "say hi; sv_gravity 400", null, null) if ccmd.has_method("receive") else io._clock.record_commands(io, ccmd, "say hi; sv_gravity 400", true)
 	_check(ev.is_empty() and io.commands.size() == 2 and io.commands[0]["kind"] == "clientcommand" and not io.commands[0]["allowed"], "point_clientcommand is its own kind, never allowed, never sent to the event callable")
 	_done()
 

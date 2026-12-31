@@ -39,17 +39,6 @@ func is_solid() -> bool:
 	return enabled and alive
 
 
-func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
-	match key_:
-		"alpha":
-			alpha = int(value)
-		"solidity":
-			solidity = str(value)
-		_:
-			return false
-	return true
-
-
 func _view_changed(key_: String, value: Variant) -> void:
 	super._view_changed(key_, value)
 	if node == null:

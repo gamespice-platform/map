@@ -111,23 +111,7 @@ func set_parent(io: RefCounted, param: String) -> void:
 
 
 func _reparent_node(io: RefCounted) -> void:
-	if node == null or not node.is_inside_tree() or node is RigidBody3D:
-		return
-	var np: Node = null
-	if not parentname.is_empty():
-		for p: GSMapEntity in io.resolve(parentname, self, null):
-			if p != self and p.node != null and p.node.is_inside_tree() and not node.is_ancestor_of(p.node):
-				np = p.node
-				break
-	if np == null:
-		var home: Variant = node.get_meta(&"dm_home_parent", null)
-		if home is Node and is_instance_valid(home) and (home as Node).is_inside_tree() and node.get_parent() != home:
-			node.reparent(home, true)
-		return
-	if not node.has_meta(&"dm_home_parent") and node.get_parent() != null:
-		node.set_meta(&"dm_home_parent", node.get_parent())
-	if node.get_parent() != np:
-		node.reparent(np, true)
+	io._clock.reparent_entity(io, self)
 
 
 ## Fires an output: queues every link of that name on the runtime.
@@ -178,45 +162,18 @@ func touched(_io: RefCounted, _activator: Variant, _use: bool) -> bool:
 ## Takes a state change from the authority ([method state] keys) without running any logic, and
 ## shows it. Returns false for a key this class does not know.
 func apply_state(io: RefCounted, key: String, value: Variant, tick: int) -> bool:
-	match key:
-		"enabled":
-			enabled = bool(value)
-			_enabled_changed(io, enabled)
-		"alive":
-			alive = reset_alive(bool(value))
-		"color":
-			color = str(value)
-		"parent":
-			parentname = str(value)
-			_reparent_node(io)
-		_:
-			if not _apply(io, key, value, tick):
-				return false
-	io.report_state(self, key, value)
-	return true
+	return io._clock.apply_entity_state(io, self, key, value, tick)
 
 
 ## Shows [param on] on [member node] and every body under it: drawn and solid, or neither. A body's
 ## own layers are kept in metadata so it comes back as it was.
 static func set_active(n: Node, on: bool, solid: bool = true) -> void:
-	if n == null:
-		return
-	if n is Node3D:
-		(n as Node3D).visible = on
-	set_solid(n, on and solid)
+	GSSimMapIo.show_model(n, on, solid)
 
 
 ## Null (a prop entity whose model this build does not draw) is no body.
 static func set_solid(n: Node, on: bool) -> void:
-	if n is CollisionObject3D:
-		var co := n as CollisionObject3D
-		if not co.has_meta(&"dm_layers"):
-			co.set_meta(&"dm_layers", [co.collision_layer, co.collision_mask])
-		var l: Array = co.get_meta(&"dm_layers")
-		co.collision_layer = int(l[0]) if on else 0
-		co.collision_mask = int(l[1]) if on else 0
-	for c in (n.get_children() if n != null else []):
-		set_solid(c, on)
+	GSSimMapIo.solid_model(n, on)
 
 
 ## A body entered this entity's volume ([param info]: id, body, position, kind, name, class).
@@ -317,8 +274,8 @@ func _view_changed(key: String, value: Variant) -> void:
 
 
 ## A class's own keys from the authority; true when it took the key.
-func _apply(_io: RefCounted, _key: String, _value: Variant, _tick: int) -> bool:
-	return false
+func _apply(io: RefCounted, key: String, value: Variant, _tick: int) -> bool:
+	return io._clock.apply_entity_key(io, self, key, value)
 
 
 func _key_changed(_io: RefCounted, _name: String, _value: String) -> void:

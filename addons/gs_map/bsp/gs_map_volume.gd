@@ -24,15 +24,11 @@ var speed: float = 0.0
 ## Raw source flags; for a push volume bit 1 is "players" (the others are physics objects and NPCs).
 var spawnflags: int = 0
 
-## How far under the feet a column reaches, so a body resting on a floor is on a slab laid in it.
-const COLUMN_SLACK := 0.03
 
 ## A thin trigger brush is thickened to this many metres (0 turns it off), so a runner covering more
 ## than a sheet's width between two ticks cannot step over it. Hurt, water and ladder are never grown:
 ## a kill sheet under a floor would reach a body standing on it.
 static var min_thickness: float = 0.25
-## Metres the volume's box is grown by before a column is culled against it: far more than the plane test's 0.0001 slack.
-const COLUMN_CULL_PAD := 0.01
 const THICKEN_KINDS := ["multiple", "once", "teleport", "push", "gravity"]
 
 var _brushes: Array = []
@@ -113,36 +109,25 @@ func _thicken(thickness: float) -> void:
 
 ## Whether [param point] (world metres) is inside any of the volume's brushes.
 func contains(point: Vector3) -> bool:
-	for planes: Array in _brushes:
-		var inside := true
-		for p: Plane in planes:
-			if p.normal.dot(point) > p.d + 0.0001:
-				inside = false
-				break
-		if inside:
-			return true
-	return false
+	return GSSimMapVolumes.contains(self, point)
 
 
 ## Whether [method column_box] is usable: every brush has corners to box.
 func culls_columns() -> bool:
-	return brush_boxes().size() == _brushes.size() and not _brushes.is_empty()
+	return GSSimMapVolumes.culls_columns(self)
 
 
 ## Every brush's box, grown by what [method touches_column] allows a column below its feet and beyond a plane: a column
 ## whose feet and head lie outside it touches no brush of the volume.
 func column_box() -> AABB:
-	if not _column_box_cached:
-		_column_box = bounds().grow(COLUMN_SLACK + COLUMN_CULL_PAD)
-		_column_box_cached = true
-	return _column_box
+	return GSSimMapVolumes.column_box(self)
 
 
 ## Whether the vertical column from [param feet] up [param height] metres touches the volume: the exact
 ## test of a segment against each convex brush, so a slab thinner than the points [method contains]
 ## samples (a belt laid flat on a floor) still catches a body standing on it.
 func touches_column(feet: Vector3, height: float) -> bool:
-	return touches_segment(feet - Vector3(0.0, COLUMN_SLACK, 0.0), Vector3(0.0, height + COLUMN_SLACK, 0.0))
+	return GSSimMapVolumes.touches_column(self, feet, height)
 
 
 ## Whether the segment from [param from] along [param span] touches any brush (a column seen from a volume that a

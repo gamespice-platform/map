@@ -81,19 +81,6 @@ func hurt(io: RefCounted, amount: float, at: Vector3 = Vector3.ZERO, by: Variant
 	return io._clock.breakable_hurt(io, self, amount, at, by)
 
 
-func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
-	match key_:
-		"health":
-			health = float(value)
-		"broken":
-			if broken and not bool(value) and glass != null:
-				glass.mend()
-			broken = bool(value)
-		_:
-			return false
-	return true
-
-
 func _bound() -> void:
 	if glass != null:
 		glass.authoritative = false

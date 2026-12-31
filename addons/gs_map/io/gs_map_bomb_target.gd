@@ -87,19 +87,6 @@ func state() -> Dictionary:
 	return s
 
 
-func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
-	match key_:
-		"planted_by":
-			planted_by = int(value)
-		"armed":
-			armed = bool(value)
-		"spent":
-			spent = bool(value)
-		_:
-			return false
-	return true
-
-
 func _view_changed(_key: String, _value: Variant) -> void:
 	_charge_clock.charge_view(self)
 

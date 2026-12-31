@@ -226,39 +226,6 @@ func _drive(io: RefCounted, dir: float, speed: float) -> void:
 	_motion.drive(self, io, dir, speed)
 
 
-func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
-	match key_:
-		"motion":
-			var m: Array = value
-			_from = float(m[0])
-			_to = float(m[1])
-			_t0 = int(m[2])
-			_tt = float(m[3])
-		"spin":
-			var m: Array = value
-			_a0 = float(m[0])
-			_v = float(m[1])
-			_t0 = int(m[2])
-			_last_dir = float(m[3])
-			_vf = float(m[4]) if m.size() > 4 else _v
-			_acc = float(m[5]) if m.size() > 5 else 0.0
-		"side":
-			if not (value is float or value is int):
-				return false
-			var sv := float(value)
-			if is_nan(sv) or is_inf(sv):
-				return false
-			if sv != 0.0:
-				_side = signf(sv)
-		"locked":
-			locked = bool(value)
-		"in":
-			_in = bool(value)
-		_:
-			return false
-	return true
-
-
 func _bound() -> void:
 	if node != null:
 		_base = node.transform

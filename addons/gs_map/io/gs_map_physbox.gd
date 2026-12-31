@@ -63,24 +63,6 @@ static func _pose_array(t: Transform3D) -> Array:
 	return [t.origin.x, t.origin.y, t.origin.z, q.x, q.y, q.z, q.w]
 
 
-func _apply(io: RefCounted, key_: String, value: Variant, tick: int) -> bool:
-	if key_ == "pose":
-		if not value is Array or (value as Array).size() != 7:
-			return false
-		var a: Array = value
-		_pose_target = Transform3D(Basis(Quaternion(float(a[3]), float(a[4]), float(a[5]), float(a[6])).normalized()),
-				Vector3(float(a[0]), float(a[1]), float(a[2])))
-		if not _has_target and body != null:
-			body.transform = _pose_target
-		_has_target = true
-		return true
-	if key_ == "motion":
-		motion = bool(value)
-		_apply_motion(io.authoritative)
-		return true
-	return super._apply(io, key_, value, tick)
-
-
 func state() -> Dictionary:
 	var s := super.state()
 	s["motion"] = motion

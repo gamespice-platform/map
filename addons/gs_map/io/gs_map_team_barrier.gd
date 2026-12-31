@@ -28,13 +28,6 @@ func aim(io: RefCounted, team: int) -> void:
 	io.report_state(self, "stops", stops)
 
 
-func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
-	if key_ != "stops":
-		return false
-	stops = int(value)
-	return true
-
-
 func _view_changed(_key: String, _value: Variant) -> void:
 	if node is StaticBody3D:
 		(node as StaticBody3D).collision_layer = int(layer_of.get(stops, 0)) if enabled and alive else 0
