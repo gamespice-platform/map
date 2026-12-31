@@ -135,7 +135,7 @@ static func build_async(source: Variant, hooks: Dictionary, options: Dictionary,
 ## Advances the logic one tick, then steps the volumes with [param bodies] (host only: a client's
 ## clock is set by [method apply_state] and it runs no volumes).
 func step(bodies: Array = []) -> void:
-	if volumes._native != null: volumes._native.step_world(self, bodies)
+	volumes._native.step_world(self, bodies)
 
 
 ## Adds the meshes a [code]defer_draw[/code] build left out, in one frame: the world then matches a build that drew.

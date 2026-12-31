@@ -7,7 +7,6 @@ extends RefCounted
 
 const CHANNEL := "map.io"
 const CODE_SOURCE_FORMAT := "gs-bsp-source"
-const NativeClass := preload("../core/gs_map_native.gd")
 
 ## An entity changed: [code]key[/code] is "enabled", "color" or a logic class's own value.
 signal state_changed(entity: GSMapEntity, key: String, value: Variant, tick: int)
@@ -82,7 +81,7 @@ var loop_trips := 0
 var unresolved: Dictionary = {}
 
 ## gs-sim's clock ([method advance]).
-var _clock: Object = NativeClass.make(&"GSSimMapIo", &"advance", 357)
+var _clock := GSSimMapIo.new()
 var _animated: Array = []
 ## gs-sim's placing of the movers' models, made when the map has any, and how many of [member _animated] it holds.
 var _mover_views: Object = null
@@ -286,8 +285,7 @@ func start() -> void:
 ## Moves time forward by [param ticks] and runs every event that falls due, in (tick, order).
 # native-twin: GSSimMapIo.advance
 func advance(ticks: int = 1) -> void:
-	if _clock != null:
-		_clock.advance(self, ticks)
+	_clock.advance(self, ticks)
 
 
 func seconds() -> float:
@@ -304,7 +302,7 @@ func send(target: String, input: String, param: String = "", delay: float = 0.0,
 		return GSResult.fail(GSError.CODE_INVALID, "no entity named %s" % target)
 	if not authoritative:
 		return GSResult.fail(GSError.CODE_INVALID, "a client runs no logic")
-	_enqueue(target, input, param, now + ticks_for(delay), activator, null, null, 0)
+	_clock.external(self, target, input, param, now + ticks_for(delay), activator)
 	_settle()
 	return GSResult.success()
 
@@ -429,32 +427,7 @@ func bind_world(root: Node) -> int:
 ## Entities that [param target] names: a targetname, a class name, or a [code]*[/code] pattern; the
 ## specials resolve against [param source] and [param activator].
 func resolve(target: String, source: Variant, activator: Variant) -> Array:
-	var out: Array = []
-	var lo := target.to_lower()
-	match lo:
-		"!self", "!caller":
-			if source is GSMapEntity:
-				out.append(source)
-			return out
-		"!activator":
-			if activator is GSMapEntity:
-				out.append(activator)
-			return out
-		"!player":
-			return out
-	if lo.contains("*"):
-		for e: GSMapEntity in entities:
-			if e.alive and not e.targetname.is_empty() and e.targetname.matchn(target):
-				out.append(e)
-		return out
-	for e: Variant in _by_name.get(lo, []):
-		if (e as GSMapEntity).alive:
-			out.append(e)
-	if out.is_empty():
-		for e: GSMapEntity in entities:
-			if e.alive and e.classname.to_lower() == lo:
-				out.append(e)
-	return out
+	return _clock.resolve(self, target, source, activator)
 
 
 func find(targetname: String) -> Array:
@@ -463,49 +436,17 @@ func find(targetname: String) -> Array:
 
 ## Queues every link of [param output] on [param source]. Returns how many were queued.
 func fire(source: GSMapEntity, output: String, activator: Variant, param: String = "") -> int:
-	var lo := output.to_lower()
-	var count := 0
-	var spent: Array = []
-	for link: Dictionary in source.links:
-		var times: int = link["times"]
-		if link["output"] != lo or times == 0:
-			continue
-		var depth := 0
-		var due := now + ticks_for(link["delay"])
-		if due == now and _running:
-			depth = _current_depth + 1
-		if depth > max_chain:
-			loop_trips += 1
-			GSLog.warn(CHANNEL, "output chain dropped as a loop", {
-				"from": source.targetname, "output": output, "target": link["target"], "input": link["input"]})
-			continue
-		var p: String = link["param"] if not str(link["param"]).is_empty() else param
-		_enqueue(link["target"], link["input"], p, due, activator, source, source, depth)
-		count += 1
-		if times > 0:
-			link["times"] = times - 1
-			if times - 1 == 0:
-				spent.append(link)
-	for link: Dictionary in spent:
-		source.links.erase(link)
-		GSMapEntity.state_rev += 1
-	return count
+	return _clock.fire(self, source, output, activator, param)
 
 
 ## Queues an input for an entity itself (a timer's next beat); never counted as unhandled.
 func schedule_self(entity: GSMapEntity, input: String, param: String, delay: float) -> void:
-	_enqueue("#%d" % entity.index, input, param, now + ticks_for(delay), null, entity, null, 0)
+	_clock.schedule(self, entity, input, param, delay)
 
 
 ## Removes the pending events [param source] queued (a relay's CancelPending).
 func cancel_pending(source: GSMapEntity) -> int:
-	var kept: Array = []
-	for ev: Dictionary in _queue:
-		if ev["source"] != source or str(ev["input"]).begins_with("__"):
-			kept.append(ev)
-	var removed := _queue.size() - kept.size()
-	_queue = kept
-	return removed
+	return _clock.cancel(self, source)
 
 
 func pending() -> int:
@@ -688,35 +629,8 @@ func _index_name(e: GSMapEntity) -> void:
 	(_by_name[k] as Array).append(e)
 
 
-func _enqueue(target: String, input: String, param: String, due: int, activator: Variant, source: Variant, caller: Variant, depth: int) -> void:
-	var ev := {"due": due, "seq": _seq, "target": target, "input": input, "param": param,
-			"activator": activator, "source": source, "caller": caller, "depth": depth}
-	_seq += 1
-	var i := _queue.size()
-	while i > 0 and int((_queue[i - 1] as Dictionary)["due"]) > due:
-		i -= 1
-	_queue.insert(i, ev)
-
-
 func _flush() -> void:
-	if _running:
-		return
-	_running = true
-	while not _queue.is_empty() and int((_queue[0] as Dictionary)["due"]) <= now:
-		if _tick_events >= max_events_per_tick:
-			loop_trips += 1
-			GSLog.error(CHANNEL, "too many events in one tick; dropping the rest", {"tick": now, "dropped": _queue.size()})
-			var kept: Array = []
-			for q: Dictionary in _queue:
-				if int(q["due"]) > now:
-					kept.append(q)
-			_queue = kept
-			break
-		_tick_events += 1
-		var ev: Dictionary = _queue.pop_front()
-		_current_depth = ev["depth"]
-		_deliver(ev)
-	_running = false
+	_clock.flush(self)
 
 
 ## Delivers what is due now: a game calls it after it fed bodies in, so a zero-delay reaction lands this tick.
@@ -725,26 +639,15 @@ func settle() -> void:
 
 
 func _settle() -> void:
-	_flush()
-	_views()
-	settled.emit(now)
+	_clock.settle(self)
 
 
-# native-twin: GSSimMapMovers.view
 func _views() -> void:
-	if _viewed != _animated.size():
-		_bind_views()
-	if _mover_views != null:
-		_mover_views.view(self)
+	_clock.views(self)
 
 
-## Hands gs-sim the entities that show themselves, again whenever there are more.
 func _bind_views() -> void:
-	_viewed = _animated.size()
-	if _mover_views == null and _viewed > 0:
-		_mover_views = NativeClass.make(&"GSSimMapMovers", &"view", 210)
-	if _mover_views != null:
-		_mover_views.set_movers(_animated, GSMapEntity, GSMapMoverNode)
+	_clock.bind_views(self)
 
 
 ## Puts the model of mover [param m] where it is now (a map just bound, a state just loaded).
@@ -752,46 +655,3 @@ func _bind_views() -> void:
 func show_mover(m: GSMapEntity) -> void:
 	if _mover_views != null:
 		_mover_views.show(self, m)
-
-
-func _deliver(ev: Dictionary) -> void:
-	var target: String = ev["target"]
-	var input: String = ev["input"]
-	var source: Variant = ev["caller"]
-	var activator: Variant = ev["activator"]
-	var param: String = ev["param"]
-	if source is GSMapEntity:
-		delivered_from[source.index] = int(delivered_from.get(source.index, 0)) + 1
-	if target.begins_with("#"):
-		var idx := int(target.substr(1))
-		if _by_index.has(idx):
-			(_by_index[idx] as GSMapEntity).accept(self, input, param, activator, null)
-		return
-	delivered += 1
-	var lo := target.to_lower()
-	if lo == "!activator" or lo == "!player":
-		var actor: Variant = activator
-		if lo == "!player" and player_fn.is_valid():
-			actor = player_fn.call()
-		if actor is GSMapEntity:
-			_to_entity(actor, input, param, activator, source)
-		elif actor_fn.is_valid():
-			actor_fn.call(actor, input, param, source)
-		else:
-			_missing("actor." + input.to_lower())
-		return
-	var targets := resolve(target, source, activator)
-	if targets.is_empty():
-		unresolved[target] = int(unresolved.get(target, 0)) + 1
-		return
-	for e: GSMapEntity in targets:
-		_to_entity(e, input, param, activator, source)
-
-
-func _to_entity(e: GSMapEntity, input: String, param: String, activator: Variant, caller: Variant) -> void:
-	for h: Callable in _handlers.get(e.classname.to_lower(), []):
-		if h.is_valid() and h.call(e, input, param, activator, caller):
-			return
-	if not e.accept(self, input, param, activator, caller):
-		var k := "%s|%s" % [e.classname.to_lower(), input.to_lower()]
-		unhandled[k] = int(unhandled.get(k, 0)) + 1
