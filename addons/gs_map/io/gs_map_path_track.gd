@@ -23,10 +23,3 @@ static func shut_after(io: RefCounted, mover: GSMapMover, k: int, dir: float) ->
 	var next: Dictionary = path[posmod(k + int(signf(dir)), n)]
 	var hits: Array = io.find(str(next.get("name", "")))
 	return not hits.is_empty() and hits[0] is GSMapPathTrack and not (hits[0] as GSMapPathTrack).enabled
-
-
-## The same for a train that stands [param at] metres along its path; false when it is between two corners.
-# hot-script: rules asked once as a train is told to move
-static func shut_from(io: RefCounted, mover: GSMapMover, corners: PackedFloat64Array, at: float, dir: float) -> bool:
-	var k := corners.bsearch(at - 1.0e-4)
-	return k < corners.size() and absf(corners[k] - at) <= 1.0e-4 and shut_after(io, mover, k, dir)
