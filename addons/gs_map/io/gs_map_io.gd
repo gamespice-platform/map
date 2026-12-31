@@ -454,38 +454,21 @@ func pending() -> int:
 
 
 func kill(e: GSMapEntity) -> void:
-	if not e.alive:
-		return
-	e.alive = false
-	report_state(e, "alive", false)
+	_clock.kill(self, e)
 
 
 ## Kills [param e] and the entities whose parent it is.
 func kill_hierarchy(e: GSMapEntity) -> void:
-	kill(e)
-	if e.targetname.is_empty():
-		return
-	for c: GSMapEntity in entities:
-		if c.alive and c.parentname.to_lower() == e.targetname.to_lower():
-			kill_hierarchy(c)
+	_clock.kill_hierarchy(self, e)
 
 
 func rename(e: GSMapEntity, new_name: String) -> void:
-	var old := e.targetname.to_lower()
-	if _by_name.has(old):
-		(_by_name[old] as Array).erase(e)
-	e.targetname = new_name
-	_index_name(e)
+	_clock.rename(self, e, new_name)
 
 
 ## Records a state change for listeners (and [member history] when asked).
 func report_state(e: GSMapEntity, key: String, value: Variant) -> void:
-	e._view_changed(key, value)
-	if e.animated:
-		e.tick_view(self)
-	state_changed.emit(e, key, value, now)
-	if record_history:
-		history.append({"tick": now, "entity": e.index, "name": e.targetname, "key": key, "value": value})
+	_clock.report_state(self, e, key, value)
 
 
 ## A random stream private to [param e]: same seed, same entity, same draws.
@@ -544,10 +527,7 @@ func record_client_command(e: GSMapEntity, text: String) -> Dictionary:
 
 ## The game's event callable, or a counted no-op.
 func event(kind: String, data: Dictionary) -> void:
-	if event_fn.is_valid():
-		event_fn.call(kind, data)
-	else:
-		_missing("event." + kind)
+	_clock.event(self, kind, data)
 
 
 func effect(kind: String, e: GSMapEntity, on: bool) -> void:
@@ -558,17 +538,11 @@ func effect(kind: String, e: GSMapEntity, on: bool) -> void:
 
 
 func damage(body: Variant, amount: float, kind: String, attacker: Variant) -> void:
-	if damage_fn.is_valid():
-		damage_fn.call(body, amount, kind, attacker)
-	else:
-		_missing("damage")
+	_clock.damage(self, body, amount, kind, attacker)
 
 
 func move_body(body: Variant, motion: Variant) -> void:
-	if move_fn.is_valid():
-		move_fn.call(body, motion)
-	else:
-		_missing("move_body")
+	_clock.move_body(self, body, motion)
 
 
 func carry_body(body: Variant, velocity: Vector3, mover: Variant) -> void:

@@ -100,50 +100,14 @@ func has_spawnflag(bit: int) -> bool:
 
 ## Runs one input. Returns false when this class has no such input, so the runtime can count it.
 func accept(io: RefCounted, input: String, param: String, activator: Variant, caller: Variant) -> bool:
-	if not alive:
-		return false
-	var name := input.to_lower()
-	if _input(io, name, param, activator, caller):
-		return true
-	match name:
-		"kill":
-			io.kill(self)
-		"killhierarchy":
-			io.kill_hierarchy(self)
-		"addoutput":
-			add_output(io, param)
-		"fireuser1", "fireuser2", "fireuser3", "fireuser4":
-			fire(io, "OnUser" + name.right(1), activator)
-		"enable", "turnon":
-			set_enabled(io, true)
-		"disable", "turnoff":
-			set_enabled(io, false)
-		"toggle":
-			set_enabled(io, not enabled)
-		"setparent":
-			set_parent(io, param)
-		"clearparent":
-			set_parent(io, "")
-		"color":
-			color = param.strip_edges()
-			io.report_state(self, "color", color)
-		_:
-			return false
-	return true
+	return io._clock.accept_entity(io, self, input, param, activator, caller)
 
 
 ## [code]SetParent[/code] / [code]ClearParent[/code]: the parent's name is what [code]KillHierarchy[/code] and
 ## [method GSMapIO.kill_hierarchy] follow, and a drawn node moves under the parent's drawn node when both
 ## are bound (a mover then carries it). The attachment point after the name is ignored. No per-frame cost.
 func set_parent(io: RefCounted, param: String) -> void:
-	var target := param.strip_edges().split(" ", false, 1)[0] if not param.strip_edges().is_empty() else ""
-	if target.begins_with("!"):
-		target = ""
-	if target.to_lower() == parentname.to_lower():
-		return
-	parentname = target
-	_reparent_node(io)
-	io.report_state(self, "parent", parentname)
+	io._clock.set_parent(io, self, param)
 
 
 func _reparent_node(io: RefCounted) -> void:
@@ -172,31 +136,12 @@ func fire(io: RefCounted, output: String, activator: Variant, param: String = ""
 
 
 func set_enabled(io: RefCounted, on: bool) -> void:
-	if enabled == on:
-		return
-	enabled = on
-	_enabled_changed(io, on)
-	io.report_state(self, "enabled", on)
+	io._clock.set_enabled(io, self, on)
 
 
 ## [code]AddOutput[/code]: "key value" sets a key, "OnX target:input:param:delay:times" adds a link.
 func add_output(io: RefCounted, param: String) -> void:
-	var parts := param.strip_edges().split(" ", true, 1)
-	if parts.size() < 2:
-		return
-	var k := parts[0]
-	var v := parts[1].strip_edges()
-	state_rev += 1
-	if k.to_lower().begins_with("on") and (v.count(":") >= 4 or v.count(",") >= 4):
-		var f := v.split(":" if v.count(":") >= 4 else ",")
-		links.push_front({"output": k.to_lower(), "target": f[0], "input": f[1], "param": f[2],
-				"delay": f[3].to_float(), "times": int(f[4].to_float())})
-		return
-	keys[k.to_lower()] = v
-	if k.to_lower() == "targetname":
-		io.rename(self, v)
-	else:
-		_key_changed(io, k.to_lower(), v)
+	io._clock.add_output(io, self, param)
 
 
 ## Puts [param n] under this entity's control and shows the state it already has.
@@ -294,20 +239,7 @@ func body_inside(_io: RefCounted, _info: Dictionary) -> void:
 ## [member GSMapIO.world_offset]). Parsed once and kept while the key text, scale and offset stay the same
 ## (soundscapes and fires ask every tick for every body).
 func origin(io: RefCounted) -> Vector3:
-	var text := key("origin", "0 0 0")
-	var scale: float = io.unit_scale
-	var offset: Vector3 = io.world_offset
-	if text == _origin_text and scale == _origin_scale and offset == _origin_offset:
-		return _origin_at
-	var f := text.split_floats(" ", false)
-	var at := offset
-	if f.size() >= 3:
-		at = Vector3(f[0], f[2], -f[1]) * scale + offset
-	_origin_text = text
-	_origin_scale = scale
-	_origin_offset = offset
-	_origin_at = at
-	return at
+	return io._clock.origin(io, self)
 
 
 ## A Source direction vector (x, y, z) in Godot axes.

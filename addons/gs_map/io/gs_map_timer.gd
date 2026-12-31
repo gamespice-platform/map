@@ -26,61 +26,15 @@ func on_map_spawn(io: RefCounted) -> void:
 
 
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"__timer":
-			if enabled and _armed and param == str(_gen):
-				_beat(io, activator)
-			return true
-		"refiretime":
-			_refire = param.to_float()
-			return true
-		"lowerrandombound":
-			_lo = param.to_float()
-			return true
-		"upperrandombound":
-			_hi = param.to_float()
-			return true
-		"firetimer":
-			_beat_once(io, activator)
-			return true
-		"resettimer":
-			if enabled:
-				_arm(io)
-			return true
-	return false
+	return io._clock.timer_input(io, self, name, param, activator)
 
 
 func _enabled_changed(io: RefCounted, on: bool) -> void:
-	if on:
-		_arm(io)
-	else:
-		_gen += 1
-		_armed = false
+	io._clock.timer_enabled(io, self, on)
 
 
 func _arm(io: RefCounted) -> void:
-	_gen += 1
-	_armed = true
-	# A timer never refires within the tick it fired in (Source thinks once per tick): RefireTime 0 means once per tick.
-	io.schedule_self(self, "__timer", str(_gen), maxf(_interval(io), 1.0 / float(io.rate)))
-
-
-func _interval(io: RefCounted) -> float:
-	if _random:
-		return io.stream_for(self).next_range_f(minf(_lo, _hi), maxf(_lo, _hi))
-	return _refire
-
-
-func _beat(io: RefCounted, activator: Variant) -> void:
-	_beat_once(io, activator)
-	if enabled and _armed:
-		_arm(io)
-
-
-func _beat_once(io: RefCounted, activator: Variant) -> void:
-	fire(io, "OnTimer", activator)
-	fire(io, "OnTimerHigh" if _high else "OnTimerLow", activator)
-	_high = not _high
+	io._clock.arm_timer(io, self)
 
 
 func state() -> Dictionary:

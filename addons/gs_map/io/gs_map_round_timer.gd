@@ -35,83 +35,21 @@ func _configure() -> void:
 
 
 func begin(io: RefCounted, setup: float, clock: bool, all: bool) -> void:
-	_begun = true
-	_setup_as = setup
-	_clock = clock
-	if enabled:
-		_first(io)
-	elif all:
-		fire(io, "OnSetupFinished", null)
-		fire(io, "OnRoundStart", null)
+	io._clock.round_begin(io, self, setup, clock, all)
 
 
 ## The next stage of the map: the same clock from the top. Nothing before the round has begun.
 func again(io: RefCounted) -> void:
-	if _begun:
-		_first(io)
+	io._clock.round_again(io, self)
 
 
 ## Seconds left in the phase, or -1 when it is untimed or not running.
 func seconds_left(io: RefCounted) -> float:
-	if ends < 0 or phase == PHASE_NONE or phase == PHASE_DONE:
-		return -1.0
-	return float(_ticks_left(io)) / float(io.rate)
+	return io._clock.round_left(io, self)
 
 
-func _ticks_left(io: RefCounted) -> int:
-	return _left if paused else maxi(ends - int(io.now), 0)
-
-
-func _first(io: RefCounted) -> void:
-	var setup := setup_length
-	if setup > 0.0 and _setup_as >= 0.0:
-		setup = _setup_as
-	if setup > 0.0:
-		phase = PHASE_SETUP
-		_run(io, setup)
-		fire(io, "OnSetupStart", null)
-		return
-	if setup_length > 0.0:
-		fire(io, "OnSetupFinished", null)
-	_round(io)
-
-
-func _round(io: RefCounted) -> void:
-	phase = PHASE_ROUND
-	_run(io, length if _clock else 0.0)
-	fire(io, "OnRoundStart", null)
-
-
-## Sets the phase to end in [param seconds] and queues its marks; 0 leaves it untimed.
-func _run(io: RefCounted, seconds: float) -> void:
-	_gen += 1
-	if seconds <= 0.0:
-		ends = -1
-		_report(io)
-		return
-	var ticks: int = io.ticks_for(seconds)
-	ends = int(io.now) + ticks
-	_left = ticks
-	# A paused setup would never open its gates in a game that does not run the round clock.
-	if paused and (_clock or phase == PHASE_ROUND):
-		_report(io)
-		return
-	paused = false
-	for m: int in MARKS:
-		if float(m) < seconds:
-			io.schedule_self(self, "__mark", "%d:%d" % [_gen, m], seconds - float(m))
-	io.schedule_self(self, "__end", str(_gen), seconds)
-	_report(io)
-
-
-func _report(io: RefCounted) -> void:
-	io.report_state(self, "clock", _clock_state())
-	_tell(io)
-
-
-## The event a game holds its objectives and draws its setup clock by; a client hears it as the state arrives.
 func _tell(io: RefCounted) -> void:
-	io.event("round_phase", {"entity": index, "phase": phase, "ends": ends, "left": seconds_left(io)})
+	io._clock.round_tell(io, self)
 
 
 func _clock_state() -> Array:
@@ -119,88 +57,11 @@ func _clock_state() -> Array:
 
 
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"__mark":
-			var at := param.split(":")
-			if int(at[0]) == _gen:
-				fire(io, str(MARKS[int(at[1])]), activator)
-		"__end":
-			if int(param) == _gen:
-				_end(io)
-		"pause":
-			if not paused:
-				_left = _ticks_left(io)
-				paused = true
-				_gen += 1
-				_report(io)
-		"resume":
-			if paused:
-				paused = false
-				if _phase_is_timed():
-					_run(io, float(_left) / float(io.rate))
-		"settime":
-			if _phase_is_timed():
-				_run(io, maxf(param.to_float(), 0.0))
-		"addtime":
-			_add(io, param.to_float())
-		"addteamtime":
-			# "<team> <seconds>": the team is only named in the announcement.
-			var words := param.strip_edges().split(" ", false)
-			if words.size() == 2:
-				_add(io, words[1].to_float())
-		"setmaxtime":
-			max_length = maxf(param.to_float(), 0.0)
-		"setsetuptime":
-			setup_length = maxf(param.to_float(), 0.0)
-			if phase == PHASE_SETUP and setup_length > 0.0:
-				_run(io, setup_length)
-		"restart":
-			again(io)
-		"autocountdown", "showinhud":
-			pass
-		_:
-			return false
-	return true
-
-
-func _phase_is_timed() -> bool:
-	return ends >= 0 and (phase == PHASE_SETUP or phase == PHASE_ROUND)
-
-
-func _add(io: RefCounted, seconds: float) -> void:
-	if not _phase_is_timed():
-		return
-	var to := float(_ticks_left(io)) / float(io.rate) + seconds
-	if max_length > 0.0:
-		to = minf(to, max_length)
-	_run(io, maxf(to, 1.0 / float(io.rate)))
-
-
-func _end(io: RefCounted) -> void:
-	if phase == PHASE_SETUP:
-		fire(io, "OnSetupFinished", null)
-		_round(io)
-		return
-	phase = PHASE_DONE
-	ends = -1
-	_gen += 1
-	fire(io, "OnFinished", null)
-	_report(io)
+	return io._clock.timer_input(io, self, name, param, activator)
 
 
 func _enabled_changed(io: RefCounted, on: bool) -> void:
-	if not io.authoritative or not _begun:
-		return
-	if not on:
-		_left = _ticks_left(io)
-		_gen += 1
-		return
-	# Enable also resumes, as the original does.
-	paused = false
-	if phase == PHASE_NONE:
-		_first(io)
-	elif _phase_is_timed():
-		_run(io, float(_left) / float(io.rate))
+	io._clock.timer_enabled(io, self, on)
 
 
 func _apply(io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:

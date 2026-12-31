@@ -35,38 +35,12 @@ func interval() -> float:
 
 
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"__beat":
-			if enabled and param == str(_gen) and interval() > 0.0:
-				_count += 1
-				var in_bar := (_count - 1) % beats_per_bar
-				io.event("beat", {"entity": index, "beat": _count, "bar": (_count - 1) / beats_per_bar, "in_bar": in_bar,
-						"downbeat": in_bar == 0, "bpm": _bpm})
-				fire(io, "OnBeat", activator, str(_count))
-				io.schedule_self(self, "__beat", str(_gen), interval())
-			return true
-		"setbpm":
-			_bpm = clampf(param.to_float(), 0.0, MAX_BPM)
-			_arm(io)
-			return true
-		"start":
-			_arm(io)
-			return true
-		"stop":
-			_gen += 1
-			return true
-	return false
+	return io._clock.timer_input(io, self, name, param, activator)
 
 
 func _enabled_changed(io: RefCounted, on: bool) -> void:
-	if on:
-		_arm(io)
-	else:
-		_gen += 1
+	io._clock.timer_enabled(io, self, on)
 
 
 func _arm(io: RefCounted) -> void:
-	_gen += 1
-	_count = 0
-	if enabled and interval() > 0.0:
-		io.schedule_self(self, "__beat", str(_gen), interval())
+	io._clock.arm_timer(io, self)
