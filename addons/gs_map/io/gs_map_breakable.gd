@@ -78,68 +78,11 @@ func is_breakable() -> bool:
 
 ## Damage from the game; the authority only. Returns true when it broke.
 func hurt(io: RefCounted, amount: float, at: Vector3 = Vector3.ZERO, by: Variant = null) -> bool:
-	if not io.authoritative or not is_breakable() or amount <= 0.0 or amount < min_damage:
-		return false
-	health -= amount
-	fire(io, "OnTakeDamage", by)
-	if health <= 0.0:
-		health = 0.0
-		_break(io, by, at)
-		return true
-	fire(io, "OnHealthChanged", by, str(health))
-	io.report_state(self, "health", health)
-	return false
+	return io._clock.breakable_hurt(io, self, amount, at, by)
 
 
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	# Ignite has no fire model: a documented no-op, answered here (outside the match) so it is not counted as missing at
-	# run time but stays in the converter's inputs_unimplemented list.
-	if name == "ignite" or name == "ignitelifetime" or name == "ignitenumhitpoints":
-		return true
-	match name:
-		"break", "shatter":
-			_break(io, activator, Vector3.ZERO)
-		"sethealth":
-			health = maxf(param.to_float(), 0.0)
-			max_health = maxf(max_health, health)
-			fire(io, "OnHealthChanged", activator, str(health))
-			io.report_state(self, "health", health)
-			if health <= 0.0 and not broken:
-				_break(io, activator, Vector3.ZERO)
-		"addhealth":
-			health += param.to_float()
-			fire(io, "OnHealthChanged", activator, str(health))
-			io.report_state(self, "health", health)
-		"removehealth":
-			hurt(io, param.to_float(), Vector3.ZERO, activator)
-		"enablemotion", "disablemotion":
-			# A drawn rigid body is freed or held; with no body bound this is a no-op (nothing to move).
-			if node is RigidBody3D:
-				(node as RigidBody3D).freeze = name == "disablemotion"
-		"enable":
-			_damage_blocked = false
-			return true
-		"disable":
-			_damage_blocked = true
-			return true
-		_:
-			return false
-	return true
-
-
-func _break(io: RefCounted, by: Variant, at: Vector3) -> void:
-	if broken:
-		return
-	broken = true
-	_hit_at = at
-	health = 0.0
-	fire(io, "OnBreak", by)
-	var drop := int(key_float("spawnobject"))
-	if drop > 0:
-		io.event("spawn_object", {"entity": index, "name": targetname, "object": drop, "at": at})
-	io.report_state(self, "broken", true)
-	io.effect("break", self, true)
-	io.kill(self)
+	return io._clock.breakable_input(io, self, name, param, activator)
 
 
 func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
@@ -161,18 +104,7 @@ func _bound() -> void:
 
 
 func _view_changed(key_: String, value: Variant) -> void:
-	if key_ == "broken" and bool(value):
-		if glass != null:
-			glass.apply_broken(_hit_at if _hit_at != Vector3.ZERO or node == null or not node.is_inside_tree() else node.global_position)
-		if node != null:
-			set_active(node, false)
-		return
-	if key_ == "alive" and glass != null and not broken:
-		if bool(value):
-			glass.mend()
-		else:
-			glass.remove()
-	super._view_changed(key_, value)
+	GSSimMapIo.breakable_view(self, key_, value)
 
 
 func state() -> Dictionary:

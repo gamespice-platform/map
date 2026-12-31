@@ -29,6 +29,7 @@ var model: int = -1
 var visual: Node3D = null
 ## Material of the shards; the converter's glass look when null.
 var shard_material: Material = null
+var _default_shards: Material = null
 
 ## [code](amount, at, attacker) -> bool[/code], set by the map logic that owns this pane ([method GSMapWorld.bind_panes]):
 ## every hit goes there, and it says when the pane breaks.
@@ -44,6 +45,8 @@ const PANE_GROUP := &"gs_map_glass"
 
 func _enter_tree() -> void:
 	add_to_group(PANE_GROUP)
+	if shard_count > 0 and shard_material == null:
+		_default_shards = _MESH_GLASS.glass_material(kind)
 
 ## Group of a drawn glass model's node; a pane with no [member visual] finds its own by model number.
 const VISUAL_GROUP := &"gs_map_glass_visual"
@@ -55,106 +58,27 @@ func is_broken() -> bool:
 
 ## Takes [param amount] off health on the authoritative end; breaks at zero. Returns whether it broke.
 func hurt(amount: float, at: Vector3 = Vector3.ZERO, by: StringName = &"") -> bool:
-	if hurt_fn.is_valid():
-		return not _broken and bool(hurt_fn.call(amount, at, null))
-	if _broken or not authoritative or amount <= 0.0:
-		return false
-	_remember()
-	health -= amount
-	if health > 0.0:
-		damaged.emit(health, by)
-		return false
-	_shatter(at if at != Vector3.ZERO else global_position, by)
-	return true
+	return GSSimMapIo.glass_hurt(self, amount, at, by, null)
 
 
 ## [method hurt] by a shot, whose [param attacker] the map logic hears of.
 func shot(amount: float, at: Vector3, _direction: Vector3, attacker: Variant) -> bool:
-	if hurt_fn.is_valid():
-		return not _broken and bool(hurt_fn.call(amount, at, attacker))
-	return hurt(amount, at, &"bullet")
+	return GSSimMapIo.glass_hurt(self, amount, at, &"bullet", attacker)
 
 
 ## Gone without a sound or a shard: the map took it away.
 func remove() -> void:
-	if not _broken:
-		_vanish()
+	GSSimMapIo.glass_remove(self)
 
 
 ## Breaks it outright without checking authority: the host's word, or a map's own trigger.
 func apply_broken(at: Vector3 = Vector3.ZERO, by: StringName = &"") -> void:
-	if not _broken:
-		_shatter(at if at != Vector3.ZERO else global_position, by)
-
-
-func _remember() -> void:
-	if _whole.is_empty():
-		_whole = [health, collision_layer, collision_mask]
+	GSSimMapIo.glass_break(self, at, by)
 
 
 ## Whole again, as a round restart leaves it: solid, drawn and with its first health.
 func mend() -> void:
-	if _whole.is_empty():
-		return
-	health = float(_whole[0])
-	set_deferred(&"collision_layer", int(_whole[1]))
-	set_deferred(&"collision_mask", int(_whole[2]))
-	if visual != null:
-		visual.visible = true
-	_broken = false
-	_whole = []
-
-
-func _shatter(at: Vector3, by: StringName) -> void:
-	_vanish()
-	if is_inside_tree():
-		_burst(at)
-	broken.emit(at, by)
-
-
-func _vanish() -> void:
-	_remember()
-	_broken = true
-	health = 0.0
-	set_deferred(&"collision_layer", 0)
-	set_deferred(&"collision_mask", 0)
-	if visual == null and is_inside_tree():
-		for n in get_tree().get_nodes_in_group(VISUAL_GROUP):
-			if int(n.get_meta(&"model", -2)) == model:
-				visual = n as Node3D
-	if visual != null:
-		visual.visible = false
-
-
-func _burst(at: Vector3) -> void:
-	if shard_count > 0:
-		var p := CPUParticles3D.new()
-		var quad := QuadMesh.new()
-		quad.size = Vector2(0.07, 0.07)
-		quad.material = shard_material if shard_material != null else _MESH_GLASS.glass_material(kind)
-		p.mesh = quad
-		p.amount = shard_count
-		p.one_shot = true
-		p.explosiveness = 1.0
-		p.lifetime = 1.4
-		p.direction = Vector3.DOWN
-		p.spread = 70.0
-		p.initial_velocity_min = 0.6
-		p.initial_velocity_max = 2.5
-		p.gravity = Vector3(0, -9.8, 0)
-		p.angular_velocity_min = -360.0
-		p.angular_velocity_max = 360.0
-		p.emitting = true
-		get_parent().add_child(p)
-		p.global_position = at
-		get_tree().create_timer(p.lifetime + 0.5).timeout.connect(p.queue_free)
-	if break_sound != null:
-		var a := AudioStreamPlayer3D.new()
-		a.stream = break_sound
-		get_parent().add_child(a)
-		a.global_position = at
-		a.finished.connect(a.queue_free)
-		a.play()
+	GSSimMapIo.glass_mend(self)
 
 
 func describe() -> Dictionary:

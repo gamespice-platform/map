@@ -189,12 +189,7 @@ func hears_shots() -> bool:
 
 ## A shot at a button or door: fires OnDamaged, and a button flagged "damage activates" (512) is pressed.
 func shot(io: RefCounted, amount: float, by: Variant) -> bool:
-	if mover == null or not alive or amount <= 0.0:
-		return false
-	fire(io, "OnDamaged", by)
-	if mover.kind in [GSMapMover.KIND_BUTTON, GSMapMover.KIND_HINGE_BUTTON] and has_spawnflag(512) and not locked:
-		_press(io, by)
-	return true
+	return io._clock.mover_shot(io, self, amount, by)
 
 
 func _press(io: RefCounted, activator: Variant) -> void:

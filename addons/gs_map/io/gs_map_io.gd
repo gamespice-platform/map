@@ -357,16 +357,7 @@ func use(index: int, activator: Variant = null) -> GSResult:
 ## Damage from the game to the breakable or button with the map's [param index] (the authority only).
 ## Returns true when it broke or a button took the shot.
 func hurt(index: int, amount: float, at: Vector3 = Vector3.ZERO, by: Variant = null) -> bool:
-	var e: Variant = _by_index.get(index)
-	if authoritative and e is GSMapMoverNode:
-		var shot: bool = (e as GSMapMoverNode).shot(self, amount, by)
-		_settle()
-		return shot
-	if not authoritative or not e is GSMapBreakable:
-		return false
-	var broke: bool = (e as GSMapBreakable).hurt(self, amount, at, by)
-	_settle()
-	return broke
+	return _clock.hurt_entity(self, index, amount, at, by)
 
 
 ## Gives the movers their records (a [GSMapEntities].movers list); returns how many entities took one.

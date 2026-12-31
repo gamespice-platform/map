@@ -252,29 +252,7 @@ func light_with(environment: Environment, lamps: Array = [], sun: DirectionalLig
 ## Returns the entity index it hurt, or -1.
 func shoot(space: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, amount: float, by: Variant = null,
 		mask: int = 0xFFFFFFFF, limit: float = -1.0) -> int:
-	if not io.authoritative or space == null or amount <= 0.0:
-		return -1
-	var query := PhysicsRayQueryParameters3D.create(from, to, mask)
-	var hit := space.intersect_ray(query)
-	if hit.is_empty() or (limit >= 0.0 and from.distance_to(hit["position"] as Vector3) > limit + 0.01):
-		return -1
-	var node: Node = hit["collider"] as Node
-	var model := -1
-	while node != null and node != self:
-		if node is GSMapGlass:
-			model = (node as GSMapGlass).model
-			break
-		if node.has_meta(&"model"):
-			model = int(node.get_meta(&"model"))
-			break
-		node = node.get_parent()
-	if model <= 0:
-		return -1
-	for e: GSMapEntity in io.entities:
-		if (e is GSMapBreakable or e is GSMapMoverNode) and e.key("model") == "*%d" % model:
-			io.hurt(e.index, amount, hit["position"] as Vector3, by)
-			return e.index
-	return -1
+	return io._clock.shoot_map(self, space, from, to, amount, by, mask, limit) if space != null else -1
 
 
 ## Lets a joining peer in: it gets the whole state now and every change after (host only).
@@ -498,8 +476,7 @@ func bind_panes(panes: Array[GSMapGlass]) -> int:
 		owner_of.glass = pane
 		pane.authoritative = false
 		if io.authoritative:
-			pane.hurt_fn = func(amount: float, at: Vector3, by: Variant) -> bool:
-				return io.hurt(owner_of.index, amount, at, by)
+			pane.hurt_fn = io._clock.hurt_pane.bind(io, owner_of.index)
 		if owner_of.broken:
 			pane.apply_broken()
 		elif not owner_of.alive:
