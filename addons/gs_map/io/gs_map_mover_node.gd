@@ -158,28 +158,24 @@ func _input(io: RefCounted, name: String, param: String, activator: Variant, _ca
 
 ## What pressing it would do now: "ready", "pressed" (a button still in, waiting to come out), "locked" or "".
 func use_state() -> StringName:
-	if mover == null or not alive or not mover.use:
-		return &""
-	if locked:
-		return &"locked"
-	if mover.kind in [GSMapMover.KIND_BUTTON, GSMapMover.KIND_HINGE_BUTTON] and _in and not mover.toggle:
-		return &"pressed"
-	return &"ready"
+	return GSSimMapIo.new().mover_state(self)
 
 
 ## A body used or touched it: a button presses, a door opens, and a use may shut it again; locked ones fire OnLockedUse.
 ## A touch never shuts a door: whoever stands in the open doorway still touches where it stood.
 func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
+	if use:
+		return io._clock.mover_touch(io, self, activator)
 	if mover == null or not alive:
 		return false
-	if (use and not mover.use) or (not use and not mover.touch):
+	if not mover.touch:
 		return false
 	if locked:
 		fire(io, "OnUseLocked" if mover.kind.ends_with("button") else "OnLockedUse", activator)
 		return true
 	if mover.kind in [GSMapMover.KIND_BUTTON, GSMapMover.KIND_HINGE_BUTTON]:
 		_press(io, activator)
-	elif _to < 1.0 or use and (mover.toggle or mover.wait < 0.0):
+	elif _to < 1.0:
 		accept(io, "Toggle", "", activator, null)
 	return true
 

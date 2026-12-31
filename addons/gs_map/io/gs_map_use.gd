@@ -32,6 +32,8 @@ var defuse_time := 3.0
 ## (alive, and near enough). Unset: yes.
 var hold_fn := Callable()
 
+var _use_layer := use_layer
+var _use_clock := GSSimMapIo.new()
 var _world: GSMapWorld
 var _by_model: Dictionary = {}
 var _next_ok: Dictionary = {}
@@ -55,6 +57,7 @@ func _init(world: GSMapWorld = null) -> void:
 ## Points this at another world (a game keeps one GSMapUse, and its cvars, across map changes).
 func attach(world: GSMapWorld) -> void:
 	_world = world
+	_use_layer = use_layer
 	_by_model.clear()
 	_next_ok.clear()
 	_holding.clear()
@@ -64,33 +67,9 @@ func attach(world: GSMapWorld) -> void:
 ## The prompt a game draws: `{index, label, state, distance, in_range, entity}` for the usable thing the ray from [param from] along [param dir] hits first, or an empty dictionary.
 ## [param state] is `ready`, `pressed` (a button waiting to come out), `locked`, `plant` or `defuse`; [param team] is the looker's Source team, 0 for none.
 func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude: Array[RID] = [], team: int = 0) -> Dictionary:
-	if _world == null or space == null or dir == Vector3.ZERO:
+	if _world == null or space == null:
 		return {}
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (reach + 4.0), mask | use_layer)
-	q.exclude = exclude
-	var hit := space.intersect_ray(q)
-	if hit.is_empty():
-		return {}
-	var e := _entity_of(hit["collider"] as Node)
-	if e == null:
-		# A game's static copy of the map's brushes can wrap a button's own body; look through it a hand's width.
-		var through := PhysicsRayQueryParameters3D.create(from, from + dir.normalized() * (reach + 4.0), mask | use_layer)
-		var skip: Array[RID] = exclude.duplicate()
-		skip.append((hit["collider"] as CollisionObject3D).get_rid())
-		through.exclude = skip
-		var again := space.intersect_ray(through)
-		if again.is_empty() or from.distance_to(again["position"] as Vector3) > from.distance_to(hit["position"] as Vector3) + SEE_THROUGH:
-			return {}
-		e = _entity_of(again["collider"] as Node)
-		if e == null:
-			return {}
-		hit = again
-	var state := e.use_state_for(team)
-	if state == &"":
-		return {}
-	var d := from.distance_to(hit["position"] as Vector3)
-	return {"index": e.index, "entity": e, "state": state, "distance": d, "in_range": d <= reach,
-		"label": _label(e, state), "at": hit["position"]}
+	return _use_clock.aim_use(self, space, from, dir, exclude, team)
 
 
 ## Presses what the ray hits for [param user] (any key; the cooldown is per user and entity). Host only.
@@ -110,40 +89,15 @@ func press(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, user: 
 ## [param team] is the presser's Source team, 0 for none.
 ## The same press for an entity already chosen (a bot that knows which button it wants, or a test).
 func press_entity(index: int, user: Variant, activator: Variant = null, at: Vector3 = Vector3.ZERO, team: int = 0) -> GSResult:
-	var io := _world.io
-	var e := io.entity_of(index)
-	var state := e.use_state_for(team) if e != null else &""
-	if state == &"":
-		return GSResult.fail(GSError.CODE_INVALID, "entity %d cannot be used" % index)
-	var key := "%s:%d" % [str(user), index]
-	if io.now < int(_next_ok.get(key, -1)):
-		return GSResult.fail(GSError.CODE_STATE, "cooling down")
-	if state == &"pressed":
-		return GSResult.fail(GSError.CODE_STATE, "still in")
-	_next_ok[key] = io.now + io.ticks_for(cooldown)
-	var seconds := hold_time(state)
-	if seconds > 0.0 and e is GSMapBombTarget:
-		if (e as GSMapBombTarget).holding(user):
-			return GSResult.fail(GSError.CODE_STATE, "at it already")
-		_holding[user] = e
-		(e as GSMapBombTarget).hold(io, user, activator if activator != null else user, team, seconds,
-				hold_fn.bind(user, e) if hold_fn.is_valid() else Callable())
-		return GSResult.success(e)
-	io.user_team = team
-	var res := io.use(index, activator if activator != null else user)
-	io.user_team = 0
-	GSLog.debug(CHANNEL, "use pressed", {"entity": index, "state": str(state), "ok": res.ok})
-	if res.ok and effect_fn.is_valid():
-		effect_fn.call(&"locked" if state == &"locked" else (&"toggle" if e is GSMapMoverNode and (e as GSMapMoverNode).mover.toggle else &"press"), e, at)
-	return res
+	var result: Dictionary = _use_clock.press_use(self, index, user, activator, at, team)
+	if result.has("error"):
+		return GSResult.fail(GSError.CODE_INVALID if result.get("invalid", false) else GSError.CODE_STATE, result["error"])
+	return GSResult.success(result["entity"]) if result.has("entity") else GSResult.success()
 
 
 ## [param user] let go of the use key (or died, or left): a charge half set or half taken off stays as it was.
 func release(user: Variant) -> void:
-	var e: GSMapBombTarget = _holding.get(user)
-	if e != null:
-		var _early := e.let_go(user)
-		var _was := _holding.erase(user)
+	_use_clock.release_use(self, user)
 
 
 ## Seconds the key is held for [param state]; 0 for what one press does.
@@ -217,19 +171,4 @@ func _sync_io() -> void:
 ## True when the server would press [param info] (an [method aim] result) now: in reach by the current [member reach], and not a button still in.
 ## The prompt and [method press] both ask this, so they cannot disagree.
 func in_reach(info: Dictionary) -> bool:
-	return not info.is_empty() and float(info.get("distance", INF)) <= reach and info.get("state", &"") != &""
-
-
-func _entity_of(node: Node) -> GSMapEntity:
-	while node != null and node != _world:
-		if node.has_meta(&"map_entity"):
-			return _world.io.entity_of(int(node.get_meta(&"map_entity")))
-		if node.has_meta(&"model"):
-			var model := int(node.get_meta(&"model"))
-			if _by_model.is_empty():
-				for c: GSMapEntity in _world.io.entities:
-					if c is GSMapMoverNode and c.key("model").begins_with("*"):
-						_by_model[int(c.key("model").substr(1))] = c
-			return _by_model.get(model) as GSMapMoverNode
-		node = node.get_parent()
-	return null
+	return _use_clock.reach_use(self, info)

@@ -26,6 +26,7 @@ var _holds := {}
 var _hold_of := {}
 ## Counts holds, so one let go of early is not heard when its time comes.
 var _hold := 0
+var _charge_clock := GSSimMapIo.new()
 
 
 ## Source team number that may set a charge here; 0 for either side.
@@ -37,134 +38,44 @@ func bombing_team() -> int:
 ## Nothing is on it: [code]plant[/code]; a charge is: [code]defuse[/code]; switched off or spent: empty.
 # hot-script: rules a charge set or taken off by a key press
 func use_state() -> StringName:
-	if not alive or not enabled or spent:
-		return &""
-	return &"defuse" if armed else &"plant"
+	return _charge_clock.charge_state(self, 0)
 
 
 ## [method use_state] for one side; 0 is a body of no side, which may do either.
 # hot-script: rules a charge set or taken off by a key press
 func use_state_for(team: int) -> StringName:
-	var st := use_state()
-	if st == &"" or team == 0:
-		return st
-	if armed:
-		return st if planted_by != team else &""
-	return st if bombing_team() in [0, team] else &""
+	return _charge_clock.charge_state(self, team)
 
 
-# hot-script: rules a charge set or taken off by a key press
 func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
-	var team: int = io.user_team
-	if not use or use_state_for(team) == &"":
-		return false
-	if armed:
-		_set_armed(io, false)
-		# The game's own name for it and the one Valve's maps were written with.
-		fire(io, "OnBombDefused", activator)
-		fire(io, "OnBombDisarmed", activator)
-		io.event("bomb_defused", _data(io, activator))
-		return true
-	planted_by = team if team != 0 else bombing_team()
-	_set_armed(io, true)
-	_fuse += 1
-	io.schedule_self(self, "__fuse", str(_fuse), FUSE)
-	fire(io, "OnBombPlanted", activator)
-	io.event("bomb_planted", _data(io, activator))
-	return true
+	return use and io._clock.charge_touch(io, self, activator)
 
 
 ## [param user] of side [param team] starts holding the key: after [param seconds] the charge goes on or comes off, unless
 ## [method let_go] came first, the target changed under it, or [param still] ([code]() -> bool[/code]) says the user cannot go on.
 # hot-script: rules a charge set or taken off by a key press
 func hold(io: RefCounted, user: Variant, activator: Variant, team: int, seconds: float, still: Callable = Callable()) -> void:
-	_hold += 1
-	_hold_of[user] = _hold
-	_holds[_hold] = {"user": user, "team": team, "still": still, "activator": activator, "state": use_state_for(team), "fuse": _fuse}
-	io.schedule_self(self, "__held", str(_hold), seconds)
+	io._clock.charge_hold(io, self, user, activator, team, seconds, still)
 
 
 ## [param user] let go of the key; true when a hold ended early by it.
 # hot-script: rules a charge set or taken off by a key press
 func let_go(user: Variant) -> bool:
-	var _ended := _holds.erase(_hold_of.get(user, -1))
-	return _hold_of.erase(user)
+	return _charge_clock.charge_release(self, user)
 
 
 func holding(user: Variant) -> bool:
 	return _hold_of.has(user)
 
 
-# hot-script: rules a charge set or taken off by a key press
-func _held(io: RefCounted, n: int) -> void:
-	if not _holds.has(n):
-		return
-	var h: Dictionary = _holds[n]
-	var _ended := let_go(h["user"])
-	var still: Callable = h["still"]
-	# A target planted, defused or blown meanwhile is another job than the one begun.
-	if use_state_for(int(h["team"])) != h["state"] or _fuse != int(h["fuse"]) or (still.is_valid() and not still.call()):
-		return
-	io.user_team = int(h["team"])
-	var _done := touched(io, h["activator"], true)
-	io.user_team = 0
-
-
 func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"__held":
-			_held(io, int(param))
-		"__fuse":
-			if armed and enabled and int(param) == _fuse:
-				_explode(io, activator)
-		"enable":
-			_set_spent(io, false)
-			set_enabled(io, true)
-		"disable":
-			_set_armed(io, false)
-			set_enabled(io, false)
-		_:
-			return false
-	return true
-
-
-func _explode(io: RefCounted, activator: Variant) -> void:
-	_set_armed(io, false)
-	_set_spent(io, true)
-	fire(io, "OnBombExploded", activator)
-	io.event("bomb_exploded", _data(io, activator))
-	io.effect("explosion", self, true)
-	io.area_damage.append({"origin": origin(io), "radius": BLAST_RADIUS * io.unit_scale, "amount": BLAST_DAMAGE,
-			"kind": "blast", "source": self, "activator": activator})
+	return io._clock.charge_input(io, self, name, param, activator)
 
 
 ## The map entity of the control point its blast wins, -1 for none.
 # hot-script: rules a charge set or taken off by a key press
 func wins(io: RefCounted) -> int:
-	var target := key("target_control_point")
-	var found: Array = [] if target.is_empty() else io.find(target)
-	return -1 if found.is_empty() else (found[0] as GSMapEntity).index
-
-
-## What a game is told: the control point the blast wins (its map entity, -1 for none) and the seconds it adds to the round.
-# hot-script: rules a charge set or taken off by a key press
-func _data(io: RefCounted, activator: Variant) -> Dictionary:
-	return {"entity": index, "name": targetname, "origin": origin(io), "team": planted_by, "point": wins(io),
-			"add_seconds": key_float("add_timer_seconds"), "fuse": FUSE, "by": activator}
-
-
-# hot-script: rules a charge set or taken off by a key press
-func _set_armed(io: RefCounted, on: bool) -> void:
-	if armed != on:
-		armed = on
-		io.report_state(self, "planted_by", planted_by)
-		io.report_state(self, "armed", on)
-
-
-func _set_spent(io: RefCounted, on: bool) -> void:
-	if spent != on:
-		spent = on
-		io.report_state(self, "spent", on)
+	return io._clock.charge_wins(io, self)
 
 
 ## The fuse's and the hold's numbers go on over a round restart, so no old one can match a new one.
@@ -194,13 +105,7 @@ func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
 
 
 func _view_changed(_key: String, _value: Variant) -> void:
-	if node == null:
-		return
-	set_active(node, use_state() != &"")
-	for c in node.get_children():
-		if c is GeometryInstance3D:
-			# A free target is a ghost of the charge that goes there.
-			(c as GeometryInstance3D).transparency = 0.0 if armed else 0.65
+	_charge_clock.charge_view(self)
 
 
 ## The charge's place in the world: a box only the use key's ray meets, drawn when [param draw]. Its owner adds it to the tree.

@@ -349,10 +349,8 @@ func touch(index: int, activator: Variant = null) -> GSResult:
 func use(index: int, activator: Variant = null) -> GSResult:
 	if not authoritative:
 		return GSResult.fail(GSError.CODE_INVALID, "a client runs no logic")
-	var e: Variant = _by_index.get(index)
-	if not e is GSMapEntity or not (e as GSMapEntity).touched(self, activator, true):
+	if not _clock.use_entity(self, index, activator):
 		return GSResult.fail(GSError.CODE_INVALID, "entity %d cannot be used" % index)
-	_settle()
 	return GSResult.success()
 
 
