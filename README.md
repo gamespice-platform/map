@@ -2,6 +2,8 @@
 
 Maps as content, not as builds. One Godot game can carry a hundred maps and switch between them under live players. GameSpice Map gives you a map catalogue, a rotation with a cooldown, a time limit with rock-the-vote, nominations and voting, a loader that turns a map into a scene, and tools for drawing converted BSP maps. Part of TMC's open source [**GameSpice**](https://gamespice.net) collection (MIT licence).
 
+Requires Godot 4.7+.
+
 > gs-map is a [GameSpice](https://gamespice.net) addon, MIT licensed, built with Claude Code. Test it with `examples/map_selftest.tscn`. Every map in [Zee's Games](https://zeesgames.com) goes through it on live servers, so it runs under real players.
 
 ## In game
