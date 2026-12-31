@@ -28,13 +28,6 @@ func aim(io: RefCounted, team: int) -> void:
 	io.report_state(self, "stops", stops)
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	if name != "setteam" or classname.to_lower() == "func_respawnroomvisualizer":
-		return false
-	aim(io, param.to_int())
-	return true
-
-
 func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
 	if key_ != "stops":
 		return false

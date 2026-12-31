@@ -13,19 +13,6 @@ func _configure() -> void:
 		enabled = false
 
 
-func _input(io: RefCounted, name: String, _param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"enablepath":
-			set_enabled(io, true)
-		"disablepath":
-			set_enabled(io, false)
-		"togglepath":
-			set_enabled(io, not enabled)
-		_:
-			return false
-	return true
-
-
 ## True when the corner after number [param k] in direction [param dir] is a disabled path_track.
 # hot-script: rules asked once as a train reaches a corner or is told to move
 static func shut_after(io: RefCounted, mover: GSMapMover, k: int, dir: float) -> bool:

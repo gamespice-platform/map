@@ -11,14 +11,6 @@ const NativeClass := preload("../core/gs_map_native.gd")
 static var _native: Object = NativeClass.make(&"GSSimMapFilter", &"passes", 385)
 
 
-func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
-	if name != "testactivator":
-		return false
-	var info: Dictionary = activator if activator is Dictionary else {"name": str(activator) if activator != null else ""}
-	fire(io, "OnPass" if passes(io, info) else "OnFail", activator)
-	return true
-
-
 ## True when [param info] passes this filter; [code]negated[/code] flips the answer.
 func passes(io: RefCounted, info: Dictionary, depth: int = 0) -> bool:
 	return _native == null or _native.passes(self, io, info, depth)

@@ -10,25 +10,3 @@ var team := 0
 
 func _configure() -> void:
 	team = int(key_float("teamnum", key_float("team")))
-
-
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"roundwin":
-			fire(io, "OnRoundWin", activator)
-			_won(io, team)
-		"setteam":
-			team = int(param)
-		"setwinner", "setwinnerandforcecaps":
-			_won(io, int(param))
-		"setowner":
-			io.event("point_owner", {"entity": index, "name": targetname, "team": int(param)})
-		"setlocked":
-			io.event("point_locked", {"entity": index, "name": targetname, "locked": int(param) != 0})
-		_:
-			return false
-	return true
-
-
-func _won(io: RefCounted, side: int) -> void:
-	io.event("round_win", {"entity": index, "name": targetname, "team": side})

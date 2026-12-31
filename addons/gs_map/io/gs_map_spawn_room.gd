@@ -9,13 +9,5 @@ const OTHER: Dictionary[int, int] = {2: 3, 3: 2}
 var barriers: Array[GSMapTeamBarrier] = []
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	if name != "setteam":
-		return false
-	for b: GSMapTeamBarrier in barriers:
-		b.aim(io, int(OTHER.get(param.to_int(), 0)))
-	return true
-
-
 func reset_keeps() -> PackedStringArray:
 	return super.reset_keeps() + PackedStringArray(["barriers"])

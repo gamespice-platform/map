@@ -16,23 +16,6 @@ var _held := {}
 var _axes := Vector2.ZERO
 
 
-func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"activate":
-			if enabled and not active:
-				active = true
-				player = activator
-				_held = {}
-				_axes = Vector2.ZERO
-				io.event("ui_active", {"entity": index, "on": true, "player": player, "freeze": has_spawnflag(FREEZE), "hide_weapon": has_spawnflag(HIDE_WEAPON)})
-				fire(io, "PlayerOn", player)
-		"deactivate":
-			release(io)
-		_:
-			return false
-	return true
-
-
 ## The buttons the holder has down now (names in [constant BUTTONS], plus [code]use[/code] and [code]jump[/code]); call each tick.
 func feed(io: RefCounted, held: Dictionary) -> void:
 	if not active:

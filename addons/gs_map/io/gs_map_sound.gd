@@ -58,27 +58,6 @@ func _play(io: RefCounted, on: bool) -> void:
 	io.report_state(self, "playing", on)
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"playsound":
-			_play(io, true)
-		"stopsound":
-			_play(io, false)
-		"togglesound":
-			_play(io, not playing)
-		"volume":
-			volume = clampf(param.to_float() / 10.0, 0.0, 1.0)
-			io.report_state(self, "volume", volume)
-		"pitch":
-			pitch = clampf(param.to_float(), 1.0, 255.0)
-			io.report_state(self, "pitch", pitch)
-		"fadein", "fadeout":
-			io.event("sound_fade", {"entity": index, "name": targetname, "in": name == "fadein", "seconds": param.to_float()})
-		_:
-			return false
-	return true
-
-
 func state() -> Dictionary:
 	var s := super.state()
 	s["playing"] = playing

@@ -9,22 +9,6 @@ const ENGINE_KEYS := ["origin", "angles", "targetname", "spawnflags", "classname
 		"startdisabled", "filtername", "renderfx", "rendercolor", "renderamt", "rendermode", "disableshadows", "disablereceiveshadows"]
 
 
-func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
-	var to := ""
-	match name:
-		"equipactivator", "use":
-			to = "activator"
-		"equipallplayers":
-			to = "all"
-		_:
-			return false
-	if not enabled:
-		return true
-	io.event("equip", {"entity": index, "to": to, "items": items(), "strip_first": has_spawnflag(2),
-			"use_only": has_spawnflag(1), "activator": activator})
-	return true
-
-
 ## {class: count} of what this entity hands out.
 func items() -> Dictionary:
 	var out := {}

@@ -9,20 +9,6 @@ var broken := false
 var _ends: Array[NodePath] = []
 
 
-func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"break":
-			if not broken:
-				broken = true
-				_release()
-				io.event("constraint_break", {"entity": index, "name": targetname, "classname": classname})
-				fire(io, "OnBreak", activator)
-				io.report_state(self, "broken", true)
-		_:
-			return false
-	return true
-
-
 func state() -> Dictionary:
 	var st := super.state()
 	if broken:

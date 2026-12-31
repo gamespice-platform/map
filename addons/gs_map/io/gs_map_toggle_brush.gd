@@ -39,19 +39,6 @@ func is_solid() -> bool:
 	return enabled and alive
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"alpha":
-			alpha = clampi(int(param.to_float()), 0, 255)
-			io.report_state(self, "alpha", alpha)
-		"setsolid":
-			solidity = "always" if param.strip_edges() != "0" else "never"
-			io.report_state(self, "solidity", solidity)
-		_:
-			return false
-	return true
-
-
 func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
 	match key_:
 		"alpha":
