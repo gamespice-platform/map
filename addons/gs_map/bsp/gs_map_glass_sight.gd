@@ -81,9 +81,7 @@ func from_inside(from: Vector3) -> bool:
 
 ## The mask for a hitscan from [param from]: [param mask] plus the glass layer from inside (when shots are blocked), minus it elsewhere.
 func shot_mask(from: Vector3, mask: int) -> int:
-	if block_shots and from_inside(from):
-		return mask | glass_mask
-	return mask & ~(glass_mask & ~world_mask)
+	return GSSimMapGlass.shot_mask(self, from, mask)
 
 
 ## Empty when the glass layer is its own; otherwise why it is not (shared with [member world_mask], so sight and shots from inside would hit walls).

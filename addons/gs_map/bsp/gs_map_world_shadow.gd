@@ -130,14 +130,4 @@ func _merge(members: Array, c: Vector3i) -> MeshInstance3D:
 ## Marks [param visual] (a chunk with meta [code]shadow_proxy[/code]) on or off for shadows and shows its proxy while it is on or, for a folded
 ## proxy, while any member is (a member never marked counts as on).
 static func mark(visual: Node, on: bool) -> void:
-	visual.set_meta(&"shadow_on", on)
-	var proxy: Variant = visual.get_meta(&"shadow_proxy") if visual.has_meta(&"shadow_proxy") else null
-	if not is_instance_valid(proxy):
-		return
-	var p := proxy as Node3D
-	if not on and p.has_meta(&"shadow_members"):
-		for m: Variant in p.get_meta(&"shadow_members"):
-			if is_instance_valid(m) and bool((m as Node).get_meta(&"shadow_on", true)):
-				on = true
-				break
-	p.visible = on
+	GSSimMapVis.mark_shadow(visual, on)

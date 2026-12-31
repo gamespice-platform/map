@@ -108,11 +108,6 @@ func path_point(s: float) -> Vector3:
 	return _motion.point(self, s)
 
 
-## True for a [code]func_tanktrain[/code]: it turns to face its path as it runs; a track train keeps its orientation.
-func turns_with_path() -> bool:
-	return mover != null and mover.kind == GSMapMover.KIND_PATH and mover.classname == "func_tanktrain"
-
-
 ## A tank train's heading (radians about up) at [param s] metres along its path, relative to its heading at the start.
 ## A corner is turned over [constant TANK_TURN_M] metres either side of it.
 func path_yaw(s: float) -> float:
@@ -249,12 +244,6 @@ func _travel_at(tick: int, rate: int) -> float:
 ## tests is the whole model's: a rider between the parts of a hollow lift is in it and in nobody's way.
 func _blocked(io: RefCounted, info: Dictionary, _n: int) -> void:
 	_motion.blocked(self, io, info)
-
-
-## A body that was blocked is out of the box again.
-# hot-script: rules forgets who it hurt, once per body that gets free
-func _freed(id: Variant) -> void:
-	_press_on.forget(id)
 
 
 func tick_view(io: RefCounted) -> void:

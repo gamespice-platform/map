@@ -32,20 +32,6 @@ func _init(v: GSMapVolume, e: GSMapEntity) -> void:
 		(e as GSMapPush).speed = v.speed
 
 
-## Whether the volume does anything now: its entity is alive and enabled.
-func active() -> bool:
-	if entity != null:
-		return entity.alive and entity.enabled
-	return not volume.disabled
-
-
-## The box around the brushes, for [code]GSSimMapVolumes[/code]; it holds every brush when [member _culls] is 1.
-func cull_box() -> AABB:
-	if _culls < 0:
-		_culls = 1 if volume.culls_columns() else 0
-	return volume.column_box()
-
-
 ## Whether a body touches a brush now, by gs-sim's own test, for a check of one body: a tick asks it for all of them.
 # native-twin: GSSimMapVolumes.touches
 func _touches(info: Dictionary) -> bool:

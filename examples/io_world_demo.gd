@@ -360,7 +360,6 @@ func _test_train() -> void:
 			GSMapMover.from_record({"entity": 1, "model": 0, "kind": "path", "classname": "func_tracktrain", "speed": 4.0, "path": tpath})])
 	var tk := tio.entity_of(0) as GSMapMoverNode
 	var trk := tio.entity_of(1) as GSMapMoverNode
-	_check(tk.turns_with_path() and not trk.turns_with_path(), "only a tank train turns with its path")
 	_check(absf(tk.path_yaw(2.0)) < 0.001 and absf(tk.path_yaw(5.0)) < 0.001, "a tank train faces its first leg's heading along a straight")
 	var turned := absf(tk.path_yaw(15.0))
 	_check(absf(turned - PI * 0.5) < 0.001, "after the corner it has turned a quarter circle: %s" % turned)

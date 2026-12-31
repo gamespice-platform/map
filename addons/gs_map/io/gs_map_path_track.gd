@@ -11,15 +11,3 @@ const SF_DISABLED := 1
 func _configure() -> void:
 	if has_spawnflag(SF_DISABLED):
 		enabled = false
-
-
-## True when the corner after number [param k] in direction [param dir] is a disabled path_track.
-# hot-script: rules asked once as a train reaches a corner or is told to move
-static func shut_after(io: RefCounted, mover: GSMapMover, k: int, dir: float) -> bool:
-	var path := mover.path()
-	var n := path.size() - (1 if not path.is_empty() and (path.back() as Dictionary).has("loop") else 0)
-	if n < 2 or dir == 0.0:
-		return false
-	var next: Dictionary = path[posmod(k + int(signf(dir)), n)]
-	var hits: Array = io.find(str(next.get("name", "")))
-	return not hits.is_empty() and hits[0] is GSMapPathTrack and not (hits[0] as GSMapPathTrack).enabled

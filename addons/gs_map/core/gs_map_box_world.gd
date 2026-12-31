@@ -41,7 +41,6 @@ const CONTACT_SHADE_SCRIPT := "res://addons/gs_lighting/runtime/gs_contact_shade
 const LIGHT_RIG_SCRIPT := "res://addons/gs_lighting/runtime/gs_light_rig.gd"
 const LIGHT_DOCUMENT_SCRIPT := "res://addons/gs_lighting/core/gs_light_document.gd"
 const LIGHT_PROFILE_SCRIPT := "res://addons/gs_lighting/core/gs_light_profile.gd"
-const PROP_PIECES_SCRIPT := "res://addons/gs_props/core/gs_prop_pieces.gd"
 const TOY_BOX_SCRIPT := "res://addons/gs_props/toys/gs_prop_toy_box.gd"
 
 ## The sun's shadow reach when neither the map ([code]environment.sun_shadow_distance[/code]) nor
