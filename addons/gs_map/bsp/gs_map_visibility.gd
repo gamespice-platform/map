@@ -62,7 +62,6 @@ var _updates: int = 0
 var _native: RefCounted = null
 ## The Rust child that looks from the camera every drawn frame.
 var _ticker: Node = null
-var _light_rows := PackedFloat32Array()   # 8 floats a light for the native walk, reused by _light_row
 var _dirty: bool = true
 var _light_nodes: Array[Light3D] = []
 var _lights_tree: SceneTree = null
@@ -98,6 +97,7 @@ func setup(mesh: GSMapBspMesh, drawn: Node3D) -> GSResult:
 			if not _portal_targets.has(t):
 				_portal_targets[t] = []
 			(_portal_targets[t] as Array).append(int(e["key"]))
+	_unwatch_lights()
 	_native = _make_native()
 	if _native == null:
 		_clusters = 0
@@ -305,53 +305,9 @@ func update_from(local: Vector3) -> void:
 		_native.update_from(self, local)
 
 
-## The camera's clusters changed, or it left the map ([param outside]: everything is drawn). The lights are read here once, and only the items that change come back.
+## Applies a changed view, including a subclass calling its base hook.
 func _look_native(local: Vector3, outside: bool) -> void:
-	_dirty = false
-	_camera_clusters = _native.call(&"camera_clusters")  # perf-lint: allow dynamic_call only when the camera's clusters change
-	_updates += 1
-	if outside:
-		_show_all()
-		clusters_changed.emit(_camera_clusters)
-		return
-	_light_rows.clear()
-	if shadows == Shadows.REACHING and root != null and root.is_inside_tree():
-		var inv := root.global_transform.affine_inverse()
-		for light in _all_lights():
-			if light.shadow_enabled and light.is_visible_in_tree():
-				_light_row(light, local, inv)
-	var changed: PackedInt32Array = _native.call(&"resolve", shadows, _light_rows)  # perf-lint: allow dynamic_call only when the camera's clusters change
-	for i in range(0, changed.size(), 2):
-		_set_shown(_items[changed[i]], changed[i + 1] == 1, changed[i + 1] == 2)
-	clusters_changed.emit(_camera_clusters)
-
-
-## Appends [param light] for the native walk: position, reach, 1 for a sun, the way it points.
-func _light_row(light: Light3D, local: Vector3, inv: Transform3D) -> void:
-	var at := local
-	var reach := INF
-	var sun := 0.0
-	var dir := Vector3.ZERO
-	if light is OmniLight3D:
-		reach = (light as OmniLight3D).omni_range
-		at = inv * light.global_position
-	elif light is SpotLight3D:
-		reach = (light as SpotLight3D).spot_range
-		at = inv * light.global_position
-	elif light is DirectionalLight3D:
-		reach = (light as DirectionalLight3D).directional_shadow_max_distance
-		sun = 1.0
-		dir = (inv.basis * -light.global_basis.z).normalized()
-	var o := _light_rows.size()
-	_light_rows.resize(o + 8)
-	_light_rows[o] = at.x
-	_light_rows[o + 1] = at.y
-	_light_rows[o + 2] = at.z
-	_light_rows[o + 3] = reach
-	_light_rows[o + 4] = sun
-	_light_rows[o + 5] = dir.x
-	_light_rows[o + 6] = dir.y
-	_light_rows[o + 7] = dir.z
+	_native.apply_look(self, local, outside)
 
 
 ## Whether cluster [param c] is drawn for the camera's last position.
@@ -398,10 +354,11 @@ func _watch_lights() -> void:
 		return
 	_unwatch_lights()
 	_lights_tree = tree
-	if ClassDB.class_exists(WATCH_CLASS) and not GSNativeHooks.overridden(self, GSMapVisibility, LIGHT_HOOKS, "map lights"):
+	if _native != null and ClassDB.class_exists(WATCH_CLASS) and not GSNativeHooks.overridden(self, GSMapVisibility, LIGHT_HOOKS, "map lights"):
 		_light_watch = ClassDB.instantiate(WATCH_CLASS)
 		var none := PackedStringArray()
-		_light_watch.call(&"watch", tree, PackedStringArray(["Light3D"]), none, none, _on_light_added, _on_light_removed)
+		_light_watch.call(&"watch", tree, PackedStringArray(["Light3D"]), none, none,
+				Callable(_native, &"light_added").bind(self), Callable(_native, &"light_removed").bind(self))
 	else:
 		tree.node_added.connect(_on_light_added)
 		tree.node_removed.connect(_on_light_removed)
@@ -433,43 +390,15 @@ func _unwatch_lights() -> void:
 
 
 func _set_shown(item: Dictionary, show: bool, cast: bool = false) -> void:
-	if item["shown"] == show and item["cast"] == cast:
-		return
-	item["shown"] = show
-	item["cast"] = cast
-	var n: Node = item["node"]
-	if not is_instance_valid(n):
-		return
-	if n.has_meta(&"shadow_proxy"):
-		GSMapWorldShadow.mark(n, show or cast)   # a folded proxy stays on while any of its chunks is
-		(n as Node3D).visible = show
-		return
-	if cast:
-		(n as Node3D).visible = true
-		for g in ([n] if n is GeometryInstance3D else n.find_children("*", "GeometryInstance3D", true, false)):
-			if g.has_meta(&"shadow_cell"):
-				(g as Node3D).visible = false   # its shadow is its cell's proxy, an item of its own
-				continue
-			if not g.has_meta(&"vis_cast"):
-				g.set_meta(&"vis_cast", (g as GeometryInstance3D).cast_shadow)
-			(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-		return
-	for g in ([n] if n is GeometryInstance3D else n.find_children("*", "GeometryInstance3D", true, false)):
-		if g.has_meta(&"shadow_cell"):
-			(g as Node3D).visible = true
-		if g.has_meta(&"vis_cast"):
-			(g as GeometryInstance3D).cast_shadow = g.get_meta(&"vis_cast")
-			g.remove_meta(&"vis_cast")
-	(n as Node3D).visible = show
+	_native.show_item(item, show, cast)
 
 
 func _show_all() -> void:
-	for item in _items:
-		_set_shown(item, true)
 	if _native != null:
-		_native.call(&"show_all")
-	_camera_clusters = PackedInt32Array()
-	_dirty = true
+		_native.show_nodes(self)
+	else:
+		_camera_clusters = PackedInt32Array()
+		_dirty = true
 
 
 ## How many registered nodes are drawn now, of how many.

@@ -1,5 +1,5 @@
 class_name GSMapTrail
-extends Node3D
+extends GSSimMapTrailNode
 
 ## An [code]env_spritetrail[/code]: a camera-facing additive ribbon behind a moving point. It samples [member follow] (or its own
 ## position) each frame, keeps the samples younger than [member lifetime], and tapers [member start_width] to [member end_width]
@@ -68,12 +68,6 @@ func _ready() -> void:
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_view.material_override = m
 	add_child(_view)
-
-
-func _process(delta: float) -> void:
-	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	var at := follow.global_position if follow != null and is_instance_valid(follow) else global_position
-	advance(delta, at, cam.global_position if cam != null else at + Vector3.UP * 10.0)
 
 
 ## Moves the clock on by [param delta], samples [param at] and rebuilds the ribbon facing [param eye]. Returns the sample count.
