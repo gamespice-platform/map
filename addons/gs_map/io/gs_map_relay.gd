@@ -7,19 +7,6 @@ extends GSMapEntity
 var _spent := false
 
 
-func _input(io: RefCounted, name: String, _param: String, activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"trigger":
-			if enabled and not _spent:
-				fire(io, "OnTrigger", activator)
-				_spent = has_spawnflag(1)
-			return true
-		"cancelpending":
-			io.cancel_pending(self)
-			return true
-	return false
-
-
 func on_map_spawn(io: RefCounted) -> void:
 	fire(io, "OnSpawn", null)
 

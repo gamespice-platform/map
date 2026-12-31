@@ -58,7 +58,3 @@ func body_leave(io: RefCounted, info: Dictionary) -> void:
 
 func _enabled_changed(io: RefCounted, on: bool) -> void:
 	io._clock.trigger_enabled(io, self, on)
-
-
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	return io._clock.trigger_input(io, self, name, param, activator)

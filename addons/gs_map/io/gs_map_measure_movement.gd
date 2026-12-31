@@ -11,29 +11,6 @@ func on_map_spawn(io: RefCounted) -> void:
 		_announce(io)
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	var slot := ""
-	match name:
-		"setmeasurereference":
-			slot = "measurereference"
-		"setmeasuretarget":
-			slot = "measuretarget"
-		"settargetreference":
-			slot = "targetreference"
-		"settargetscale":
-			slot = "targetscale"
-		_:
-			return false
-	keys[slot] = param.strip_edges()
-	if enabled:
-		_announce(io)
-	return true
-
-
-func _enabled_changed(io: RefCounted, on: bool) -> void:
-	io.event("measure_movement", {"entity": index, "on": on, "pairing": pairing()})
-
-
 func pairing() -> Dictionary:
 	return {"measure": key("measuretarget"), "measure_reference": key("measurereference"),
 			"target": key("target"), "target_reference": key("targetreference"),

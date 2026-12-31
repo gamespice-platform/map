@@ -8,17 +8,6 @@ extends GSMapEntity
 var health := -1.0
 
 
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"sethealth":
-			health = param.to_float()
-			io.event("npc_health", {"entity": index, "name": targetname, "classname": classname, "health": health})
-			io.report_state(self, "health", health)
-		_:
-			return false
-	return true
-
-
 func _apply(_io: RefCounted, key: String, value: Variant, _tick: int) -> bool:
 	if key != "health":
 		return false

@@ -68,10 +68,6 @@ func holding(user: Variant) -> bool:
 	return _hold_of.has(user)
 
 
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	return io._clock.charge_input(io, self, name, param, activator)
-
-
 ## The map entity of the control point its blast wins, -1 for none.
 # hot-script: rules a charge set or taken off by a key press
 func wins(io: RefCounted) -> int:

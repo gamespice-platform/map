@@ -39,7 +39,3 @@ func body_inside(io: RefCounted, info: Dictionary) -> void:
 
 func _activate(io: RefCounted, activator: Variant) -> void:
 	io._clock.trigger_activate(io, self, activator)
-
-
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	return io._clock.trigger_input(io, self, name, param, activator)

@@ -24,7 +24,3 @@ func assign(io: RefCounted, to: int, on: bool) -> bool:
 	team = to
 	set_enabled(io, on)
 	return side() != before
-
-
-func _enabled_changed(io: RefCounted, _on: bool) -> void:
-	io.event("team_spawn", {"entity": index, "team": side()})

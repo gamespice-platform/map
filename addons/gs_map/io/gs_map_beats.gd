@@ -34,10 +34,6 @@ func interval() -> float:
 	return 60.0 / _bpm if _bpm > 0.0 else 0.0
 
 
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	return io._clock.timer_input(io, self, name, param, activator)
-
-
 func _enabled_changed(io: RefCounted, on: bool) -> void:
 	io._clock.timer_enabled(io, self, on)
 

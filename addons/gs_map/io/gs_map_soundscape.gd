@@ -46,17 +46,3 @@ func covers(io: RefCounted, at: Vector3, id: Variant = null) -> bool:
 	if triggerable and not _heard:
 		return false
 	return radius < 0.0 or at.distance_to(origin(io)) <= radius * io.unit_scale
-
-
-
-
-
-func _input(_io: RefCounted, name: String, _param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"startplay", "play":
-			_heard = true
-			return true
-		"stopplay":
-			_heard = false
-			return true
-	return false

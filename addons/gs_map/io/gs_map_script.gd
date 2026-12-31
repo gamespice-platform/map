@@ -35,10 +35,3 @@ static func valid_op(op: Variant) -> bool:
 		elif not ((v is float or v is int) and float(v) >= float(rule[0]) and float(v) <= float(rule[1])):
 			return false
 	return true
-
-
-func _input(io: RefCounted, name: String, _param: String, _activator: Variant, _caller: Variant) -> bool:
-	if name != "runcode":
-		return false
-	io.run_script(self)
-	return true

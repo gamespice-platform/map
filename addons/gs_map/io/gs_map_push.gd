@@ -13,18 +13,3 @@ var speed := 0.0
 
 func velocity() -> Vector3:
 	return direction * speed
-
-
-func _input(io: RefCounted, name: String, param: String, _activator: Variant, _caller: Variant) -> bool:
-	match name:
-		"setpushspeed":
-			speed = param.to_float() * io.unit_scale
-			return true
-		"setpushdirection":
-			var a := param.split_floats(" ", false)
-			if a.size() >= 2:
-				var p := deg_to_rad(a[0])
-				var y := deg_to_rad(a[1])
-				direction = to_godot_dir(Vector3(cos(p) * cos(y), cos(p) * sin(y), -sin(p)))
-			return true
-	return false

@@ -152,10 +152,6 @@ func reset_round(io: RefCounted) -> void:
 		_last_dir = dir
 
 
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	return _motion.order(self, io, name, param, activator)
-
-
 ## What pressing it would do now: "ready", "pressed" (a button still in, waiting to come out), "locked" or "".
 func use_state() -> StringName:
 	return GSSimMapIo.new().mover_state(self)

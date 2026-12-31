@@ -81,10 +81,6 @@ func hurt(io: RefCounted, amount: float, at: Vector3 = Vector3.ZERO, by: Variant
 	return io._clock.breakable_hurt(io, self, amount, at, by)
 
 
-func _input(io: RefCounted, name: String, param: String, activator: Variant, _caller: Variant) -> bool:
-	return io._clock.breakable_input(io, self, name, param, activator)
-
-
 func _apply(_io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
 	match key_:
 		"health":
