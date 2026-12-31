@@ -1,5 +1,5 @@
 class_name GSMapImport
-extends Node
+extends GSSimMapImportNode
 
 ## The one thing every game adds to take maps from the player's own disk: a [GSMapDropIntake] (window, executable and
 ## [code]--map-path[/code] drops) plus an "Import a map" picker for the solo menu, and one status line for each result.
@@ -148,13 +148,6 @@ func _draw(text: String) -> void:
 	_layer.visible = true
 	_hide_at_msec = Time.get_ticks_msec() + int(status_seconds * 1000.0)
 	set_process(true)
-
-
-func _process(_delta: float) -> void:
-	if Time.get_ticks_msec() >= _hide_at_msec:
-		if _layer != null:
-			_layer.visible = false
-		set_process(false)
 
 
 func _ready() -> void:
