@@ -18,23 +18,7 @@ var _axes := Vector2.ZERO
 
 ## The buttons the holder has down now (names in [constant BUTTONS], plus [code]use[/code] and [code]jump[/code]); call each tick.
 func feed(io: RefCounted, held: Dictionary) -> void:
-	if not active:
-		return
-	if (bool(held.get("use", false)) and has_spawnflag(USE_DEACTIVATES)) or (bool(held.get("jump", false)) and has_spawnflag(JUMP_DEACTIVATES)):
-		release(io)
-		return
-	for b: String in BUTTONS:
-		var now := bool(held.get(b, false))
-		if now != bool(_held.get(b, false)):
-			_held[b] = now
-			fire(io, ("Pressed" if now else "Unpressed") + BUTTONS[b], player)
-	var axes := Vector2(float(bool(held.get("right", false))) - float(bool(held.get("left", false))),
-			float(bool(held.get("forward", false))) - float(bool(held.get("back", false))))
-	if axes.x != _axes.x:
-		fire(io, "XAxis", player, str(axes.x))
-	if axes.y != _axes.y:
-		fire(io, "YAxis", player, str(axes.y))
-	_axes = axes
+	io._clock.feed(io, self, held)
 
 
 func release(io: RefCounted) -> void:
