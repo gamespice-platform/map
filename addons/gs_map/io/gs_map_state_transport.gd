@@ -15,46 +15,26 @@ var max_bytes := 1100
 var payloads := 0
 var messages := 0
 
-var _queues: Dictionary = {}
+var _native := GSSimMapStateTransport.new()
+
+
+func _init() -> void:
+	_native.attach(self)
 
 
 ## The [member GSMapStateSync.send_fn] shape: queues [param msg] for [param peer].
 func send(peer: Variant, msg: Dictionary) -> void:
-	if not _queues.has(peer):
-		_queues[peer] = []
-	(_queues[peer] as Array).append(msg)
+	_native.send(peer, msg)
 
 
 ## Sends every queue now.
 func flush() -> void:
-	if not raw_send.is_valid():
-		_queues.clear()
-		return
-	for peer: Variant in _queues:
-		var batch: Array = []
-		var size := 0
-		for m: Dictionary in _queues[peer]:
-			var n := JSON.stringify(m).length()
-			if not batch.is_empty() and size + n > max_bytes:
-				_emit(peer, batch)
-				batch = []
-				size = 0
-			batch.append(m)
-			size += n
-		if not batch.is_empty():
-			_emit(peer, batch)
-	_queues.clear()
+	_native.flush()
 
 
 ## Flushes whenever [param io] settles a tick; connect after the [GSMapStateSync] so its message is queued first.
 func flush_on(io: GSMapIO) -> void:
-	io.settled.connect(func(_tick: int) -> void: flush())
-
-
-func _emit(peer: Variant, batch: Array) -> void:
-	payloads += 1
-	messages += batch.size()
-	raw_send.call(peer, batch[0] if batch.size() == 1 else {"type": TYPE_BATCH, "messages": batch})
+	io.settled.connect(_native.settled)
 
 
 ## Whether [param payload] is for [method receive]: a batch, or one state message.
@@ -65,17 +45,5 @@ static func is_state_payload(payload: Dictionary) -> bool:
 
 ## Feeds a payload to [param sync] on a client; the result's value is the changes applied.
 func receive(io: GSMapIO, sync: GSMapStateSync, payload: Dictionary) -> GSResult:
-	if str(payload.get("type", "")) != TYPE_BATCH:
-		return sync.apply(io, payload)
-	var list: Variant = payload.get("messages")
-	if not list is Array:
-		return GSResult.fail(GSError.CODE_PARSE, "batch without messages")
-	var n := 0
-	for m: Variant in list:
-		if not m is Dictionary:
-			return GSResult.fail(GSError.CODE_PARSE, "batch holds a non-message")
-		var r := sync.apply(io, m)
-		if not r.ok:
-			return r
-		n += int(r.value)
-	return GSResult.success(n)
+	var done: Variant = _native.receive(io, sync, payload)
+	return GSResult.fail(done[0], done[1]) if done is Array else GSResult.success(done)
