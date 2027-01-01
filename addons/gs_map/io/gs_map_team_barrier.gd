@@ -20,6 +20,7 @@ func aim_first(team: int, layers: Dictionary[int, int]) -> void:
 
 
 ## Makes it stop [param team] from now on, for clients too.
+# hot-script: rules runs on an event: gate team or enabled state changing. Per-tick work here: WRITE IT IN RUST.
 func aim(io: RefCounted, team: int) -> void:
 	var next := team if team == 2 or team == 3 else 0
 	if next == stops:

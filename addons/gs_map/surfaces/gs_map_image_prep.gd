@@ -3,6 +3,7 @@ extends RefCounted
 ## Decoded texture images made ready for the GPU: channel slimming, half-size masks, size cap, mipmaps and VRAM compression. Split from [GSMapSurfaces], which owns what a surface kind is.
 
 ## Whether the part named [param part] (albedo, normal, roughness, ao) is kept at half size under the two options.
+# hot-script: rules runs once at load or setup: texture preparation. Per-tick work here: WRITE IT IN RUST.
 static func halves(part: String, masks: bool, normals: bool) -> bool:
 	return (masks and part in ["roughness", "ao"]) or (normals and part == "normal")
 
@@ -82,6 +83,7 @@ static func compress_image(img: Image, mode_override: int = -1) -> void:
 
 ## Drops the channels a set's [param path] part never samples: roughness and AO keep red, a normal map red and green
 ## (both shaders rebuild z). A raw 1k set decodes to 4 MB per map, and a big map draws hundreds of sets.
+# hot-script: rules runs once at load or setup: texture preparation. Per-tick work here: WRITE IT IN RUST.
 static func slim_image(img: Image, path: String) -> void:
 	if img.is_compressed():
 		return

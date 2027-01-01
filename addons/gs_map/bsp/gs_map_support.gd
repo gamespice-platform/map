@@ -73,11 +73,13 @@ func hurt(amount: float, at: Vector3 = Vector3.ZERO) -> bool:
 
 
 ## The host said it broke.
+# hot-script: rules runs on an event: a support breaking. Per-tick work here: WRITE IT IN RUST.
 func apply_broken(at: Vector3 = Vector3.ZERO) -> void:
 	if not _broken:
 		_go(at)
 
 
+# hot-script: rules runs on an event: a support breaking. Per-tick work here: WRITE IT IN RUST.
 func _go(at: Vector3) -> void:
 	_broken = true
 	health = 0.0

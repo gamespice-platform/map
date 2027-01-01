@@ -54,6 +54,7 @@ static func _patch_side(faces: PackedVector3Array, first: int, cells: int) -> in
 
 
 ## Whether the cell at point [param q] continues the row of the cell at point [param p].
+# hot-script: rules runs once at load or setup: terrain faces joined in gs_map_parallel_build during a map load. Per-tick work here: WRITE IT IN RUST.
 static func _follows(faces: PackedVector3Array, p: int, q: int) -> bool:
 	return faces[q] == faces[p + 2] and faces[q + 1] == faces[p + 5]
 
@@ -89,6 +90,7 @@ static func _merge_patch(faces: PackedVector3Array, start: int, n: int, out: Pac
 
 ## Whether the block of [param side] cells at [param at] is one plane whose inner points lie halfway between its corners: then the joined block
 ## meets its neighbours without a gap.
+# hot-script: rules runs once at load or setup: terrain faces joined in gs_map_parallel_build during a map load. Per-tick work here: WRITE IT IN RUST.
 static func _is_flat(grid: PackedVector3Array, at: int, w: int, side: int) -> bool:
 	var a := grid[at]
 	var b := grid[at + side * w]
@@ -105,6 +107,7 @@ static func _is_flat(grid: PackedVector3Array, at: int, w: int, side: int) -> bo
 			and _halfway(grid[at + side * w + half], b, d) and _halfway(grid[at + half * w + half], b, c))
 
 
+# hot-script: rules runs once at load or setup: terrain faces joined in gs_map_parallel_build during a map load. Per-tick work here: WRITE IT IN RUST.
 static func _halfway(point: Vector3, from: Vector3, to: Vector3) -> bool:
 	return point.distance_squared_to((from + to) * 0.5) <= TOLERANCE * TOLERANCE
 

@@ -80,6 +80,7 @@ func load_record(rec: Dictionary) -> void:
 
 
 ## A key's value, or [param default] when the entity does not have it.
+# hot-script: rules runs once at load or setup: reads the record while an entity is configured or bound. Per-tick work here: WRITE IT IN RUST.
 func key(name: String, default: String = "") -> String:
 	return str(keys.get(name.to_lower(), default))
 
@@ -89,11 +90,13 @@ func flag(name: String) -> bool:
 	return key(name, "0").to_float() != 0.0
 
 
+# hot-script: rules runs once at load or setup: reads the record while an entity is configured or bound. Per-tick work here: WRITE IT IN RUST.
 func key_float(name: String, default: float = 0.0) -> float:
 	var v := key(name)
 	return default if v.is_empty() else v.to_float()
 
 
+# hot-script: rules runs once at load or setup: reads the record while an entity is configured or bound. Per-tick work here: WRITE IT IN RUST.
 func has_spawnflag(bit: int) -> bool:
 	return (int(key("spawnflags", "0").to_float()) & bit) != 0
 

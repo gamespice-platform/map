@@ -38,6 +38,7 @@ static func hook(centre: Vector3, radius: float = 6.0) -> Callable:
 
 
 ## The hook's body: a plain static method, since a lambda here is freed after the script server at exit.
+# hot-script: rules runs once at load or setup: map mesh build. Per-tick work here: WRITE IT IN RUST.
 static func _glass_for(rec: Dictionary, centre: Vector3, radius: float) -> Variant:
 	var kind := StringName(str(rec.get("glass", "")))
 	if kind in KINDS:
@@ -51,6 +52,7 @@ static func clear_cache() -> void:
 
 
 ## The shader material for one glass kind and tint around the cell at [param centre].
+# hot-script: rules runs once at load or setup: map mesh build. Per-tick work here: WRITE IT IN RUST.
 static func material(kind: StringName, tint: Array, centre: Vector3, radius: float) -> ShaderMaterial:
 	if _shader == null:
 		_shader = Shader.new()
