@@ -33,6 +33,7 @@ static var _shader: Shader
 
 
 ## A [Callable] for [member GSMapBspMesh.glass_material_for]: a cell shader for clear glass, null for the rest.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func hook(centre: Vector3, radius: float = 6.0) -> Callable:
 	return Callable(GSMapOneWayGlass, "_glass_for").bind(centre, radius)
 

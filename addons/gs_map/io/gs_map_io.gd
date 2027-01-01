@@ -520,6 +520,7 @@ func _settle() -> void:
 	_clock.settle(self)
 
 
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 func _views() -> void:
 	_clock.views(self)
 

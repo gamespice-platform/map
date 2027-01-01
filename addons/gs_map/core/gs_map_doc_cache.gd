@@ -98,5 +98,6 @@ static func clear() -> void:
 
 
 ## How many files are cached.
+# hot-script: rules a readout for tests and reports. Per-tick work here: WRITE IT IN RUST.
 static func count() -> int:
 	return _entries.size()

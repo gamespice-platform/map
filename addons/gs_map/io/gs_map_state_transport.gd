@@ -28,6 +28,7 @@ func send(peer: Variant, msg: Dictionary) -> void:
 
 
 ## Sends every queue now.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 func flush() -> void:
 	_native.flush()
 

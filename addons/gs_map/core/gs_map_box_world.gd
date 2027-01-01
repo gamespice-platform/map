@@ -210,6 +210,7 @@ func _on_prop(_entry: Dictionary) -> void:
 
 
 ## Whether prop [param _index] can still be hit (a broken one cannot).
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func _prop_live(_index: int) -> bool:
 	return true
 
@@ -712,6 +713,7 @@ func prop_from_hit(collider: Object, shape_index: int) -> int:
 
 ## Which live prop [param point] is on, within [constant HIT_MARGIN]; its catalogue pieces when
 ## it has some (gs-props' GSPropPieces), else its box. -1 for none.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func prop_containing(point: Vector3) -> int:
 	return prop_table().containing_live(point, HIT_MARGIN, _prop_live)
 

@@ -71,6 +71,7 @@ func _ready() -> void:
 
 
 ## Moves the clock on by [param delta], samples [param at] and rebuilds the ribbon facing [param eye]. Returns the sample count.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func advance(delta: float, at: Vector3, eye: Vector3) -> int:
 	if _native == null:
 		return 0

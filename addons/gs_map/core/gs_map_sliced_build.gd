@@ -64,6 +64,7 @@ static func world(at: Node, source: Variant, hooks: Dictionary, options: Diction
 
 ## [method GSMapDrawnWorld.attach] of [param world] under [param parent], sliced under the closed gate covering
 ## [param parent] (see the class). Null when the parent was freed during a sliced build.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func drawn(parent: Node3D, world: GSMapBspMesh, options: Dictionary, budget_ms: int = -1) -> GSMapDrawnWorld:
 	var ms := budget(budget_ms)
 	var gate := gate_for(parent) if ms > 0 else null

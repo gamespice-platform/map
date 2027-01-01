@@ -154,6 +154,7 @@ func use_state() -> StringName:
 
 ## A body used or touched it: a button presses, a door opens, and a use may shut it again; locked ones fire OnLockedUse.
 ## A touch never shuts a door: whoever stands in the open doorway still touches where it stood.
+# hot-script: rules runs on a use press or a touch event. Per-tick work here: WRITE IT IN RUST.
 func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
 	if use:
 		return io._clock.mover_touch(io, self, activator)

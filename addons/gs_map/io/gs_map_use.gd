@@ -66,6 +66,7 @@ func attach(world: GSMapWorld) -> void:
 
 ## The prompt a game draws: `{index, label, state, distance, in_range, entity}` for the usable thing the ray from [param from] along [param dir] hits first, or an empty dictionary.
 ## [param state] is `ready`, `pressed` (a button waiting to come out), `locked`, `plant` or `defuse`; [param team] is the looker's Source team, 0 for none.
+# hot-script: rules runs on a use press or a touch event. Per-tick work here: WRITE IT IN RUST.
 func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude: Array[RID] = [], team: int = 0) -> Dictionary:
 	if _world == null or space == null:
 		return {}
@@ -74,6 +75,7 @@ func aim(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, exclude:
 
 ## Presses what the ray hits for [param user] (any key; the cooldown is per user and entity). Host only.
 ## Fails with CODE_INVALID (nothing usable, or out of reach), CODE_STATE (cooling down or already in).
+# hot-script: rules runs on a use press or a touch event. Per-tick work here: WRITE IT IN RUST.
 func press(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, user: Variant, activator: Variant = null,
 		exclude: Array[RID] = [], team: int = 0) -> GSResult:
 	if _world == null or not _world.io.authoritative:
@@ -88,6 +90,7 @@ func press(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, user: 
 
 ## [param team] is the presser's Source team, 0 for none.
 ## The same press for an entity already chosen (a bot that knows which button it wants, or a test).
+# hot-script: rules runs on a use press or a touch event. Per-tick work here: WRITE IT IN RUST.
 func press_entity(index: int, user: Variant, activator: Variant = null, at: Vector3 = Vector3.ZERO, team: int = 0) -> GSResult:
 	var result: Dictionary = _use_clock.press_use(self, index, user, activator, at, team)
 	if result.has("error"):
@@ -170,5 +173,6 @@ func _sync_io() -> void:
 
 ## True when the server would press [param info] (an [method aim] result) now: in reach by the current [member reach], and not a button still in.
 ## The prompt and [method press] both ask this, so they cannot disagree.
+# hot-script: rules runs on a use press or a touch event. Per-tick work here: WRITE IT IN RUST.
 func in_reach(info: Dictionary) -> bool:
 	return _use_clock.reach_use(self, info)

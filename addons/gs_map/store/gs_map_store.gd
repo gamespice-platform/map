@@ -375,6 +375,7 @@ static func apply(licence: Dictionary, cloud: Object, surfaces: Object, world: O
 
 
 ## The one WARN for a map drawn without its slices, unless its folder holds the art (`licence.pbr_store` beside the pack, a converter's own tree).
+# hot-script: rules runs on a stored record: load, save or query. Per-tick work here: WRITE IT IN RUST.
 static func _report(licence: Dictionary, world: Object) -> void:
 	var p := pack_of(licence)
 	if p.is_empty() or _warned.has(str(p["id"])):
