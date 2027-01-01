@@ -72,10 +72,8 @@ addons/gs_map/store/gs_map_store.gd::plan::unported_gdscript	8
 addons/gs_map/store/gs_map_store.gd::slice_ids::unported_gdscript	9
 addons/gs_map/surfaces/gs_map_image_prep.gd::compress_image::unported_gdscript	16
 addons/gs_map/surfaces/gs_map_image_prep.gd::compressor_works::unported_gdscript	10
-addons/gs_map/surfaces/gs_map_image_prep.gd::halves::unported_gdscript	1
 addons/gs_map/surfaces/gs_map_image_prep.gd::prepare_image::unported_gdscript	2
 addons/gs_map/surfaces/gs_map_image_prep.gd::shrink_image::unported_gdscript	9
-addons/gs_map/surfaces/gs_map_image_prep.gd::slim_image::unported_gdscript	7
 addons/gs_map/surfaces/gs_map_image_prep.gd::without_top_mip::unported_gdscript	6
 addons/gs_map/surfaces/gs_map_surfaces.gd::_blended_material::unported_gdscript	8
 addons/gs_map/surfaces/gs_map_surfaces.gd::_decal_material::unported_gdscript	8

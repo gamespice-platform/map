@@ -26,9 +26,6 @@ addons/gs_map/io/gs_map_entity.gd::body_enter::hot_gdscript	1
 addons/gs_map/io/gs_map_entity.gd::body_leave::hot_gdscript	1
 addons/gs_map/io/gs_map_entity.gd::fire::hot_gdscript	1
 addons/gs_map/io/gs_map_entity.gd::flag::hot_gdscript	1
-addons/gs_map/io/gs_map_entity.gd::has_spawnflag::hot_gdscript	1
-addons/gs_map/io/gs_map_entity.gd::key::hot_gdscript	1
-addons/gs_map/io/gs_map_entity.gd::key_float::hot_gdscript	2
 addons/gs_map/io/gs_map_entity.gd::origin::hot_gdscript	1
 addons/gs_map/io/gs_map_entity.gd::set_active::hot_gdscript	1
 addons/gs_map/io/gs_map_entity.gd::set_enabled::hot_gdscript	1
