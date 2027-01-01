@@ -415,6 +415,7 @@ func _send_to(peer_id: int, payload: Dictionary) -> void:
 	send_fn.call(peer_id, payload)
 
 
+# hot-script: hook the stock bridge is asked natively; this is for a bridge without it. Per-tick work here: WRITE IT IN RUST.
 static func _key_of(map: GSMapDef) -> String:
 	return "%s@%s" % [String(map.id), map.version]
 
@@ -425,6 +426,7 @@ func progress_of(peer_id: int) -> float:
 
 
 ## Whether a peer has the map currently being changed to.
+# hot-script: hook the stock bridge is asked natively; this is for a bridge without it. Per-tick work here: WRITE IT IN RUST.
 func is_peer_ready(peer_id: int) -> bool:
 	if _pending == null:
 		return true

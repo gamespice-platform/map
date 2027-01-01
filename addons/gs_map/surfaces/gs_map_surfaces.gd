@@ -114,6 +114,7 @@ func _pace(pace: Dictionary, slice_ms: int, tree: SceneTree) -> void:
 		pace["since"] = Time.get_ticks_usec()
 
 
+# hot-script: rules for the loading progress. Per-tick work here: WRITE IT IN RUST.
 func _tell(label: String) -> void:
 	if on_step.is_valid():
 		on_step.call(label)

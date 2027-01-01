@@ -394,6 +394,7 @@ func bind_world(root: Node) -> int:
 
 ## Entities that [param target] names: a targetname, a class name, or a [code]*[/code] pattern; the
 ## specials resolve against [param source] and [param activator].
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func resolve(target: String, source: Variant, activator: Variant) -> Array:
 	return _clock.resolve(self, target, source, activator)
 
@@ -408,6 +409,7 @@ func fire(source: GSMapEntity, output: String, activator: Variant, param: String
 
 
 ## Queues an input for an entity itself (a timer's next beat); never counted as unhandled.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func schedule_self(entity: GSMapEntity, input: String, param: String, delay: float) -> void:
 	_clock.schedule(self, entity, input, param, delay)
 
@@ -435,6 +437,7 @@ func rename(e: GSMapEntity, new_name: String) -> void:
 
 
 ## Records a state change for listeners (and [member history] when asked).
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func report_state(e: GSMapEntity, key: String, value: Variant) -> void:
 	_clock.report_state(self, e, key, value)
 
@@ -511,6 +514,7 @@ func settle() -> void:
 	_settle()
 
 
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _settle() -> void:
 	_clock.settle(self)
 

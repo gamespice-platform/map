@@ -143,6 +143,7 @@ func push_velocity() -> Vector3:
 
 ## The box around every brush (corners found from plane triples). Found once: the brushes do not move after load, and a
 ## map's logic asks per body per tick.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func bounds() -> AABB:
 	return GSSimMapVolumes.brush_bounds(self)
 

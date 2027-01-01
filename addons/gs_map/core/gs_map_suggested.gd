@@ -14,6 +14,7 @@ const META := "suggested"
 
 
 ## Marks [param def] as one of the game's suggestions. Returns it, so a builder can chain.
+# hot-script: rules runs while a file loads. Per-tick work here: WRITE IT IN RUST.
 static func mark(def: GSMapDef) -> GSMapDef:
 	if def != null:
 		def.meta[META] = true

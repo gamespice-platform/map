@@ -150,6 +150,7 @@ func path() -> Array:
 
 
 ## The fraction after [param seconds] of travel toward 1 (open) or 0 (closed) from [param from].
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func advance(from: float, opening: bool, seconds: float) -> float:
 	if travel_time <= 0.0:
 		return 1.0 if opening else 0.0

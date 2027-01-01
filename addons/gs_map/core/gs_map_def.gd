@@ -155,6 +155,7 @@ static func from_content_key(key: String, scene: String = "") -> GSMapDef:
 	return map
 
 
+# hot-script: rules runs on a map change. Per-tick work here: WRITE IT IN RUST.
 func effective_content_version() -> String:
 	return content_version if content_version != "" else version
 

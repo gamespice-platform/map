@@ -138,7 +138,7 @@ static func _spread(r: Array[float]) -> float:
 ## [param n]'s drawn box (its meshes under its transform, [param n] not in a tree) measured in the frame of [param src]:
 ## `bottom` (metres the drawn bottom is above the original's, + floats), `across` (metres its centre is off the original's
 ## across the ground) and `ratio` (drawn side over the original's, per axis of the original's frame).
-static func misfit(n: Node3D, src: Dictionary) -> Dictionary:
+static func misfit(n: Node3D, src: Dictionary) -> Dictionary:  # hot-script: rules runs while a file loads. Per-tick work here: WRITE IT IN RUST.
 	var b := _box(src)
 	var drawn := _frame(src).affine_inverse() * n.transform * GSMapBspMesh._local_aabb(n)
 	var c := drawn.get_center()
@@ -147,6 +147,7 @@ static func misfit(n: Node3D, src: Dictionary) -> Dictionary:
 
 
 ## The original's box sides, or zero when [param src] has none.
+# hot-script: rules runs while a file loads. Per-tick work here: WRITE IT IN RUST.
 static func _box(src: Dictionary) -> Vector3:
 	var d: Variant = src.get("box", null)
 	if not d is Array or (d as Array).size() < 3:
@@ -155,6 +156,7 @@ static func _box(src: Dictionary) -> Vector3:
 
 
 ## The original's box frame: turned by its yaw about its world centre.
+# hot-script: rules runs while a file loads. Per-tick work here: WRITE IT IN RUST.
 static func _frame(src: Dictionary) -> Transform3D:
 	var at: Array = src.get("at", [0, 0, 0])
 	return Transform3D(Basis(Vector3.UP, deg_to_rad(float(src.get("yaw", 0.0)))), Vector3(float(at[0]), float(at[1]), float(at[2])))
