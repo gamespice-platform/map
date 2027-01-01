@@ -63,5 +63,9 @@ extends RefCounted
 # 74: needs GameSpice Sim API 385: GSMapWorld.step, GSMapVolumes.step and GSMapFilter.passes are native; GSMapVolumeNode.step and its TRIGGER_KINDS and KIND_FLAG are gone
 # 75: needs GameSpice Sim API 405: GSMapSession.advance and GSMapTimeLimit.advance count down natively
 # 76: needs GameSpice Sim API 409: GSMapLitWorld and GSMapVisibility have no _process; a GameSpice Sim child node runs their frames
-const LEVEL := 76
-const OLDEST := 1
+# 77: Gone with the move into GameSpice Sim (needs 1129): GSMapPropQuery.fill, GSMapBeats.interval, GSMapIO.stream_for,
+#     record_command, run_script and record_client_command, GSMapMoverNode.turns_with_path, GSMapPathTrack.shut_after and
+#     shut_from, GSMapTrigger.end_touch, GSMapVolumeNode.active and cull_box, GSMapVolumes.BoxKind,
+#     GSMapBoxWorld.native_props.
+const LEVEL := 77
+const OLDEST := 77
