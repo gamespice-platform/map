@@ -151,7 +151,10 @@ func _test_rotation_paths() -> void:
 	var f := FileAccess.open(dir.path_join("maps.yml"), FileAccess.WRITE)
 	f.store_string("maps: [a]\n")
 	f.close()
+	# The flat file goes through the legacy shim, so it is tested as of the shim's last day.
+	GSCfgLegacy.today_override = GSCfgLegacy.REMOVE_AFTER
 	_check(GSMapRotationFile.find("cfg/maps.yml", dir) == dir.path_join("maps.yml"), "find() prefers the --config directory")
+	GSCfgLegacy.reset()
 	_check(GSMapRotationFile.find("cfg/nothing_here.yml", dir) == "", "and returns nothing for a file no directory has")
 	DirAccess.remove_absolute(dir.path_join("maps.yml"))
 	DirAccess.remove_absolute(dir)
@@ -248,6 +251,7 @@ func _test_rotation_file_layout() -> void:
 	var old_server_f := base.path_join("server/gs_map/maps.yml")
 	var flat_f := base.path_join("maps.yml")
 	GSCfgLegacy.reset()
+	GSCfgLegacy.today_override = GSCfgLegacy.REMOVE_AFTER
 	_check(GSMapRotationFile.find("cfg/maps.yml", base) == "" or not GSMapRotationFile.find("cfg/maps.yml", base).begins_with(base), "nothing in an empty config directory")
 	_check(GSMapRotationFile.find_layers(base).is_empty(), "find_layers is empty with no file (the default: every installed map)")
 	_put(flat_f, "defaults:\n  maps: [a]\n")
@@ -277,6 +281,7 @@ func _test_rotation_file_layout() -> void:
 	DirAccess.remove_absolute(server_game_f)
 	DirAccess.remove_absolute(addon_f)
 	GSCfgLegacy.reset()
+	GSCfgLegacy.today_override = GSCfgLegacy.REMOVE_AFTER
 	_put(old_server_f, "defaults:\n  maps: [old]\n")
 	layers = GSMapRotationFile.find_layers(base, "g")
 	_check(layers.size() == 1 and layers[0] == old_server_f, "the old cfg/server/gs_map/maps.yml is still read")
