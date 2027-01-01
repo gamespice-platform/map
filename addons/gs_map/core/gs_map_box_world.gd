@@ -719,6 +719,7 @@ func prop_containing(point: Vector3) -> int:
 ## gs-sim's [code]GSSimPropBoxes[/code] holding every one of [member props] in order (broken ones too: ask
 ## [method _prop_live]), built on the first question after a build.
 ## A game that moves a placed prop calls [method props_moved].
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func prop_table() -> GSSimPropBoxes:
 	if _prop_table == null:
 		_prop_table = GSSimPropBoxes.new()
@@ -733,6 +734,7 @@ func props_moved() -> void:
 	_prop_table_size = -1
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func prop_id(index: int) -> StringName:
 	return (props[index] as Dictionary)["id"] if index >= 0 and index < props.size() else &""
 

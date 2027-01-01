@@ -48,6 +48,7 @@ static var _warned: Dictionary = {}
 
 
 ## The `{id, version}` slice a map manifest's licence block names, or {} when it ships none.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func pack_of(licence: Dictionary) -> Dictionary:
 	var p: Variant = licence.get("store_pack", {})
 	if p is Dictionary and str(p.get("id", "")) != "" and str(p.get("version", "")) != "":
@@ -133,6 +134,7 @@ static func mount_dirs(licence: Dictionary, cloud: Object) -> PackedStringArray:
 
 
 ## Every slice a map names as `id@version`, its own first; empty when it names none.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func slice_ids(licence: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 	var p := pack_of(licence)
@@ -387,6 +389,7 @@ static func _report(licence: Dictionary, world: Object) -> void:
 			{"slices": ", ".join(got["ids"]), "why": got["why"]})
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _folder_has_art(licence: Dictionary, dir: String) -> bool:
 	var store := str(licence.get("pbr_store", ""))
 	if store.is_empty() or dir.is_empty():

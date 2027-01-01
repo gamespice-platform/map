@@ -58,6 +58,7 @@ func snapshot_message() -> Dictionary:
 
 ## A client takes one message from the host into [param io] (built with [member GSMapIO.authoritative]
 ## false from the same records). Returns how many changes it applied.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func apply(io: GSMapIO, msg: Dictionary) -> GSResult:
 	var took: Variant = _native.apply(self, io, msg)
 	return GSResult.success(took) if took is int else GSResult.fail(took[0], took[1])

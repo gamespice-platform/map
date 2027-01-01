@@ -271,6 +271,7 @@ func seconds() -> float:
 	return float(now) / float(rate)
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func ticks_for(delay: float) -> int:
 	return _clock.ticks_for(self, delay)
 

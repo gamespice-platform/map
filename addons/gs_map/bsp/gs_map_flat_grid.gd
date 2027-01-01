@@ -15,6 +15,7 @@ const TOLERANCE := 1.0e-4
 
 
 ## [param faces] (three points per triangle) with the flat cells of every whole patch joined. Triangles that form no patch are kept as they are.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func merge(faces: PackedVector3Array) -> PackedVector3Array:
 	@warning_ignore("integer_division")
 	var cells := faces.size() / CELL
@@ -34,6 +35,7 @@ static func merge(faces: PackedVector3Array) -> PackedVector3Array:
 
 
 ## Cells a side of the patch starting at cell [param first], 0 when none starts there. Positions are compared, not indices: a seam doubles vertices.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _patch_side(faces: PackedVector3Array, first: int, cells: int) -> int:
 	var n := 1
 	while n < MAX_SIDE and first + n < cells and _follows(faces, (first + n - 1) * CELL, (first + n) * CELL):
@@ -59,6 +61,7 @@ static func _follows(faces: PackedVector3Array, p: int, q: int) -> bool:
 	return faces[q] == faces[p + 2] and faces[q + 1] == faces[p + 5]
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _merge_patch(faces: PackedVector3Array, start: int, n: int, out: PackedVector3Array) -> void:
 	var w := n + 1
 	var grid := PackedVector3Array()
@@ -113,6 +116,7 @@ static func _halfway(point: Vector3, from: Vector3, to: Vector3) -> bool:
 
 
 ## Appends the block at [param at]: two triangles when it is flat (or one cell), else its four quarters.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _emit(grid: PackedVector3Array, flat: PackedInt32Array, at: int, w: int, side: int, out: PackedVector3Array) -> void:
 	if side > 1 and flat[at] != side:
 		@warning_ignore("integer_division")

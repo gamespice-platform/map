@@ -538,6 +538,7 @@ static func _crown_blob(size: Vector3, at: Vector3) -> MeshInstance3D:
 	return mi
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _local_aabb(n: Node3D) -> AABB:
 	var box := AABB()
 	var first := true

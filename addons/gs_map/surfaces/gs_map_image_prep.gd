@@ -25,6 +25,7 @@ static func prepare_image(img: Image, path: String, max_size: int, half_masks: b
 
 
 ## The part of [method prepare_image] that is safe on a pool worker: channels, size and mipmaps. False when [param img] is already compressed. Compression is separate because it runs its own pool group, and a group waited on from inside a pool task deadlocks.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func shrink_image(img: Image, path: String, max_size: int, half_masks: bool = false, half_normals: bool = false) -> bool:
 	if img.is_compressed():
 		return false

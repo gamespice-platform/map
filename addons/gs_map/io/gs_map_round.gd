@@ -67,6 +67,7 @@ static func setup_seconds(io: GSMapIO) -> float:
 
 
 ## Starts the round on the map's timers. [param setup] is the setup phase in seconds for every timer that has one: -1 the map's own, 0 none (the gates it holds open at once). [param clock] false leaves the round itself untimed, for a game that ends rounds its own way. [param all] also runs the outputs of timers that start disabled, for a mode that plays the whole map at once.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func begin(io: GSMapIO, setup: float = -1.0, clock: bool = true, all: bool = false) -> void:
 	if not io.authoritative:
 		return
@@ -81,6 +82,7 @@ const STAGE_GAP := 11.0
 
 
 ## Plays the whole map at once, for a mode without its objectives: every setup phase is over, and on a map in stages the timer runs once more for each further stage, so the gates of the later ones open as well.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func open(io: GSMapIO) -> void:
 	begin(io, 0.0, false, true)
 	if not io.authoritative:

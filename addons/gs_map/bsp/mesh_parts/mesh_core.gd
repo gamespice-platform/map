@@ -253,6 +253,7 @@ func model_origin(model: int) -> Vector3:
 
 
 ## The engine arrays of one surface ([constant Mesh.ARRAY_MAX] long), world positions.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func surface_arrays(rec: Dictionary) -> Array:
 	var n := int(rec["vertex_count"])
 	var arrays := []
@@ -642,6 +643,7 @@ func vis_bytes(key: String, width: int = 4) -> PackedByteArray:
 
 
 ## [method surface_arrays] of several records as one, the indices offset onto the joined vertices.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _merged_arrays(recs: Array) -> Array:
 	if recs.size() == 1:
 		return surface_arrays(recs[0])
