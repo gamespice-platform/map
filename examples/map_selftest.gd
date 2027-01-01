@@ -368,13 +368,13 @@ func _cfg_clear() -> void:
 func _test_map_config() -> void:
 	_section("per-map settings: precedence, whitelist, restore")
 	_cfg_clear()
-	_cfg_file("addons", "surf_*", "fc_air: 100\nfc_gravity: 800\n")
-	_cfg_file("addons", "surf_ab*", "fc_air: 120\n")
-	_cfg_file("addons", "surf_abc", "fc_air: 130\nnot_a_cvar: 1\n")
-	_cfg_file("addons", "SURF_?", "fc_gravity: 700\n")
-	_cfg_file("server/addons", "surf_*", "fc_air: 50\n")
-	_cfg_file("server/addons", "surf_exact", "fc_gravity: 400\n")
-	_cfg_file("addons", "bad_type", "fc_air: fast\nrm: \"quit\"\nfc_gravity: -5\n")
+	_cfg_file("addon", "surf_*", "fc_air: 100\nfc_gravity: 800\n")
+	_cfg_file("addon", "surf_ab*", "fc_air: 120\n")
+	_cfg_file("addon", "surf_abc", "fc_air: 130\nnot_a_cvar: 1\n")
+	_cfg_file("addon", "SURF_?", "fc_gravity: 700\n")
+	_cfg_file("server/addon", "surf_*", "fc_air: 50\n")
+	_cfg_file("server/addon", "surf_exact", "fc_gravity: 400\n")
+	_cfg_file("addon", "bad_type", "fc_air: fast\nrm: \"quit\"\nfc_gravity: -5\n")
 
 	var cfg := GSMapConfig.new()
 	cfg.config_dir = CFG_ROOT
@@ -386,8 +386,8 @@ func _test_map_config() -> void:
 	s = cfg.resolve("surf_abc").value["settings"]
 	_check(s["fc_air"] == 50.0, "a server wildcard beats a shipped exact file (%s)" % [s])
 	_check(cfg.resolve("surf_exact").value["settings"]["fc_gravity"] == 400.0, "a server exact file wins")
-	DirAccess.remove_absolute(CFG_ROOT.path_join("server/addons/gs_map/map/surf_*.yml"))
-	DirAccess.remove_absolute(CFG_ROOT.path_join("server/addons/gs_map/map/surf_exact.yml"))
+	DirAccess.remove_absolute(CFG_ROOT.path_join("server/addon/gs_map/map/surf_*.yml"))
+	DirAccess.remove_absolute(CFG_ROOT.path_join("server/addon/gs_map/map/surf_exact.yml"))
 	s = cfg.resolve("surf_zzz").value["settings"]
 	_check(s["fc_air"] == 100.0 and s["fc_gravity"] == 800.0, "the wildcard sets a surf map's keys (%s)" % [s])
 	_check(cfg.resolve("surf_abx").value["settings"]["fc_air"] == 120.0, "the more specific wildcard wins")
@@ -410,17 +410,17 @@ func _test_map_config() -> void:
 
 	_test_map_config_restore(cfg)
 	_cfg_clear()
-	_cfg_file("addons", "pf_%", "fc_air: 11\nfc_gravity: 22\n")
-	_cfg_file("addons", "pf_ab%", "fc_air: 33\n")
-	_cfg_file("addons", "PF_@", "fc_gravity: 44\n")
-	_cfg_file("addons", "pf_abc", "fc_air: 55\n")
-	_cfg_file("server/addons", "pf_%", "fc_air: 66\n")
+	_cfg_file("addon", "pf_%", "fc_air: 11\nfc_gravity: 22\n")
+	_cfg_file("addon", "pf_ab%", "fc_air: 33\n")
+	_cfg_file("addon", "PF_@", "fc_gravity: 44\n")
+	_cfg_file("addon", "pf_abc", "fc_air: 55\n")
+	_cfg_file("server/addon", "pf_%", "fc_air: 66\n")
 	var pc := GSMapConfig.new()
 	pc.config_dir = CFG_ROOT
 	pc.allow("fc_air", {"type": "float"}).allow("fc_gravity", {"type": "float"})
 	var ps: Dictionary = pc.resolve("pf_zzz").value["settings"]
 	_check(ps["fc_air"] == 66.0 and ps["fc_gravity"] == 22.0, "`%%` spells `*`: a server pf_%% beats the shipped one (%s)" % [ps])
-	DirAccess.remove_absolute(CFG_ROOT.path_join("server/addons/gs_map/map/pf_%.yml"))
+	DirAccess.remove_absolute(CFG_ROOT.path_join("server/addon/gs_map/map/pf_%.yml"))
 	_check(pc.resolve("pf_zzz").value["settings"]["fc_air"] == 11.0, "the shipped `%` file applies")
 	_check(pc.resolve("pf_abx").value["settings"]["fc_air"] == 33.0, "a longer literal prefix beats a shorter one")
 	_check(pc.resolve("pf_abc").value["settings"]["fc_air"] == 55.0, "an exact file beats a `%` glob")

@@ -6,7 +6,7 @@ A map can ask for settings (the commands its entities send, such as `sv_airaccel
 
 ## Where the files are
 
-A file is `map/<name>.yml` inside each `gs-map` tier of GameSpice Core's `GSAddonConfig`: `cfg/addons/gs_map/`, `cfg/game/<game>/gs_map/`, then the operator's `cfg/server/addons/gs_map/` and `cfg/server/game/<game>/gs_map/`, in every root. `<name>` is a map id or a glob (`surf_%.yml` covers every surf map: `%` is any run of characters, `@` is exactly one, case does not matter; the literal `*` and `?` still work but cannot be in a file name on Windows or in a published pack, so spell them `%` and `@`; map ids never contain either) and the content is a flat mapping of key to one scalar. Nothing is nested and no value is ever a command line.
+A file is `map/<name>.yml` inside each `gs-map` tier of GameSpice Core's `GSAddonConfig`: `cfg/addon/gs_map/`, `cfg/game/<game>/gs_map/`, then the operator's `cfg/server/addon/gs_map/` and `cfg/server/game/<game>/gs_map/`, in every root. `<name>` is a map id or a glob (`surf_%.yml` covers every surf map: `%` is any run of characters, `@` is exactly one, case does not matter; the literal `*` and `?` still work but cannot be in a file name on Windows or in a published pack, so spell them `%` and `@`; map ids never contain either) and the content is a flat mapping of key to one scalar. Nothing is nested and no value is ever a command line.
 
 ## Which value wins
 

@@ -1,7 +1,7 @@
 class_name GSMapRotationFile
 extends RefCounted
 
-## The maps a server PLAYS, read from `cfg/addons/gs_map/maps.yml` and its tiers; the catalogue is what is merely installed. A map not in the rotation stays loadable by `map <id>` but is left out of the pool, ballots and nominations ([member GSMapDef.in_rotation]).
+## The maps a server PLAYS, read from `cfg/addon/gs_map/maps.yml` and its tiers; the catalogue is what is merely installed. A map not in the rotation stays loadable by `map <id>` but is left out of the pool, ballots and nominations ([member GSMapDef.in_rotation]).
 ## Keys: `defaults:` and `games: <game>:` with `rotation`, `mode` (random with `cooldown`, or cycle), `maps` (patterns), `rotations: {name: {maps}}`. No file means every installed map rotates, sorted by id; `merge: true` adds to the shipped file. `exempt: [patterns]` (alias `remove:`; ids, `owner/map`, name globs) keeps maps out of the rotation, at the top of any layer or inside one rotation; a file with only `exempt:` rotates every installed map except those.
 ## Layers, weakest first: shipped file, server `defaults:`, server `games:`. Parsing and matching are GameSpice Core's [GSRotationSpec]; patterns expand at [method apply], called on every map change and rescan. A per-map PROFILE (`mode:` or its alias `cfg:` on an entry, a rotation or a section) is resolved by [method resolve_profile] and set on [member GSMapDef.profile]; GameSpice Map never reads the mode or the cvars, the game does. See docs/rotation.md#per-map-profiles.
 
@@ -70,7 +70,7 @@ var _bound: WeakRef = null
 var _bound_catalogue: GSMapCatalogue = null
 
 
-## The stem games pass for the default file; it resolves to `cfg/addons/gs_map/maps.yml`, with the old flat path read through [GSCfgLegacy].
+## The stem games pass for the default file; it resolves to `cfg/addon/gs_map/maps.yml`, with the old flat path read through [GSCfgLegacy].
 const DEFAULT_STEM := "cfg/maps.yml"
 
 
@@ -85,7 +85,7 @@ static func find(stem: String, config_dir: String = "") -> String:
 	return _find_flat(stem, config_dir)
 
 
-## The `maps.yml` files that apply, weakest first: `cfg/addons/gs_map/`, the game's `cfg/game/<game>/gs_map/`, the operator's `cfg/server/addons/gs_map/` and `cfg/server/game/<game>/gs_map/`. An operator file replaces every weaker one unless it starts `merge: true` ([method GSAddonConfig.replace_aware_layers]). [param p_game] stands in for [member GSAddonConfig.game] when that is unset.
+## The `maps.yml` files that apply, weakest first: `cfg/addon/gs_map/`, the game's `cfg/game/<game>/gs_map/`, the operator's `cfg/server/addon/gs_map/` and `cfg/server/game/<game>/gs_map/`. An operator file replaces every weaker one unless it starts `merge: true` ([method GSAddonConfig.replace_aware_layers]). [param p_game] stands in for [member GSAddonConfig.game] when that is unset.
 static func find_layers(config_dir: String = "", p_game: String = "") -> PackedStringArray:
 	var had := GSAddonConfig.game
 	if had == "" and p_game != "":

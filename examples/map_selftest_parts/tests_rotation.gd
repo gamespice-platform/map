@@ -241,9 +241,9 @@ func _put(path: String, text: String) -> void:
 func _test_rotation_file_layout() -> void:
 	_section("maps.yml: tiers, replace by default, merge: true, remove:, the legacy shims")
 	var base := OS.get_temp_dir().path_join("gs_map_layout_%d" % Time.get_ticks_usec())
-	var addon_f := base.path_join("addons/gs_map/maps.yml")
+	var addon_f := base.path_join("addon/gs_map/maps.yml")
 	var game_f := base.path_join("game/g/gs_map/maps.yml")
-	var server_f := base.path_join("server/addons/gs_map/maps.yml")
+	var server_f := base.path_join("server/addon/gs_map/maps.yml")
 	var server_game_f := base.path_join("server/game/g/gs_map/maps.yml")
 	var old_server_f := base.path_join("server/gs_map/maps.yml")
 	var flat_f := base.path_join("maps.yml")
@@ -256,14 +256,14 @@ func _test_rotation_file_layout() -> void:
 	GSMapRotationFile.find("cfg/maps.yml", base)
 	_check(GSCfgLegacy.warned_count() == 1, "not twice")
 	_put(addon_f, "defaults:\n  maps: [b]\n")
-	_check(GSMapRotationFile.find("cfg/maps.yml", base) == addon_f, "cfg/addons/gs_map/maps.yml beats the flat file")
+	_check(GSMapRotationFile.find("cfg/maps.yml", base) == addon_f, "cfg/addon/gs_map/maps.yml beats the flat file")
 	_put(game_f, "defaults:\n  maps: [g]\n")
 	_check(GSMapRotationFile.find_layers(base).size() == 1, "a game's file is not read until the game is known")
 	var layers := GSMapRotationFile.find_layers(base, "g")
 	_check(layers.size() == 1 and layers[0] == game_f, "the game's file replaces the addon's (new path wins)")
 	_put(server_f, "defaults:\n  maps: [c]\n")
 	layers = GSMapRotationFile.find_layers(base, "g")
-	_check(layers.size() == 1 and layers[0] == server_f, "the operator's cfg/server/addons/gs_map/maps.yml replaces the shipped lists")
+	_check(layers.size() == 1 and layers[0] == server_f, "the operator's cfg/server/addon/gs_map/maps.yml replaces the shipped lists")
 	_check(GSMapRotationFile.find("cfg/maps.yml", base) == server_f, "and find() returns it")
 	_put(server_f, "merge: true\ndefaults:\n  maps: [c]\n")
 	layers = GSMapRotationFile.find_layers(base, "g")
@@ -298,7 +298,7 @@ func _test_rotation_file_layout() -> void:
 	GSCfgLegacy.reset()
 	for p in [addon_f, game_f, server_f, server_game_f, old_server_f, flat_f]:
 		DirAccess.remove_absolute(p)
-	for d in ["addons/gs_map", "addons", "game/g/gs_map", "game/g", "game", "server/addons/gs_map", "server/addons", "server/game/g/gs_map", "server/game/g", "server/game", "server/gs_map", "server", ""]:
+	for d in ["addon/gs_map", "addon", "game/g/gs_map", "game/g", "game", "server/addon/gs_map", "server/addon", "server/game/g/gs_map", "server/game/g", "server/game", "server/gs_map", "server", ""]:
 		DirAccess.remove_absolute(base.path_join(d) if d != "" else base)
 	_done()
 
