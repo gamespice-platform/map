@@ -1,19 +1,5 @@
 # gd-native-strict
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-addons/gs_map/brushes/gs_map_brush.gd::_arc::unported_gdscript	1
-addons/gs_map/brushes/gs_map_brush.gd::_ellipse::unported_gdscript	5
-addons/gs_map/brushes/gs_map_brush.gd::_extrude_z::unported_gdscript	12
-addons/gs_map/brushes/gs_map_brush.gd::_key::unported_gdscript	1
-addons/gs_map/brushes/gs_map_brush.gd::_normal::unported_gdscript	6
-addons/gs_map/brushes/gs_map_brush.gd::_oriented::unported_gdscript	18
-addons/gs_map/brushes/gs_map_brush.gd::_prism_y::unported_gdscript	12
-addons/gs_map/brushes/gs_map_brush.gd::_pyramid::unported_gdscript	9
-addons/gs_map/brushes/gs_map_brush.gd::_slab_box::unported_gdscript	1
-addons/gs_map/brushes/gs_map_brush.gd::_slab_pieces::unported_gdscript	34
-addons/gs_map/brushes/gs_map_brush.gd::_unique_points::unported_gdscript	9
-addons/gs_map/brushes/gs_map_brush.gd::pieces::unported_gdscript	47
-addons/gs_map/brushes/gs_map_brush.gd::resolve::unported_gdscript	1
-addons/gs_map/brushes/gs_map_brush.gd::size_of::unported_gdscript	5
 addons/gs_map/bsp/gs_map_entities.gd::mover_for_model::unported_gdscript	1
 addons/gs_map/bsp/gs_map_links.gd::unresolved::unported_gdscript	5
 addons/gs_map/bsp/gs_map_parallel_build.gd::batch_size::unported_gdscript	1
@@ -21,12 +7,8 @@ addons/gs_map/bsp/gs_map_parallel_build.gd::sky_mean::unported_gdscript	5
 addons/gs_map/bsp/gs_map_parallel_build.gd::textures::unported_gdscript	14
 addons/gs_map/bsp/gs_map_parallel_build.gd::textures_async::unported_gdscript	36
 addons/gs_map/bsp/gs_map_terrain.gd::faces::unported_gdscript	36
-addons/gs_map/bsp/gs_map_volume.gd::_inside::unported_gdscript	4
-addons/gs_map/bsp/gs_map_volume.gd::bounds::unported_gdscript	16
-addons/gs_map/bsp/gs_map_volume.gd::brush_boxes::unported_gdscript	19
-addons/gs_map/bsp/gs_map_volume.gd::column_box::unported_gdscript	4
-addons/gs_map/bsp/gs_map_volume.gd::contains::unported_gdscript	9
-addons/gs_map/bsp/gs_map_volume.gd::culls_columns::unported_gdscript	1
+addons/gs_map/bsp/gs_map_volume.gd::bounds::unported_gdscript	1
+addons/gs_map/bsp/gs_map_volume.gd::contains::unported_gdscript	1
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_ambient_count::unported_gdscript	10
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::_limit_tint::unported_gdscript	3
 addons/gs_map/bsp/mesh_parts/mesh_core.gd::concave_shapes::unported_gdscript	3
@@ -45,7 +27,6 @@ addons/gs_map/bsp/mesh_parts/mesh_glass.gd::_dab::unported_gdscript	9
 addons/gs_map/bsp/mesh_parts/mesh_glass.gd::decal_material::unported_gdscript	28
 addons/gs_map/bsp/mesh_parts/mesh_glass.gd::decal_shader::unported_gdscript	5
 addons/gs_map/bsp/mesh_parts/mesh_glass.gd::decal_texture::unported_gdscript	73
-addons/gs_map/config/gs_map_config.gd::allow::unported_gdscript	2
 addons/gs_map/core/gs_map_box_world.gd::colour::unported_gdscript	3
 addons/gs_map/core/gs_map_box_world.gd::id::unported_gdscript	1
 addons/gs_map/core/gs_map_catalogue.gd::_reindex::unported_gdscript	3
@@ -63,7 +44,6 @@ addons/gs_map/core/gs_map_import.gd::_draw::unported_gdscript	13
 addons/gs_map/core/gs_map_import.gd::pick::unported_gdscript	16
 addons/gs_map/core/gs_map_import.gd::say::unported_gdscript	5
 addons/gs_map/core/gs_map_load_steps.gd::claim::unported_gdscript	4
-addons/gs_map/core/gs_map_prop_query.gd::fill::unported_gdscript	11
 addons/gs_map/core/gs_map_sliced_build.gd::_hold::unported_gdscript	4
 addons/gs_map/core/gs_map_sliced_build.gd::_release::unported_gdscript	2
 addons/gs_map/core/gs_map_sliced_build.gd::budget::unported_gdscript	7
@@ -72,14 +52,9 @@ addons/gs_map/core/gs_map_sliced_build.gd::world::unported_gdscript	8
 addons/gs_map/core/gs_map_suggested.gd::filter::unported_gdscript	5
 addons/gs_map/core/gs_map_suggested.gd::is_listed::unported_gdscript	1
 addons/gs_map/data/gs_map_data_sql_schema.gd::spec::unported_gdscript	13
-addons/gs_map/io/gs_map_command.gd::judge::unported_gdscript	36
 addons/gs_map/io/gs_map_command.gd::split::unported_gdscript	6
-addons/gs_map/io/gs_map_game_ui.gd::feed::unported_gdscript	17
-addons/gs_map/io/gs_map_game_ui.gd::release::unported_gdscript	6
+addons/gs_map/io/gs_map_game_ui.gd::feed::unported_gdscript	1
 addons/gs_map/io/gs_map_push.gd::velocity::unported_gdscript	1
-addons/gs_map/io/gs_map_script.gd::valid_op::unported_gdscript	20
-addons/gs_map/io/gs_map_soundscape.gd::positions::unported_gdscript	14
-addons/gs_map/io/gs_map_soundscape.gd::resolved_name::unported_gdscript	5
 addons/gs_map/net/gs_map_message.gd::abort::unported_gdscript	5
 addons/gs_map/net/gs_map_message.gd::announce::unported_gdscript	4
 addons/gs_map/net/gs_map_message.gd::is_map_message::unported_gdscript	3
@@ -146,5 +121,3 @@ addons/gs_map/surfaces/gs_map_surfaces_kinds.gd::soft_ceiling::unported_gdscript
 addons/gs_map/surfaces/gs_map_texture_bake.gd::_length::unported_gdscript	2
 addons/gs_map/surfaces/gs_map_texture_bake.gd::fits::unported_gdscript	16
 addons/gs_map/surfaces/gs_map_texture_bake.gd::pick_variant::unported_gdscript	6
-addons/gs_map/surfaces/gs_map_texture_tier.gd::_read::unported_gdscript	4
-addons/gs_map/surfaces/gs_map_texture_tier.gd::follow::unported_gdscript	7
