@@ -86,7 +86,7 @@ func _bound() -> void:
 		glass.authoritative = false
 
 
-func _view_changed(key_: String, value: Variant) -> void:
+func _view_changed(key_: String, value: Variant) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	GSSimMapIo.breakable_view(self, key_, value)
 
 

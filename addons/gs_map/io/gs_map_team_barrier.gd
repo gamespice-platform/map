@@ -29,7 +29,7 @@ func aim(io: RefCounted, team: int) -> void:
 	io.report_state(self, "stops", stops)
 
 
-func _view_changed(_key: String, _value: Variant) -> void:
+func _view_changed(_key: String, _value: Variant) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if node is StaticBody3D:
 		(node as StaticBody3D).collision_layer = int(layer_of.get(stops, 0)) if enabled and alive else 0
 

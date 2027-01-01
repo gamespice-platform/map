@@ -16,7 +16,7 @@ func state() -> Dictionary:
 	return st
 
 
-func _apply(_io: RefCounted, key: String, value: Variant, _tick: int) -> bool:
+func _apply(_io: RefCounted, key: String, value: Variant, _tick: int) -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if key != "broken":
 		return false
 	broken = bool(value)
@@ -27,7 +27,7 @@ func _apply(_io: RefCounted, key: String, value: Variant, _tick: int) -> bool:
 	return true
 
 
-func _release() -> void:
+func _release() -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if node is Joint3D:
 		if _ends.is_empty():
 			_ends = [(node as Joint3D).node_a, (node as Joint3D).node_b]
@@ -35,7 +35,7 @@ func _release() -> void:
 		(node as Joint3D).node_b = NodePath()
 
 
-func _tie() -> void:
+func _tie() -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if node is Joint3D and _ends.size() == 2:
 		(node as Joint3D).node_a = _ends[0]
 		(node as Joint3D).node_b = _ends[1]

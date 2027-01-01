@@ -19,18 +19,18 @@ func touch(io: RefCounted, activator: Variant) -> void:
 	io._clock.trigger_touch(io, self, activator)
 
 
-func body_enter(io: RefCounted, info: Dictionary) -> void:
+func body_enter(io: RefCounted, info: Dictionary) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	io._clock.trigger_edge(io, self, info, true)
 
 
-func body_leave(io: RefCounted, info: Dictionary) -> void:
+func body_leave(io: RefCounted, info: Dictionary) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	io._clock.trigger_edge(io, self, info, false)
 
 
-func body_inside(io: RefCounted, info: Dictionary) -> void:
+func body_inside(io: RefCounted, info: Dictionary) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if enabled and alive:
 		_activate(io, info.get("body"))
 
 
-func _activate(io: RefCounted, activator: Variant) -> void:
+func _activate(io: RefCounted, activator: Variant) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	io._clock.trigger_activate(io, self, activator)

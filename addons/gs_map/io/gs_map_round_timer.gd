@@ -48,7 +48,7 @@ func seconds_left(io: RefCounted) -> float:
 	return io._clock.round_left(io, self)
 
 
-func _tell(io: RefCounted) -> void:
+func _tell(io: RefCounted) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	io._clock.round_tell(io, self)
 
 
@@ -56,11 +56,11 @@ func _clock_state() -> Array:
 	return [phase, ends, _left if paused else -1]
 
 
-func _enabled_changed(io: RefCounted, on: bool) -> void:
+func _enabled_changed(io: RefCounted, on: bool) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	io._clock.timer_enabled(io, self, on)
 
 
-func _apply(io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:
+func _apply(io: RefCounted, key_: String, value: Variant, _tick: int) -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if key_ != "clock" or not value is Array or (value as Array).size() != 3:
 		return false
 	var a: Array = value

@@ -30,7 +30,7 @@ func _configure() -> void:
 
 
 ## Whether bodies are blocked right now.
-func is_solid() -> bool:
+func is_solid() -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	match solidity:
 		"never":
 			return false
@@ -39,7 +39,7 @@ func is_solid() -> bool:
 	return enabled and alive
 
 
-func _view_changed(key_: String, value: Variant) -> void:
+func _view_changed(key_: String, value: Variant) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	super._view_changed(key_, value)
 	if node == null:
 		return

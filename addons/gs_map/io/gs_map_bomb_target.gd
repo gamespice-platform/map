@@ -47,7 +47,7 @@ func use_state_for(team: int) -> StringName:
 	return _charge_clock.charge_state(self, team)
 
 
-func touched(io: RefCounted, activator: Variant, use: bool) -> bool:
+func touched(io: RefCounted, activator: Variant, use: bool) -> bool:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	return use and io._clock.charge_touch(io, self, activator)
 
 
@@ -87,7 +87,7 @@ func state() -> Dictionary:
 	return s
 
 
-func _view_changed(_key: String, _value: Variant) -> void:
+func _view_changed(_key: String, _value: Variant) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	_charge_clock.charge_view(self)
 
 
