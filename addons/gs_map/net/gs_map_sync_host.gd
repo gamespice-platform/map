@@ -87,6 +87,8 @@ var _pending: GSMapDef = null
 var _ready_keys: Dictionary = {}
 ## peer_id -> 0..1
 var _progress: Dictionary = {}
+## Peers already warned about, one warning each until they leave.
+var _warned_peers: Dictionary[int, bool] = {}
 var _deadline_ms: int = 0
 
 
@@ -126,6 +128,7 @@ func admit_peer(peer_id: int) -> void:
 		_announce_current_to(peer_id)
 
 
+# hot-script: rules when a peer leaves
 func remove_peer(peer_id: int) -> void:
 	var index := peers.find(peer_id)
 	if index >= 0:
@@ -136,6 +139,7 @@ func remove_peer(peer_id: int) -> void:
 	_ready_keys.erase(peer_id)
 	_progress.erase(peer_id)
 	_told_to_load.erase(peer_id)
+	_warned_peers.erase(peer_id)
 
 
 ## What a joining peer should be told, or an empty dictionary when there is no map. A peer admitted mid-
@@ -314,11 +318,15 @@ func _wait_for_peers(map: GSMapDef) -> bool:
 	return false
 
 
+# hot-script: rules once per map message, and a client throttles its progress
 ## Feeds one payload from one peer in. Returns whether it was a map message. A host sharing a channel with
 ## its own traffic uses that to decide whether to keep looking.
 func handle(peer_id: int, payload: Dictionary) -> bool:
 	if not GSMapMessage.is_map_message(payload):
 		return false
+	# Nothing is kept or logged for a peer that was never added.
+	if not peers.has(peer_id):
+		return true
 
 	match GSMapMessage.kind_of(payload):
 		GSMapMessage.KIND_READY:
@@ -332,7 +340,10 @@ func handle(peer_id: int, payload: Dictionary) -> bool:
 			return true
 
 		GSMapMessage.KIND_PROGRESS:
-			var fraction := clampf(float(payload.get("fraction", 0.0)), 0.0, 1.0)
+			var sent: Variant = payload.get("fraction", 0.0)
+			if not (sent is float or sent is int) or not is_finite(sent):
+				return true
+			var fraction := clampf(float(sent), 0.0, 1.0)
 			_progress[peer_id] = fraction
 			peer_progress.emit(peer_id, fraction)
 			return true
@@ -340,9 +351,11 @@ func handle(peer_id: int, payload: Dictionary) -> bool:
 	# An announce or a load arriving here is a peer talking like a host. Reported
 	# rather than acted on: it is either a wiring mistake or a client trying to change
 	# everybody's map, and both are worth seeing in a log.
-	GSLog.warn(CHANNEL, "a peer sent a host-only message", {
-		"peer": peer_id, "kind": String(GSMapMessage.kind_of(payload))
-	})
+	if not _warned_peers.has(peer_id):
+		_warned_peers[peer_id] = true
+		GSLog.warn(CHANNEL, "a peer sent a host-only message", {
+			"peer": peer_id, "kind": String(GSMapMessage.kind_of(payload))
+		})
 	return true
 
 

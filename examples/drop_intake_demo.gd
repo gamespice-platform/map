@@ -27,13 +27,15 @@ func _run() -> void:
 	_test_web_root()
 	_test_window()
 	_test_limits()
+	_test_replace()
+	_test_zip_sizes()
 	_test_docs()
 	_test_doc_cache()
 	_test_import()
 	GSMapLocalMaps.zip_cache = cache_was
 	GSMapLocalMaps.zip_max_files = GSMapLocalMaps.ZIP_MAX_FILES
 	_wipe(BASE)
-	_finish(18 + 4 + 16 + 6 + 14 + 11 + 8, 7)
+	_finish(18 + 4 + 16 + 6 + 14 + 11 + 8 + 5 + 4, 9)
 
 
 func _make_fixtures() -> void:
@@ -358,6 +360,54 @@ func _wipe(dir: String) -> void:
 	for n in d.get_files():
 		DirAccess.remove_absolute(dir.path_join(n))
 	DirAccess.remove_absolute(dir)
+
+
+func _test_replace() -> void:
+	_section("a second drop: links are removed, never followed, and a failed copy keeps the first")
+	var source := OUTSIDE.path_join("linked")
+	var other := OUTSIDE.path_join("other")
+	for name: String in ["fixture.json", "fixture.bin"]:
+		var bytes := FileAccess.get_file_as_bytes(FIXTURE_DIR.path_join(name))
+		_write_bytes(source.path_join(name), bytes)
+		_write_bytes(OUTSIDE.path_join("failing/linked").path_join(name), bytes)
+	_write_bytes(other.path_join("keep.txt"), PackedByteArray([1]))
+	var into := BASE.path_join("linked_into")
+	var target := into.path_join("linked")
+	DirAccess.make_dir_recursive_absolute(into)
+	var dir := DirAccess.open(into)
+	dir.create_link(ProjectSettings.globalize_path(source), ProjectSettings.globalize_path(target))
+	var r := GSMapLocalMaps.accept_dropped(PackedStringArray([ProjectSettings.globalize_path(source)]), into)
+	_check((r["added"] as Array).size() == 1 and FileAccess.file_exists(source.path_join("fixture.bin")), "dropping what the entry links to keeps the source: %s" % str(r["errors"]))
+	_check(not dir.is_link(ProjectSettings.globalize_path(target)) and FileAccess.file_exists(target.path_join("fixture.bin")), "the link became a copy")
+	dir.create_link(ProjectSettings.globalize_path(other), ProjectSettings.globalize_path(target.path_join("inner")))
+	r = GSMapLocalMaps.accept_dropped(PackedStringArray([ProjectSettings.globalize_path(source)]), into)
+	_check(FileAccess.file_exists(other.path_join("keep.txt")) and not DirAccess.dir_exists_absolute(target.path_join("inner")), "a linked subfolder of the old copy is unlinked, not emptied")
+	var failing := OUTSIDE.path_join("failing/linked")
+	DirAccess.open(failing).create_link("/nonexistent/gone", ProjectSettings.globalize_path(failing.path_join("zz_dangling")))
+	_write_bytes(target.path_join("first.txt"), PackedByteArray([1]))
+	r = GSMapLocalMaps.accept_dropped(PackedStringArray([ProjectSettings.globalize_path(failing)]), into)
+	_check((r["added"] as Array).is_empty() and FileAccess.file_exists(target.path_join("first.txt")), "a copy that fails leaves the earlier one: %s" % str(r["errors"]))
+	_check(not DirAccess.dir_exists_absolute(into.path_join(".linked.part")), "no half copy is left")
+	DirAccess.remove_absolute(failing.path_join("zz_dangling"))
+
+
+func _test_zip_sizes() -> void:
+	_section("zip sizes: declared sizes are read before unpacking, and capped")
+	var path := BASE.path_join("sizes.zip")
+	var big := PackedByteArray()
+	big.resize(5000)
+	_zip(path, {"a.json": PackedByteArray([1, 2, 3]), "a.bin": big})
+	var read: Variant = GSMapLocalMaps.ZipSizes.read(path)
+	_check(read != null and int((read as Dictionary)["total"]) == 5003 and int((read as Dictionary)["sizes"]["a.bin"]) == 5000, "the directory's sizes: %s" % str(read))
+	GSMapLocalMaps.zip_max_bytes = 5002
+	_check(GSMapLocalMaps.zip_problem(path).contains("more than zip_max_bytes 5002"), "a total over zip_max_bytes is refused")
+	GSMapLocalMaps.zip_max_bytes = 0
+	GSMapLocalMaps.zip_max_file_bytes = 4999
+	_check(GSMapLocalMaps.zip_problem(path).contains("more than zip_max_file_bytes 4999"), "one file over zip_max_file_bytes is refused")
+	GSMapLocalMaps.zip_max_file_bytes = 0
+	_check(GSMapLocalMaps.zip_problem(path).is_empty(), "0 is no limit")
+	GSMapLocalMaps.zip_max_bytes = GSMapLocalMaps.ZIP_MAX_BYTES
+	GSMapLocalMaps.zip_max_file_bytes = GSMapLocalMaps.ZIP_MAX_FILE_BYTES
 
 
 func _test_import() -> void:

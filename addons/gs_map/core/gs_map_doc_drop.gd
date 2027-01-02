@@ -124,6 +124,12 @@ static func _from_zip(zip_path: String, kinds: PackedStringArray, docs: Array[Di
 		return
 	var names := zip.get_files()
 	names.sort()
+	var read: Variant = GSMapLocalMaps.ZipSizes.read(zip_path)
+	if max_doc_bytes > 0 and read == null:
+		zip.close()
+		errors.append("%s: %s" % [shown, GSMapLocalMaps.ZIP_UNREADABLE])
+		return
+	var sizes: Dictionary = {} if read == null else (read as Dictionary)["sizes"]
 	var found := false
 	for name in names:
 		if name.get_extension().to_lower() != "json" or name.ends_with("/") or name.begins_with("__MACOSX/") or name.get_file().begins_with("._"):
@@ -131,10 +137,11 @@ static func _from_zip(zip_path: String, kinds: PackedStringArray, docs: Array[Di
 		if name.begins_with("/") or name.contains("\\") or name.contains(":") or name.split("/").has(".."):
 			errors.append("%s: unsafe path in the zip: %s" % [shown, name])
 			continue
-		var bytes := zip.read_file(name)
-		if max_doc_bytes > 0 and bytes.size() > max_doc_bytes:
-			errors.append("%s: %s is %d bytes, more than max_doc_bytes %d" % [shown, name, bytes.size(), max_doc_bytes])
+		var declared := int(sizes.get(name, 0))
+		if max_doc_bytes > 0 and declared > max_doc_bytes:
+			errors.append("%s: %s is %d bytes, more than max_doc_bytes %d" % [shown, name, declared, max_doc_bytes])
 			continue
+		var bytes := zip.read_file(name)
 		found = _add(docs, name.get_file(), bytes.get_string_from_utf8(), kinds) or found
 	zip.close()
 	if not found and not quiet and errors.is_empty():

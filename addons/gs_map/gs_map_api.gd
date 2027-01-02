@@ -63,5 +63,6 @@ extends RefCounted
 # 74: needs GameSpice Sim API 385: GSMapWorld.step, GSMapVolumes.step and GSMapFilter.passes are native; GSMapVolumeNode.step and its TRIGGER_KINDS and KIND_FLAG are gone
 # 75: needs GameSpice Sim API 405: GSMapSession.advance and GSMapTimeLimit.advance count down natively
 # 76: needs GameSpice Sim API 409: GSMapLitWorld and GSMapVisibility have no _process; a GameSpice Sim child node runs their frames
-const LEVEL := 76
+# 77: GSMapLocalMaps.zip_max_bytes and zip_max_file_bytes; a re-drop replaces the earlier copy only once the new one is whole, and removes links without following them
+const LEVEL := 77
 const OLDEST := 1
