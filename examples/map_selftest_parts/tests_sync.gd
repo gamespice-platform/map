@@ -253,6 +253,17 @@ func _test_sync_a_joiner_is_told_to_load() -> void:
 			% [pair.sent_to(2), pair.sent_to(1)]
 	)
 
+	# What a peer sends is checked before it is kept.
+	var progress := GSMapMessage.progress(&"surf_0", 0.5)
+	pair.host.handle(2, progress)
+	progress["fraction"] = [1]
+	pair.host.handle(2, progress)
+	progress["fraction"] = {}
+	pair.host.handle(2, progress)
+	_check(pair.host.progress_of(2) == 0.5, "progress that is not a number is ignored (%s)" % pair.host.progress_of(2))
+	_check(pair.host.handle(99, GSMapMessage.progress(&"surf_0", 0.5)) and pair.host.progress_of(99) == 0.0,
+		"nothing is kept for a peer that was never added")
+
 	# And the next change is an ordinary one for all three.
 	var next := await _change_and_pump(pair, &"surf_1")
 	_check(

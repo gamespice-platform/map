@@ -27,6 +27,20 @@ const ZIP_MAX_FILES := 20000
 ## A zip with more entries than this is refused, not unpacked; 0 is no limit.
 static var zip_max_files := ZIP_MAX_FILES
 
+## The default of [member zip_max_bytes].
+const ZIP_MAX_BYTES := 4 * 1024 * 1024 * 1024
+
+## A zip that unpacks to more than this in all is refused; 0 is no limit.
+static var zip_max_bytes := ZIP_MAX_BYTES
+
+## The default of [member zip_max_file_bytes]; one entry is held whole in memory while it is unpacked.
+const ZIP_MAX_FILE_BYTES := 1024 * 1024 * 1024
+
+## A zip holding a file larger than this is refused; 0 is no limit.
+static var zip_max_file_bytes := ZIP_MAX_FILE_BYTES
+
+const ZipSizes := preload("res://addons/gs_map/core/gs_map_zip_sizes.gd")
+
 ## What [method zip_problem] says for a zip that opens but holds no converted map.
 const ZIP_NO_MAP := "no <name>.json beside <name>.bin in the zip"
 
@@ -154,11 +168,9 @@ static func accept_dropped(paths: PackedStringArray, into: String = DROP_ROOT) -
 			if (into_abs + "/").begins_with(path_abs + "/"):
 				errors.append("%s: holds the maps folder itself" % shown)
 				continue
-			if path_abs != ProjectSettings.globalize_path(target).simplify_path():
-				_wipe(target)
-				if _copy_tree(path, target) == 0:
-					errors.append("%s: could not be copied into %s" % [shown, into])
-					continue
+			if path_abs != ProjectSettings.globalize_path(target).simplify_path() and not _replace_dir(path, target):
+				errors.append("%s: could not be copied into %s" % [shown, into])
+				continue
 			entry = _entry_under(target)
 		elif FileAccess.file_exists(path) and ext == "zip":
 			var why := _zip_problem(path)
@@ -167,12 +179,10 @@ static func accept_dropped(paths: PackedStringArray, into: String = DROP_ROOT) -
 				continue
 			var target := into.path_join(shown)
 			DirAccess.make_dir_recursive_absolute(into)
-			if ProjectSettings.globalize_path(path) != ProjectSettings.globalize_path(target).simplify_path() and DirAccess.copy_absolute(path, target) != OK:
+			if ProjectSettings.globalize_path(path) != ProjectSettings.globalize_path(target).simplify_path() and not _replace_zip(path, target):
 				errors.append("%s: could not be copied into %s" % [shown, into])
 				continue
 			entry = entry_in_zip(target)
-			if entry.is_empty():
-				DirAccess.remove_absolute(target)
 		else:
 			errors.append("%s: not a map folder or a .zip" % shown)
 			continue
@@ -414,10 +424,29 @@ static func _zip_problem(zip_path: String) -> String:
 			return "unsafe path in the zip: %s" % name
 		if not _skipped_in_zip(name):
 			has[name] = true
+	var too_big := _size_problem(zip_path)
+	if not too_big.is_empty():
+		return too_big
 	for name: String in has:
 		if name.get_extension().to_lower() == "bin" and has.has(name.get_basename() + ".json"):
 			return ""
 	return ZIP_NO_MAP
+
+
+static func _size_problem(zip_path: String) -> String:
+	if zip_max_bytes <= 0 and zip_max_file_bytes <= 0:
+		return ""
+	var read: Variant = ZipSizes.read(zip_path)
+	if read == null:
+		return ZIP_UNREADABLE
+	var declared: Dictionary = read
+	if zip_max_bytes > 0 and int(declared["total"]) > zip_max_bytes:
+		return "%d bytes unpacked, more than zip_max_bytes %d" % [declared["total"], zip_max_bytes]
+	var sizes: Dictionary = declared["sizes"]
+	for name: String in sizes:
+		if zip_max_file_bytes > 0 and int(sizes[name]) > zip_max_file_bytes:
+			return "%s is %d bytes, more than zip_max_file_bytes %d" % [name, sizes[name], zip_max_file_bytes]
+	return ""
 
 
 static func _skipped_in_zip(name: String) -> bool:
@@ -442,20 +471,75 @@ static func _zip_hash(zip_path: String) -> String:
 	return md5.substr(0, 16)
 
 
+## Copies [param from_dir] beside [param target] and puts it there only once every file is across, so a copy that fails
+## leaves the earlier one, and a [param from_dir] that is the earlier one (through a link) is read before it is removed.
+static func _replace_dir(from_dir: String, target: String) -> bool:
+	var part := _beside(target, "part")
+	_wipe(part)
+	if _copy_tree(from_dir, part) > 0 and _swap_in(part, target):
+		return true
+	_wipe(part)
+	return false
+
+
+## [method _replace_dir] for a zip; one that does not unpack to a map never replaces anything.
+static func _replace_zip(from_zip: String, target: String) -> bool:
+	var part := _beside(target, "part")
+	_wipe(part)
+	_zip_hashes.erase(part)
+	if DirAccess.copy_absolute(from_zip, part) == OK and not entry_in_zip(part).is_empty() and _swap_in(part, target):
+		return true
+	_wipe(part)
+	return false
+
+
+## A hidden name next to [param target], which [method scan] never lists.
+static func _beside(target: String, suffix: String) -> String:
+	return target.get_base_dir().path_join(".%s.%s" % [target.get_file(), suffix])
+
+
+static func _swap_in(fresh: String, target: String) -> bool:
+	var old := _beside(target, "old")
+	_wipe(old)
+	var had := _is_link(target) or DirAccess.dir_exists_absolute(target) or FileAccess.file_exists(target)
+	if had and DirAccess.rename_absolute(target, old) != OK:
+		return false
+	if DirAccess.rename_absolute(fresh, target) != OK:
+		if had:
+			DirAccess.rename_absolute(old, target)
+		return false
+	_wipe(old)
+	return true
+
+
+## The files copied, or -1 when any of them could not be.
 static func _copy_tree(from_dir: String, to_dir: String) -> int:
 	if DirAccess.make_dir_recursive_absolute(to_dir) != OK:
-		return 0
+		return -1
 	var count := 0
 	for n in DirAccess.get_files_at(from_dir):
-		if DirAccess.copy_absolute(from_dir.path_join(n), to_dir.path_join(n)) == OK:
-			count += 1
+		if DirAccess.copy_absolute(from_dir.path_join(n), to_dir.path_join(n)) != OK:
+			return -1
+		count += 1
 	for d in DirAccess.get_directories_at(from_dir):
-		count += _copy_tree(from_dir.path_join(d), to_dir.path_join(d))
+		var below := _copy_tree(from_dir.path_join(d), to_dir.path_join(d))
+		if below < 0:
+			return -1
+		count += below
 	return count
 
 
-## Removes [param dir] with everything in it, hidden names included (the [code].unpacked[/code] marker).
+static func _is_link(path: String) -> bool:
+	var d := DirAccess.open(path.get_base_dir())
+	return d != null and d.is_link(path)
+
+
+## Removes [param dir] with everything in it, hidden names included (the [code].unpacked[/code] marker); a file is
+## removed too. A link, at the top or below, is removed itself: what it points at is not this folder's to delete.
 static func _wipe(dir: String) -> void:
+	if _is_link(dir) or FileAccess.file_exists(dir):
+		DirAccess.remove_absolute(dir)
+		return
 	var d := DirAccess.open(dir)
 	if d == null:
 		return
