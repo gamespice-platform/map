@@ -141,6 +141,13 @@ func _test_rotation_paths() -> void:
 
 	_test_rotation_refresh()
 
+	_test_rotation_names_and_find()
+
+	session.free()
+	_done()
+
+
+func _test_rotation_names_and_find() -> void:
 	# A leading "!" or "/" on a command name is the chat prefix, not part of the name.
 	var bang := _file([{"defaults": {"commands": {"names": {"maps": ["!ml", "/listmaps", "Bad-Name", "!"]}}}}]).commands()
 	_check(Array(bang["names"]["maps"]) == ["ml", "listmaps"], "a leading ! or / is stripped from a command name, bad names dropped (%s)" % [bang["names"].get("maps")])
@@ -158,8 +165,6 @@ func _test_rotation_paths() -> void:
 	_check(GSMapRotationFile.find("cfg/nothing_here.yml", dir) == "", "and returns nothing for a file no directory has")
 	DirAccess.remove_absolute(dir.path_join("maps.yml"))
 	DirAccess.remove_absolute(dir)
-	session.free()
-	_done()
 
 
 func _test_rotation_refresh() -> void:
