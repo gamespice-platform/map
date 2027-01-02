@@ -389,6 +389,7 @@ func _test_replace() -> void:
 	_check((r["added"] as Array).is_empty() and FileAccess.file_exists(target.path_join("first.txt")), "a copy that fails leaves the earlier one: %s" % str(r["errors"]))
 	_check(not DirAccess.dir_exists_absolute(into.path_join(".linked.part")), "no half copy is left")
 	DirAccess.remove_absolute(failing.path_join("zz_dangling"))
+	_done()
 
 
 func _test_zip_sizes() -> void:
@@ -408,6 +409,7 @@ func _test_zip_sizes() -> void:
 	_check(GSMapLocalMaps.zip_problem(path).is_empty(), "0 is no limit")
 	GSMapLocalMaps.zip_max_bytes = GSMapLocalMaps.ZIP_MAX_BYTES
 	GSMapLocalMaps.zip_max_file_bytes = GSMapLocalMaps.ZIP_MAX_FILE_BYTES
+	_done()
 
 
 func _test_import() -> void:
